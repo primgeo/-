@@ -1,0 +1,1145 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useEffect, useMemo, useState } from 'react';
+import { AdminBackofficeModal } from './components/AdminBackofficeModal';
+import { AuthModal } from './components/AuthModal';
+import { CartDrawer } from './components/CartDrawer';
+import { ContactFooter } from './components/ContactFooter';
+import { HeroPhilosophy } from './components/HeroPhilosophy';
+import { MembershipAndReviewsSection } from './components/MembershipAndReviewsSection';
+import { Navbar } from './components/Navbar';
+import { NumerologyWheelSection } from './components/NumerologyWheelSection';
+import { PointsHistoryModal } from './components/PointsHistoryModal';
+import { PointsMissionsSection } from './components/PointsMissionsSection';
+import { PrivateBookingSection } from './components/PrivateBookingSection';
+import { ShopAndEbooksSection } from './components/ShopAndEbooksSection';
+import { SingleCardSection } from './components/SingleCardSection';
+import { SiteEditorModal } from './components/SiteEditorModal';
+import { ThreeCardSection } from './components/ThreeCardSection';
+import {
+  INITIAL_MISSIONS,
+  INITIAL_REVIEWS,
+  MEMBERSHIP_TIERS,
+} from './data/catalogData';
+import { DEFAULT_NUMEROLOGY_DATABASE } from './data/numerologyDatabase';
+import { DEFAULT_ORACLE_CARDS } from './data/oracleCardsDatabase';
+import {
+  fetchNumerologyDatabase,
+  fetchOracleCardsDatabase,
+  loadDataSourceConfig,
+  saveDataSourceConfig,
+} from './services/dataConnector';
+import {
+  clearAllCardImages,
+  deleteCardImage,
+  deleteSiteImage,
+  loadAllStoredImages,
+  saveCardImage,
+  saveSiteImage,
+} from './services/imageStore';
+import {
+  DEFAULT_SITE_CUSTOMIZATION,
+  loadNumerologyOverrides,
+  loadOracleOverrides,
+  loadSiteCustomization,
+  mergeNumerologyWithOverrides,
+  mergeOracleWithOverrides,
+  saveNumerologyOverrides,
+  saveOracleOverrides,
+  saveSiteCustomization,
+} from './services/siteCustomizationStore';
+import {
+  CartItem,
+  DataSourceConfig,
+  MemberProfile,
+  MembershipTier,
+  MissionItem,
+  NumerologyEntry,
+  OracleCard,
+  PointsTransaction,
+  PrivatePackage,
+  ProductItem,
+  ReviewItem,
+  SiteCustomization,
+  SiteImageSlot,
+} from './types/jitdermtae';
+
+const SECTION_IDS = [
+  'home',
+  'wheel',
+  'single-card',
+  'three-cards',
+  'missions',
+  'ebooks',
+  'card-shop',
+  'private-reading',
+  'membership',
+  'reviews',
+  'contact',
+];
+
+const POINTS_STORAGE_KEY = 'jitdermtae_points_ledger_v1';
+const RECENT_ORDERS_KEY = 'jitdermtae_recent_orders_v1';
+const MEMBER_EMAIL_KEY = 'jitdermtae_member_email_v1';
+const REF_CODE_KEY = 'jitdermtae_ref_code_v1';
+const CHECKIN_DATES_KEY = 'jitdermtae_checkin_dates_v1';
+const DAILY_QUOTA_KEY = 'jitdermtae_daily_quota_v1';
+const FREE_TRIAL_START_KEY = 'jitdermtae_free_trial_start_v1';
+const BASIC_3CARD_TRIAL_START_KEY = 'jitdermtae_basic_3card_trial_start_v1';
+const SYNCED_REF_POINTS_KEY = 'jitdermtae_synced_ref_points_v1';
+
+function getThailandDateKey(date = new Date()): string {
+  const bkkMs = date.getTime() + 7 * 60 * 60 * 1000;
+  return new Date(bkkMs).toISOString().slice(0, 10);
+}
+
+function daysBetweenDateKeys(startKey: string, endKey: string): number {
+  const start = Date.parse(`${startKey}T00:00:00Z`);
+  const end = Date.parse(`${endKey}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return 0;
+  return Math.max(0, Math.floor((end - start) / (24 * 60 * 60 * 1000)));
+}
+
+function loadCheckedInDates(): string[] {
+  try {
+    const raw = localStorage.getItem(CHECKIN_DATES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((d): d is string => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadDailyQuota(todayKey: string): {
+  spinsUsed: number;
+  cardsUsed: number;
+  threeCardsUsed: number;
+} {
+  try {
+    const raw = localStorage.getItem(DAILY_QUOTA_KEY);
+    if (!raw) return { spinsUsed: 0, cardsUsed: 0, threeCardsUsed: 0 };
+    const parsed = JSON.parse(raw) as {
+      dateKey?: string;
+      spinsUsed?: number;
+      cardsUsed?: number;
+      threeCardsUsed?: number;
+    };
+    if (parsed.dateKey !== todayKey) return { spinsUsed: 0, cardsUsed: 0, threeCardsUsed: 0 };
+    return {
+      spinsUsed: Math.max(0, Math.floor(Number(parsed.spinsUsed) || 0)),
+      cardsUsed: Math.max(0, Math.floor(Number(parsed.cardsUsed) || 0)),
+      threeCardsUsed: Math.max(0, Math.floor(Number(parsed.threeCardsUsed) || 0)),
+    };
+  } catch {
+    return { spinsUsed: 0, cardsUsed: 0, threeCardsUsed: 0 };
+  }
+}
+
+function loadOrInitTrialStart(storageKey: string, todayKey: string): string {
+  try {
+    const existing = localStorage.getItem(storageKey);
+    if (existing && /^\d{4}-\d{2}-\d{2}$/.test(existing)) return existing;
+    localStorage.setItem(storageKey, todayKey);
+    return todayKey;
+  } catch {
+    return todayKey;
+  }
+}
+
+function loadSyncedReferralPointsMap(): Record<string, number> {
+  try {
+    const raw = localStorage.getItem(SYNCED_REF_POINTS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object') {
+      return parsed as Record<string, number>;
+    }
+  } catch {
+    // Ignore
+  }
+  return {};
+}
+
+const INITIAL_POINTS_TRANSACTIONS: PointsTransaction[] = [
+  {
+    id: 'tx-init-1',
+    type: 'earn',
+    amount: 1090,
+    balanceAfter: 1090,
+    title: 'แต้มสะสมตั้งต้นสมาชิกจิตเดิมแท้',
+    detail: 'สะสมไว้ใช้เป็นส่วนลดดูดวงส่วนตัวหรือซื้อสินค้า (100 แต้ม = 1 บาท)',
+    timestampLabel: 'ยอดยกมาปัจจุบัน',
+  },
+];
+
+function loadInitialPointsState(): { points: number; history: PointsTransaction[] } {
+  try {
+    const raw = localStorage.getItem(POINTS_STORAGE_KEY);
+    if (!raw) return { points: 1090, history: INITIAL_POINTS_TRANSACTIONS };
+    const parsed = JSON.parse(raw) as { points?: number; history?: PointsTransaction[] };
+    if (typeof parsed.points === 'number' && Array.isArray(parsed.history)) {
+      return { points: Math.max(0, Math.floor(parsed.points)), history: parsed.history };
+    }
+  } catch {
+    // Fallback safely
+  }
+  return { points: 1090, history: INITIAL_POINTS_TRANSACTIONS };
+}
+
+function loadRecentOrderCodes(): string[] {
+  try {
+    const raw = localStorage.getItem(RECENT_ORDERS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed)
+      ? parsed.filter((x): x is string => typeof x === 'string').slice(0, 10)
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+export default function App() {
+  // Strictly isolated base databases + local user edit overrides
+  const [baseNumerology, setBaseNumerology] = useState<NumerologyEntry[]>(
+    DEFAULT_NUMEROLOGY_DATABASE,
+  );
+  const [baseOracleCards, setBaseOracleCards] = useState<OracleCard[]>(DEFAULT_ORACLE_CARDS);
+  const [numerologyOverrides, setNumerologyOverrides] = useState<
+    Record<string, Partial<NumerologyEntry>>
+  >(() => loadNumerologyOverrides());
+  const [oracleOverrides, setOracleOverrides] = useState<Record<number, Partial<OracleCard>>>(
+    () => loadOracleOverrides(),
+  );
+
+  // Editable site text, links, visibility & icons
+  const [siteConfig, setSiteConfig] = useState<SiteCustomization>(() => loadSiteCustomization());
+
+  // Custom images persisted in IndexedDB (99 card faces + 5 site image slots)
+  const [customImages, setCustomImages] = useState<Record<number, string>>({});
+  const [siteImages, setSiteImages] = useState<Partial<Record<SiteImageSlot, string>>>({});
+  const [dataConfig, setDataConfig] = useState<DataSourceConfig>(() => loadDataSourceConfig());
+
+  // Derived strictly isolated live datasets
+  const numerologyEntries = useMemo(
+    () => mergeNumerologyWithOverrides(baseNumerology, numerologyOverrides),
+    [baseNumerology, numerologyOverrides],
+  );
+  const oracleCards = useMemo(
+    () => mergeOracleWithOverrides(baseOracleCards, oracleOverrides),
+    [baseOracleCards, oracleOverrides],
+  );
+
+  // User, Points Ledger (100 points = 1 baht), Membership & Missions
+  const [pointsState, setPointsState] = useState<{
+    points: number;
+    history: PointsTransaction[];
+  }>(() => loadInitialPointsState());
+  const points = pointsState.points;
+  const pointsHistory = pointsState.history;
+
+  const [member, setMember] = useState<MemberProfile | null>(null);
+  const [capturedRefCode] = useState<string>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = (params.get('ref') || '').trim().toUpperCase().slice(0, 30);
+      if (fromUrl) {
+        localStorage.setItem(REF_CODE_KEY, fromUrl);
+        return fromUrl;
+      }
+      return (localStorage.getItem(REF_CODE_KEY) || '').trim().toUpperCase().slice(0, 30);
+    } catch {
+      return '';
+    }
+  });
+  const todayDateKey = getThailandDateKey();
+  const [membershipTierId, setMembershipTierId] = useState<MembershipTier['id']>('free');
+  const [dailyQuota, setDailyQuota] = useState<{
+    spinsUsed: number;
+    cardsUsed: number;
+    threeCardsUsed: number;
+  }>(() => loadDailyQuota(todayDateKey));
+  const [freeTrialStartKey] = useState<string>(() =>
+    loadOrInitTrialStart(FREE_TRIAL_START_KEY, todayDateKey),
+  );
+  const [basicThreeCardTrialStartKey] = useState<string>(() =>
+    loadOrInitTrialStart(BASIC_3CARD_TRIAL_START_KEY, todayDateKey),
+  );
+  const [checkedInDates, setCheckedInDates] = useState<string[]>(() => loadCheckedInDates());
+  const [lastCheckinBanner, setLastCheckinBanner] = useState<string | null>(null);
+  const [missions, setMissions] = useState<MissionItem[]>(() => {
+    const initialDates = loadCheckedInDates();
+    const doneToday = initialDates.includes(todayDateKey);
+    return INITIAL_MISSIONS.map((m) =>
+      m.id === 'checkin' && doneToday ? { ...m, completed: true } : m,
+    );
+  });
+
+  // Free: 3 wheel spins/day, 3 single-cards/day for 7 days
+  // Basic: unlimited wheel, 1 single-card/day, 3 three-card spreads/day for 7 days
+  const freeSpinsLeft = Math.max(0, 3 - dailyQuota.spinsUsed);
+  const freeCardsLeft =
+    membershipTierId === 'free'
+      ? Math.max(0, 3 - dailyQuota.cardsUsed)
+      : Math.max(0, 1 - dailyQuota.cardsUsed);
+  const basicThreeCardsLeft = Math.max(0, 3 - dailyQuota.threeCardsUsed);
+  const freeTrialDaysUsed = daysBetweenDateKeys(freeTrialStartKey, todayDateKey) + 1;
+  const isFreeTrialExpired = membershipTierId === 'free' && freeTrialDaysUsed > 7;
+  const basicThreeCardTrialDaysUsed =
+    daysBetweenDateKeys(basicThreeCardTrialStartKey, todayDateKey) + 1;
+  const isBasicThreeCardTrialExpired =
+    membershipTierId === 'basic' && basicThreeCardTrialDaysUsed > 7;
+
+  // Commerce, Orders, Reviews & UI State
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [recentOrderCodes, setRecentOrderCodes] = useState<string[]>(() => loadRecentOrderCodes());
+  const [reviews, setReviews] = useState<ReviewItem[]>(INITIAL_REVIEWS);
+  const [activeSection, setActiveSection] = useState<string>('home');
+  const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isPointsHistoryOpen, setIsPointsHistoryOpen] = useState(false);
+  const [isAdminOpen, setIsAdminOpen] = useState(false);
+  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    window.setTimeout(() => {
+      setToastMessage((curr) => (curr === msg ? null : curr));
+    }, 3500);
+  };
+
+  const recordPointsChange = (
+    type: 'earn' | 'spend',
+    amount: number,
+    title: string,
+    detail: string,
+  ) => {
+    const cleanAmount = Math.max(0, Math.floor(amount));
+    if (cleanAmount === 0) return;
+
+    setPointsState((prev) => {
+      const nextBalance =
+        type === 'earn' ? prev.points + cleanAmount : Math.max(0, prev.points - cleanAmount);
+      const tx: PointsTransaction = {
+        id: `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type,
+        amount: cleanAmount,
+        balanceAfter: nextBalance,
+        title,
+        detail,
+        timestampLabel: new Date().toLocaleString('th-TH', {
+          dateStyle: 'short',
+          timeStyle: 'short',
+        }),
+      };
+      const nextState = {
+        points: nextBalance,
+        history: [tx, ...prev.history].slice(0, 100),
+      };
+      try {
+        localStorage.setItem(POINTS_STORAGE_KEY, JSON.stringify(nextState));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return nextState;
+    });
+  };
+
+  const syncServerReferralBonusPoints = (profile: MemberProfile) => {
+    const serverTotal = Math.max(0, Math.floor(Number(profile.referralBonusPoints) || 0));
+    if (serverTotal <= 0) return;
+    const syncedMap = loadSyncedReferralPointsMap();
+    const key = profile.email.toLowerCase();
+    const prevSynced = Math.max(0, Math.floor(Number(syncedMap[key]) || 0));
+    const delta = serverTotal - prevSynced;
+    if (delta > 0) {
+      syncedMap[key] = serverTotal;
+      try {
+        localStorage.setItem(SYNCED_REF_POINTS_KEY, JSON.stringify(syncedMap));
+      } catch {
+        // Ignore storage errors
+      }
+      recordPointsChange(
+        'earn',
+        delta,
+        'โบนัสชวนเพื่อนติดตั้งแอป & ลงทะเบียน',
+        `เพื่อนลงทะเบียนผ่านรหัสของคุณ (${profile.referralPointRewardsCount ?? Math.round(serverTotal / 100)} คน) · รับเพิ่ม +${delta.toLocaleString('th-TH')} แต้ม`,
+      );
+      showToast(`เพื่อนลงทะเบียนผ่านลิงก์คุณ! รับโบนัส +${delta.toLocaleString('th-TH')} แต้มแล้ว`);
+    }
+  };
+
+  const refreshMemberProfile = async (email: string) => {
+    try {
+      const res = await fetch('/api/members/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { member?: MemberProfile };
+      if (data.member) {
+        setMember(data.member);
+        setMembershipTierId(data.member.tierId);
+        syncServerReferralBonusPoints(data.member);
+      }
+    } catch {
+      // Non-blocking refresh
+    }
+  };
+
+  // Restore saved member profile on startup (syncs approved VIP/Basic tier, referral code & +100 invite points)
+  useEffect(() => {
+    try {
+      const savedEmail = localStorage.getItem(MEMBER_EMAIL_KEY);
+      if (savedEmail) {
+        refreshMemberProfile(savedEmail);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  // Poll member profile every 2 minutes while signed in so +100 invite points arrive within 3–5 minutes automatically
+  useEffect(() => {
+    if (!member?.email) return;
+    const intervalId = window.setInterval(() => {
+      refreshMemberProfile(member.email);
+    }, 120_000);
+    return () => window.clearInterval(intervalId);
+  }, [member?.email]);
+
+  // Load persisted custom images from IndexedDB & external DB if configured
+  useEffect(() => {
+    loadAllStoredImages().then(({ cardImages, siteImages: storedSiteImgs }) => {
+      if (Object.keys(cardImages).length > 0) setCustomImages(cardImages);
+      if (Object.keys(storedSiteImgs).length > 0) setSiteImages(storedSiteImgs);
+    });
+
+    if (dataConfig.mode !== 'builtin') {
+      Promise.all([
+        fetchNumerologyDatabase(dataConfig),
+        fetchOracleCardsDatabase(dataConfig),
+      ])
+        .then(([numData, cardData]) => {
+          setBaseNumerology(numData);
+          setBaseOracleCards(cardData);
+        })
+        .catch(() => {
+          // Keep built-in complete datasets gracefully
+        });
+    }
+  }, [dataConfig]);
+
+  // Lightweight scroll-spy
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollPos = window.scrollY + 140;
+      for (let i = SECTION_IDS.length - 1; i >= 0; i--) {
+        const el = document.getElementById(SECTION_IDS[i]);
+        if (el && el.offsetTop <= scrollPos) {
+          setActiveSection(SECTION_IDS[i]);
+          break;
+        }
+      }
+    };
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  const scrollToSection = (sectionId: string) => {
+    setActiveSection(sectionId);
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const currentTier =
+    MEMBERSHIP_TIERS.find((t) => t.id === membershipTierId) ?? MEMBERSHIP_TIERS[0];
+  const isVip =
+    membershipTierId === 'vip-monthly' ||
+    membershipTierId === 'vip-yearly' ||
+    membershipTierId === 'vip-lifetime';
+  const hasUnlimitedWheel = membershipTierId !== 'free';
+  const totalCartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+
+  const persistDailyQuota = (next: {
+    spinsUsed: number;
+    cardsUsed: number;
+    threeCardsUsed: number;
+  }) => {
+    setDailyQuota(next);
+    try {
+      localStorage.setItem(
+        DAILY_QUOTA_KEY,
+        JSON.stringify({ dateKey: todayDateKey, ...next }),
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const handleSpendPointsForSpin = (): boolean => {
+    if (points < 30) return false;
+    recordPointsChange(
+      'spend',
+      30,
+      'ใช้แต้มหมุนวงล้อเลขศาสตร์เพิ่ม',
+      'ใช้ 30 แต้มเพื่อหมุนวงล้อเลขศาสตร์ 0–99,00 เพิ่ม 1 ครั้ง',
+    );
+    showToast('ใช้ 30 แต้มสำเร็จ — หมุนวงล้อเลขศาสตร์ได้เลยค่ะ');
+    return true;
+  };
+
+  const handleSpendPointsForCard = (): boolean => {
+    if (points < 50) return false;
+    recordPointsChange(
+      'spend',
+      50,
+      'ใช้แต้มเปิดไพ่จิตเดิมแท้ 1 ใบเพิ่ม',
+      'ใช้ 50 แต้มเพื่อเปิดไพ่จิตเดิมแท้ 99 ใบเพิ่มอีก 1 ครั้ง',
+    );
+    showToast('ใช้ 50 แต้มสำเร็จ — เลือกหยิบไพ่เพิ่มได้อีก 1 ใบค่ะ');
+    return true;
+  };
+
+  const handleSpendPointsForThreeCards = (): boolean => {
+    if (points < 100) return false;
+    recordPointsChange(
+      'spend',
+      100,
+      'ใช้แต้มเปิดไพ่จิตเดิมแท้ 3 ใบเพิ่ม',
+      'ใช้ 100 แต้มเพื่อเปิดไพ่จิตเดิมแท้ 3 ใบแบบเจาะลึกเพิ่ม 1 ครั้ง',
+    );
+    showToast('ใช้ 100 แต้มสำเร็จ — เปิดไพ่ 3 ใบในหัวข้อที่เลือกได้เลยค่ะ');
+    return true;
+  };
+
+  // Mission completion logic
+  const handleCompleteMission = (missionId: MissionItem['id']) => {
+    const target = missions.find((m) => m.id === missionId);
+    if (!target) return;
+
+    if (missionId === 'review') {
+      scrollToSection('reviews');
+      showToast('กรอกรีวิวด้านล่างเพื่อรับ +30 แต้มอัตโนมัติ');
+      return;
+    }
+
+    if (missionId === 'invite') {
+      if (!member?.referralCode) {
+        setIsAuthOpen(true);
+        showToast('สมัครหรือเข้าสู่ระบบเพื่อรับรหัสชวนเพื่อนส่วนตัว (+100 แต้มเมื่อเพื่อนลงทะเบียน)');
+        return;
+      }
+      const shareUrl = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(member.referralCode)}`;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(shareUrl).catch(() => undefined);
+      }
+      showToast(
+        `คัดลอกลิงก์ชวนเพื่อน (${member.referralCode}) แล้ว! เมื่อเพื่อนติดตั้งแอปและลงทะเบียน (แม้สมัครฟรี) คุณจะได้รับ +100 แต้มภายใน 3–5 นาที`,
+      );
+      return;
+    }
+
+    if (missionId === 'checkin') {
+      if (checkedInDates.includes(todayDateKey)) {
+        showToast('วันนี้คุณเช็คอินบนปฏิทินเรียบร้อยแล้วค่ะ');
+        return;
+      }
+      const nextDates = Array.from(new Set([...checkedInDates, todayDateKey])).slice(-90);
+      setCheckedInDates(nextDates);
+      try {
+        localStorage.setItem(CHECKIN_DATES_KEY, JSON.stringify(nextDates));
+      } catch {
+        // Ignore
+      }
+      const earned = isVip ? target.points * 2 : target.points;
+      recordPointsChange(
+        'earn',
+        earned,
+        `เช็คอินประจำวัน (${todayDateKey})`,
+        isVip
+          ? 'บันทึกสีบนปฏิทินเช็คอิน · รับแต้มสะสม x2 สำหรับสมาชิก VIP'
+          : 'บันทึกสีบนปฏิทินเช็คอินประจำวันเรียบร้อยแล้ว',
+      );
+      setMissions((prev) =>
+        prev.map((m) => (m.id === 'checkin' ? { ...m, completed: true } : m)),
+      );
+      const thaiDateNow = new Date().toLocaleDateString('th-TH', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+      setLastCheckinBanner(
+        `อัปเดตเช็คอินวันที่ ${thaiDateNow} เรียบร้อยแล้ว! ระบบบันทึกสีบนปฏิทินและเพิ่ม +${earned} แต้มแล้วค่ะ`,
+      );
+      showToast(`เช็คอินสำเร็จ! บันทึกสีบนปฏิทินและรับเพิ่ม +${earned} แต้ม`);
+      return;
+    }
+
+    if (target.completed) return;
+
+    if (missionId === 'share' && navigator.clipboard) {
+      navigator.clipboard
+        .writeText(`${siteConfig.brandThai} — ${siteConfig.slogan} "${siteConfig.heroQuote}"`)
+        .catch(() => undefined);
+    }
+
+    const earned = isVip ? target.points * 2 : target.points;
+    recordPointsChange(
+      'earn',
+      earned,
+      `ภารกิจ: ${target.title}`,
+      isVip ? 'รับแต้มสะสม x2 สำหรับสมาชิก VIP' : 'รับแต้มสะสมจากภารกิจรายวัน',
+    );
+    setMissions((prev) =>
+      prev.map((m) => (m.id === missionId ? { ...m, completed: true } : m)),
+    );
+
+    if (missionId === 'share') {
+      showToast(`คัดลอกข้อความแชร์แล้ว! รับเพิ่ม +${earned} แต้ม`);
+    }
+  };
+
+  // Cart handlers
+  const handleAddToCart = (product: ProductItem) => {
+    setCartItems((prev) => {
+      const existing = prev.find((item) => item.product.id === product.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.product.id === product.id ? { ...item, quantity: item.quantity + 1 } : item,
+        );
+      }
+      return [...prev, { product, quantity: 1 }];
+    });
+    showToast(`เพิ่ม “${product.title}” ลงในตะกร้าแล้ว`);
+  };
+
+  const handleUpdateCartQty = (productId: string, delta: number) => {
+    setCartItems((prev) =>
+      prev
+        .map((item) =>
+          item.product.id === productId ? { ...item, quantity: item.quantity + delta } : item,
+        )
+        .filter((item) => item.quantity > 0),
+    );
+  };
+
+  const handleRemoveCartItem = (productId: string) => {
+    setCartItems((prev) => prev.filter((item) => item.product.id !== productId));
+  };
+
+  const handleCheckout = (pointsUsed: number, finalAmount: number, orderCode: string) => {
+    if (pointsUsed > 0) {
+      const discountBaht = Math.floor(pointsUsed / 100);
+      recordPointsChange(
+        'spend',
+        pointsUsed,
+        'ใช้แต้มแลกส่วนลดสั่งซื้อสินค้า',
+        `ส่วนลด ฿${discountBaht.toLocaleString('th-TH')} · คำสั่งซื้อ ${orderCode}`,
+      );
+    }
+    setCartItems([]);
+    setRecentOrderCodes((prev) => {
+      const updated = [orderCode, ...prev.filter((c) => c !== orderCode)].slice(0, 10);
+      try {
+        localStorage.setItem(RECENT_ORDERS_KEY, JSON.stringify(updated));
+      } catch {
+        // Ignore
+      }
+      return updated;
+    });
+    showToast(
+      `ส่งคำสั่งซื้อ ${orderCode} ยอด ฿${finalAmount.toLocaleString('th-TH')} เรียบร้อยแล้ว`,
+    );
+  };
+
+  const handleBookingConfirmed = (
+    pkg: PrivatePackage,
+    customerName: string,
+    pointsUsed: number,
+    finalPrice: number,
+    bookingRef: string,
+  ) => {
+    if (pointsUsed > 0) {
+      const discountBaht = Math.floor(pointsUsed / 100);
+      recordPointsChange(
+        'spend',
+        pointsUsed,
+        'ใช้แต้มแลกส่วนลดดูดวงส่วนตัว',
+        `ส่วนลด ฿${discountBaht.toLocaleString('th-TH')} · ${pkg.title} (${bookingRef})`,
+      );
+    }
+    showToast(
+      `ยืนยันคำขอจอง “${pkg.title}” สำหรับคุณ${customerName} (฿${finalPrice.toLocaleString('th-TH')}) แล้ว`,
+    );
+  };
+
+  const handleSelectMembership = (tier: MembershipTier) => {
+    if (tier.id === 'free') {
+      setMembershipTierId('free');
+      showToast('ใช้งานแผนสมาชิกฟรีแล้ว');
+    }
+  };
+
+  const handleMembershipPaymentSubmitted = (
+    tier: MembershipTier,
+    paymentCode: string,
+    updatedMember: MemberProfile,
+  ) => {
+    setMember(updatedMember);
+    setMembershipTierId(updatedMember.tierId);
+    try {
+      localStorage.setItem(MEMBER_EMAIL_KEY, updatedMember.email);
+    } catch {
+      // Ignore
+    }
+    showToast(
+      `ส่งแจ้งโอนสมัคร ${tier.name} (${paymentCode}) แล้ว รออาจารย์อนุมัติเพื่อเปิดสิทธิ์ VIP และรหัสแนะนำ 10%`,
+    );
+  };
+
+  const handleSubmitReview = (payload: Omit<ReviewItem, 'id' | 'dateLabel'>) => {
+    const newReview: ReviewItem = {
+      ...payload,
+      id: `rev-${Date.now()}`,
+      dateLabel: 'เมื่อสักครู่',
+    };
+    setReviews((prev) => [newReview, ...prev]);
+
+    const reviewMission = missions.find((m) => m.id === 'review');
+    if (reviewMission && !reviewMission.completed) {
+      const earned = isVip ? reviewMission.points * 2 : reviewMission.points;
+      recordPointsChange(
+        'earn',
+        earned,
+        'ภารกิจ: เขียนรีวิวประสบการณ์',
+        'ขอบคุณที่แบ่งปันประสบการณ์กับชุมชนจิตเดิมแท้',
+      );
+      setMissions((prev) =>
+        prev.map((m) => (m.id === 'review' ? { ...m, completed: true } : m)),
+      );
+      showToast(`ส่งรีวิวสำเร็จ! รับแต้มภารกิจเพิ่ม +${earned} แต้ม`);
+    } else {
+      showToast('ขอบคุณสำหรับรีวิวของคุณในชุมชนจิตเดิมแท้');
+    }
+  };
+
+  const handleMemberAuthenticated = (nextMember: MemberProfile, isNewLogin: boolean) => {
+    const isFirstLogin = member === null && isNewLogin;
+    setMember(nextMember);
+    setMembershipTierId(nextMember.tierId);
+    syncServerReferralBonusPoints(nextMember);
+    try {
+      localStorage.setItem(MEMBER_EMAIL_KEY, nextMember.email);
+    } catch {
+      // Ignore
+    }
+    if (isFirstLogin) {
+      recordPointsChange(
+        'earn',
+        100,
+        'โบนัสต้อนรับเข้าสู่ระบบ',
+        `ยินดีต้อนรับคุณ${nextMember.name} สู่ชุมชนจิตเดิมแท้`,
+      );
+      showToast(`ยินดีต้อนรับ ${nextMember.name} (+100 แต้มต้อนรับสมาชิก)`);
+    } else if (isNewLogin) {
+      showToast(`เข้าสู่ระบบในชื่อ ${nextMember.name} เรียบร้อยแล้ว`);
+    }
+  };
+
+  // --- In-App Site Editor Handlers ---
+  const handleUpdateOracleCard = (cardId: number, updated: Partial<OracleCard>) => {
+    setOracleOverrides((prev) => {
+      const next = {
+        ...prev,
+        [cardId]: {
+          ...(prev[cardId] ?? {}),
+          ...updated,
+          readings: {
+            ...(prev[cardId]?.readings ?? {}),
+            ...(updated.readings ?? {}),
+          } as OracleCard['readings'],
+        },
+      };
+      saveOracleOverrides(next);
+      return next;
+    });
+  };
+
+  const handleUpdateNumerologyEntry = (code: string, updated: Partial<NumerologyEntry>) => {
+    setNumerologyOverrides((prev) => {
+      const next = {
+        ...prev,
+        [code]: { ...(prev[code] ?? {}), ...updated },
+      };
+      saveNumerologyOverrides(next);
+      return next;
+    });
+  };
+
+  const handleUpdateSiteConfig = (next: SiteCustomization) => {
+    setSiteConfig(next);
+    saveSiteCustomization(next);
+  };
+
+  const handleUploadSiteImage = async (slot: SiteImageSlot, dataUrl: string) => {
+    await saveSiteImage(slot, dataUrl);
+    setSiteImages((prev) => ({ ...prev, [slot]: dataUrl }));
+  };
+
+  const handleDeleteSiteImage = async (slot: SiteImageSlot) => {
+    await deleteSiteImage(slot);
+    setSiteImages((prev) => {
+      const copy = { ...prev };
+      delete copy[slot];
+      return copy;
+    });
+  };
+
+  const handleSaveAndSyncData = async (nextConfig: DataSourceConfig) => {
+    const [numData, cardData] = await Promise.all([
+      fetchNumerologyDatabase(nextConfig),
+      fetchOracleCardsDatabase(nextConfig),
+    ]);
+    const stampedConfig = {
+      ...nextConfig,
+      lastSyncedAt: new Date().toISOString(),
+    };
+    setBaseNumerology(numData);
+    setBaseOracleCards(cardData);
+    setDataConfig(stampedConfig);
+    saveDataSourceConfig(stampedConfig);
+  };
+
+  const handleUploadSingleCardImage = async (cardId: number, dataUrl: string) => {
+    await saveCardImage(cardId, dataUrl);
+    setCustomImages((prev) => ({ ...prev, [cardId]: dataUrl }));
+  };
+
+  const handleUploadBatchCardImages = async (
+    entries: Array<{ cardId: number; dataUrl: string }>,
+  ) => {
+    const nextMap = { ...customImages };
+    for (const item of entries) {
+      await saveCardImage(item.cardId, item.dataUrl);
+      nextMap[item.cardId] = item.dataUrl;
+    }
+    setCustomImages(nextMap);
+  };
+
+  const handleDeleteCardImage = async (cardId: number) => {
+    await deleteCardImage(cardId);
+    setCustomImages((prev) => {
+      const copy = { ...prev };
+      delete copy[cardId];
+      return copy;
+    });
+  };
+
+  const handleClearAllCardImages = async () => {
+    await clearAllCardImages();
+    setCustomImages({});
+  };
+
+  const handleImportFullBackup = (backup: {
+    siteConfig?: SiteCustomization;
+    oracleOverrides?: Record<number, Partial<OracleCard>>;
+    numerologyOverrides?: Record<string, Partial<NumerologyEntry>>;
+  }) => {
+    if (backup.siteConfig) {
+      const mergedSite = {
+        ...DEFAULT_SITE_CUSTOMIZATION,
+        ...backup.siteConfig,
+        visibleSections: {
+          ...DEFAULT_SITE_CUSTOMIZATION.visibleSections,
+          ...(backup.siteConfig.visibleSections ?? {}),
+        },
+        uiIcons: {
+          ...DEFAULT_SITE_CUSTOMIZATION.uiIcons,
+          ...(backup.siteConfig.uiIcons ?? {}),
+        },
+      };
+      setSiteConfig(mergedSite);
+      saveSiteCustomization(mergedSite);
+    }
+    if (backup.oracleOverrides) {
+      setOracleOverrides(backup.oracleOverrides);
+      saveOracleOverrides(backup.oracleOverrides);
+    }
+    if (backup.numerologyOverrides) {
+      setNumerologyOverrides(backup.numerologyOverrides);
+      saveNumerologyOverrides(backup.numerologyOverrides);
+    }
+  };
+
+  const handleResetAllCustomizations = () => {
+    setSiteConfig(DEFAULT_SITE_CUSTOMIZATION);
+    saveSiteCustomization(DEFAULT_SITE_CUSTOMIZATION);
+    setOracleOverrides({});
+    saveOracleOverrides({});
+    setNumerologyOverrides({});
+    saveNumerologyOverrides({});
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FAF8FF] text-[#241442]">
+      <Navbar
+        siteConfig={siteConfig}
+        logoUrl={siteImages.logo}
+        points={points}
+        cartCount={totalCartCount}
+        userName={member?.name ?? null}
+        membershipLabel={currentTier.name}
+        activeSection={activeSection}
+        onNavigate={scrollToSection}
+        onOpenCart={() => setIsCartOpen(true)}
+        onOpenAuth={() => setIsAuthOpen(true)}
+        onOpenPointsHistory={() => setIsPointsHistoryOpen(true)}
+        onOpenAdminBackoffice={() => setIsAdminOpen(true)}
+      />
+
+      <main>
+        <HeroPhilosophy
+          siteConfig={siteConfig}
+          heroImageUrl={siteImages.hero}
+          onStartDivination={() =>
+            scrollToSection(
+              siteConfig.visibleSections.wheel
+                ? 'wheel'
+                : siteConfig.visibleSections.singleCard
+                  ? 'single-card'
+                  : 'three-cards',
+            )
+          }
+          onContactTeacher={() => scrollToSection('contact')}
+          onJumpTo={scrollToSection}
+        />
+
+        {siteConfig.visibleSections.wheel && (
+          <NumerologyWheelSection
+            entries={numerologyEntries}
+            showIcons={siteConfig.uiIcons.showCardSectionIcons}
+            membershipTierId={membershipTierId}
+            freeSpinsLeft={hasUnlimitedWheel ? 99 : freeSpinsLeft}
+            points={points}
+            onCompletedSpin={() => {
+              if (!hasUnlimitedWheel) {
+                persistDailyQuota({
+                  ...dailyQuota,
+                  spinsUsed: dailyQuota.spinsUsed + 1,
+                });
+              }
+            }}
+            onSpendPointsForSpin={handleSpendPointsForSpin}
+            onUpgradeClick={() => scrollToSection('membership')}
+          />
+        )}
+
+        {siteConfig.visibleSections.singleCard && (
+          <SingleCardSection
+            cards={oracleCards}
+            customImages={customImages}
+            customCardBackUrl={siteImages.cardBack}
+            showIcons={siteConfig.uiIcons.showCardSectionIcons}
+            membershipTierId={membershipTierId}
+            freeCardsLeft={isVip ? 99 : freeCardsLeft}
+            freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
+            isFreeTrialExpired={isFreeTrialExpired}
+            points={points}
+            onCardDrawn={() => {
+              if (!isVip) {
+                persistDailyQuota({
+                  ...dailyQuota,
+                  cardsUsed: dailyQuota.cardsUsed + 1,
+                });
+              }
+            }}
+            onSpendPointsForCard={handleSpendPointsForCard}
+            onUpgradeClick={() => scrollToSection('membership')}
+          />
+        )}
+
+        {siteConfig.visibleSections.threeCards && (
+          <ThreeCardSection
+            cards={oracleCards}
+            customImages={customImages}
+            customCardBackUrl={siteImages.cardBack}
+            showIcons={siteConfig.uiIcons.showCardSectionIcons}
+            membershipTierId={membershipTierId}
+            basicThreeCardsLeft={isVip ? 99 : basicThreeCardsLeft}
+            basicThreeCardTrialDaysUsed={Math.min(7, basicThreeCardTrialDaysUsed)}
+            isBasicThreeCardTrialExpired={isBasicThreeCardTrialExpired}
+            points={points}
+            onThreeCardsCompleted={() => {
+              if (membershipTierId === 'basic') {
+                persistDailyQuota({
+                  ...dailyQuota,
+                  threeCardsUsed: dailyQuota.threeCardsUsed + 1,
+                });
+              }
+            }}
+            onSpendPointsForThreeCards={handleSpendPointsForThreeCards}
+            onUpgradeClick={() => scrollToSection('membership')}
+          />
+        )}
+
+        {siteConfig.visibleSections.missions && (
+          <PointsMissionsSection
+            points={points}
+            membershipLabel={currentTier.name}
+            freeSpinsLeft={hasUnlimitedWheel ? 99 : freeSpinsLeft}
+            freeCardsLeft={isVip ? 99 : freeCardsLeft}
+            isFreeTrialExpired={isFreeTrialExpired}
+            freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
+            checkedInDates={checkedInDates}
+            todayDateKey={todayDateKey}
+            lastCheckinBanner={lastCheckinBanner}
+            referralPointRewardsCount={member?.referralPointRewardsCount ?? 0}
+            missions={missions}
+            onCompleteMission={handleCompleteMission}
+            onOpenPointsHistory={() => setIsPointsHistoryOpen(true)}
+          />
+        )}
+
+        {(siteConfig.visibleSections.ebooks || siteConfig.visibleSections.cardShop) && (
+          <ShopAndEbooksSection
+            onAddToCart={handleAddToCart}
+            ebookCoverUrl={siteImages.ebookCover}
+            shopDeckUrl={siteImages.shopDeck}
+            showEbooks={siteConfig.visibleSections.ebooks}
+            showCardShop={siteConfig.visibleSections.cardShop}
+            recentOrderCodes={recentOrderCodes}
+            membershipTierId={membershipTierId}
+          />
+        )}
+
+        {siteConfig.visibleSections.privateReading && (
+          <PrivateBookingSection
+            availablePoints={points}
+            membershipTierId={membershipTierId}
+            onBookingConfirmed={handleBookingConfirmed}
+          />
+        )}
+
+        {(siteConfig.visibleSections.membership || siteConfig.visibleSections.reviews) && (
+          <MembershipAndReviewsSection
+            currentTierId={membershipTierId}
+            member={member}
+            capturedRefCode={capturedRefCode}
+            reviews={reviews}
+            showMembership={siteConfig.visibleSections.membership}
+            showReviews={siteConfig.visibleSections.reviews}
+            onSelectMembership={handleSelectMembership}
+            onMembershipPaymentSubmitted={handleMembershipPaymentSubmitted}
+            onSubmitReview={handleSubmitReview}
+          />
+        )}
+      </main>
+
+      <ContactFooter
+        siteConfig={siteConfig}
+        logoUrl={siteImages.logo}
+        onNavigate={scrollToSection}
+      />
+
+      <CartDrawer
+        isOpen={isCartOpen}
+        items={cartItems}
+        availablePoints={points}
+        membershipTierId={membershipTierId}
+        member={member}
+        capturedRefCode={capturedRefCode}
+        onClose={() => setIsCartOpen(false)}
+        onUpdateQty={handleUpdateCartQty}
+        onRemoveItem={handleRemoveCartItem}
+        onCheckout={handleCheckout}
+      />
+
+      <PointsHistoryModal
+        isOpen={isPointsHistoryOpen}
+        points={points}
+        membershipLabel={currentTier.name}
+        transactions={pointsHistory}
+        onClose={() => setIsPointsHistoryOpen(false)}
+      />
+
+      <AuthModal
+        isOpen={isAuthOpen}
+        member={member}
+        membershipLabel={currentTier.name}
+        points={points}
+        capturedRefCode={capturedRefCode}
+        onClose={() => setIsAuthOpen(false)}
+        onMemberAuthenticated={handleMemberAuthenticated}
+        onRefreshMember={refreshMemberProfile}
+        onLogout={() => {
+          setMember(null);
+          setMembershipTierId('free');
+          try {
+            localStorage.removeItem(MEMBER_EMAIL_KEY);
+          } catch {
+            // Ignore
+          }
+          showToast('ออกจากระบบเรียบร้อยแล้ว');
+        }}
+      />
+
+      <AdminBackofficeModal
+        isOpen={isAdminOpen}
+        onClose={() => {
+          setIsAdminOpen(false);
+          if (member?.email) {
+            refreshMemberProfile(member.email);
+          }
+        }}
+        onOpenSiteEditor={() => setIsEditorOpen(true)}
+      />
+
+      <SiteEditorModal
+        isOpen={isEditorOpen}
+        dataConfig={dataConfig}
+        siteConfig={siteConfig}
+        siteImages={siteImages}
+        numerologyEntries={numerologyEntries}
+        oracleCards={oracleCards}
+        customCardImages={customImages}
+        oracleOverrides={oracleOverrides}
+        numerologyOverrides={numerologyOverrides}
+        onClose={() => setIsEditorOpen(false)}
+        onUpdateOracleCard={handleUpdateOracleCard}
+        onUpdateNumerologyEntry={handleUpdateNumerologyEntry}
+        onUpdateSiteConfig={handleUpdateSiteConfig}
+        onUploadSiteImage={handleUploadSiteImage}
+        onDeleteSiteImage={handleDeleteSiteImage}
+        onUploadSingleCardImage={handleUploadSingleCardImage}
+        onUploadBatchCardImages={handleUploadBatchCardImages}
+        onDeleteCardImage={handleDeleteCardImage}
+        onClearAllCardImages={handleClearAllCardImages}
+        onSaveAndSyncExternalDb={handleSaveAndSyncData}
+        onImportFullBackup={handleImportFullBackup}
+        onResetAllCustomizations={handleResetAllCustomizations}
+      />
+
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed right-4 bottom-5 z-50 max-w-sm rounded-xl border border-[#DFD2F7] bg-[#241442] px-4 py-3 text-sm font-medium text-white shadow-lg"
+        >
+          {toastMessage}
+        </div>
+      )}
+    </div>
+  );
+}
+

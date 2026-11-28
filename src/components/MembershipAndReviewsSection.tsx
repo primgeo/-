@@ -1,0 +1,681 @@
+import React, { useEffect, useState } from 'react';
+import { Check, Gift, Star, Upload, X } from 'lucide-react';
+import { MEMBERSHIP_TIERS } from '../data/catalogData';
+import { readFileAsDataUrl } from '../services/imageStore';
+import { MemberProfile, MembershipTier, ReviewItem } from '../types/jitdermtae';
+import { PaymentInfoCard } from './PaymentInfoCard';
+
+interface MembershipAndReviewsSectionProps {
+  currentTierId: MembershipTier['id'];
+  member: MemberProfile | null;
+  capturedRefCode: string;
+  reviews: ReviewItem[];
+  showMembership?: boolean;
+  showReviews?: boolean;
+  onSelectMembership: (tier: MembershipTier) => void;
+  onMembershipPaymentSubmitted: (
+    tier: MembershipTier,
+    paymentCode: string,
+    updatedMember: MemberProfile,
+  ) => void;
+  onSubmitReview: (review: Omit<ReviewItem, 'id' | 'dateLabel'>) => void;
+}
+
+const TIER_NUMERIC_PRICES: Record<MembershipTier['id'], number> = {
+  free: 0,
+  basic: 99,
+  'vip-monthly': 299,
+  'vip-yearly': 2999,
+  'vip-lifetime': 9999,
+};
+
+export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionProps> = ({
+  currentTierId,
+  member,
+  capturedRefCode,
+  reviews,
+  showMembership = true,
+  showReviews = true,
+  onSelectMembership,
+  onMembershipPaymentSubmitted,
+  onSubmitReview,
+}) => {
+  // Paid VIP Upgrade Modal state
+  const [payingTier, setPayingTier] = useState<MembershipTier | null>(null);
+  const [vipName, setVipName] = useState('');
+  const [vipEmail, setVipEmail] = useState('');
+  const [vipContact, setVipContact] = useState('');
+  const [vipRefCode, setVipRefCode] = useState(capturedRefCode);
+  const [vipBankInfo, setVipBankInfo] = useState('');
+  const [vipPaymentNote, setVipPaymentNote] = useState('');
+  const [vipSlipDataUrl, setVipSlipDataUrl] = useState('');
+  const [vipError, setVipError] = useState('');
+  const [vipBusy, setVipBusy] = useState(false);
+  const [vipSubmittedCode, setVipSubmittedCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (member) {
+      setVipName((prev) => prev || member.name);
+      setVipEmail((prev) => prev || member.email);
+      setVipContact((prev) => prev || (member.contactChannel !== '-' ? member.contactChannel : ''));
+      if (member.referredByCode) setVipRefCode(member.referredByCode);
+    }
+  }, [member]);
+
+  useEffect(() => {
+    if (capturedRefCode && !vipRefCode) {
+      setVipRefCode(capturedRefCode);
+    }
+  }, [capturedRefCode, vipRefCode]);
+
+  const [authorName, setAuthorName] = useState('');
+  const [roleOrContext, setRoleOrContext] = useState('');
+  const [readingType, setReadingType] = useState('ไพ่จิตเดิมแท้ 99 ใบ');
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  const [errorMsg, setErrorMsg] = useState('');
+  const [submittedNotice, setSubmittedNotice] = useState(false);
+
+  const handleTierButtonClick = (tier: MembershipTier) => {
+    if (tier.id === 'free') {
+      onSelectMembership(tier);
+      return;
+    }
+    setPayingTier(tier);
+    setVipError('');
+    setVipSubmittedCode(null);
+    setVipSlipDataUrl('');
+  };
+
+  const handleSlipFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2_000_000) {
+      setVipError('กรุณาเลือกไฟล์ภาพสลิปขนาดไม่เกิน 2MB');
+      e.target.value = '';
+      return;
+    }
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setVipSlipDataUrl(dataUrl);
+      setVipError('');
+    } catch {
+      setVipError('ไม่สามารถอ่านไฟล์ภาพสลิปได้');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleSubmitVipPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payingTier) return;
+    setVipError('');
+
+    if (!vipName.trim() || !vipEmail.trim().includes('@') || !vipContact.trim()) {
+      setVipError('กรุณากรอกชื่อ อีเมล และช่องทางติดต่อ (LINE ID / เบอร์โทร)');
+      return;
+    }
+
+    setVipBusy(true);
+    try {
+      const res = await fetch('/api/membership-payments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tierId: payingTier.id,
+          memberName: vipName.trim(),
+          memberEmail: vipEmail.trim().toLowerCase(),
+          memberContact: vipContact.trim(),
+          referredByCode: vipRefCode.trim().toUpperCase(),
+          payoutAccountNumber: vipBankInfo.trim(),
+          paymentNote: vipPaymentNote.trim(),
+          slipImageDataUrl: vipSlipDataUrl || undefined,
+        }),
+      });
+      const data = (await res.json()) as {
+        paymentCode?: string;
+        member?: MemberProfile;
+        error?: string;
+      };
+      if (!res.ok || !data.paymentCode || !data.member) {
+        setVipError(data.error || 'ไม่สามารถส่งคำขอสมัครสมาชิกได้');
+        return;
+      }
+
+      setVipSubmittedCode(data.paymentCode);
+      onMembershipPaymentSubmitted(payingTier, data.paymentCode, data.member);
+    } catch {
+      setVipError('ไม่สามารถเชื่อมต่อระบบได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setVipBusy(false);
+    }
+  };
+
+  const handleReviewSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!authorName.trim() || comment.trim().length < 10) {
+      setErrorMsg('กรุณากรอกชื่อและเล่าประสบการณ์อย่างน้อย 10 ตัวอักษร');
+      return;
+    }
+
+    onSubmitReview({
+      authorName: authorName.trim(),
+      roleOrContext: roleOrContext.trim() || 'สมาชิกชุมชนจิตเดิมแท้',
+      rating,
+      comment: comment.trim(),
+      readingType,
+    });
+
+    setAuthorName('');
+    setRoleOrContext('');
+    setComment('');
+    setRating(5);
+    setErrorMsg('');
+    setSubmittedNotice(true);
+    window.setTimeout(() => setSubmittedNotice(false), 4000);
+  };
+
+  return (
+    <>
+      {/* เลือกสมาชิกที่เหมาะกับคุณ */}
+      {showMembership && (
+      <section id="membership" className="border-b border-[#EAE2F8] bg-white py-16">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
+          <div className="max-w-2xl">
+            <p className="text-sm font-medium text-[#6D28D9]">
+              ร่วมเดินทางพัฒนาใจอย่างต่อเนื่อง · ยกเลิกหรือปรับระดับได้ทุกเมื่อ
+            </p>
+            <h2 className="mt-2 text-2xl font-bold text-[#241442] sm:text-3xl">
+              เลือกสมาชิกที่เหมาะกับคุณ
+            </h2>
+            <p className="mt-2 text-base text-[#59487A]">
+              เริ่มใช้งานได้ฟรีทันที หรือเลือกสมาชิกพื้นฐาน (99 บ./เดือน) และระดับ VIP (299–9,999 บ.) เพื่อเปิดไพ่ไม่จำกัด รับ Ebook ส่วนลดพิเศษ และรหัสแนะนำเพื่อนรับค่าแนะนำ 10%
+            </p>
+          </div>
+
+          <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {MEMBERSHIP_TIERS.map((tier) => {
+              const isCurrent = currentTierId === tier.id;
+              return (
+                <article
+                  key={tier.id}
+                  className={`flex flex-col justify-between rounded-2xl border p-6 ${
+                    tier.highlighted
+                      ? 'border-[#4C1D95] bg-[#3B1F6B] text-white'
+                      : 'border-[#E5DDF5] bg-[#FAF8FF] text-[#241442]'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span
+                        className={
+                          tier.highlighted
+                            ? 'font-semibold text-[#F8DC88]'
+                            : 'font-semibold text-[#6D28D9]'
+                        }
+                      >
+                        {tier.highlighted ? 'คุ้มค่าที่สุด' : 'ระดับสมาชิก'}
+                      </span>
+                      {isCurrent && (
+                        <span
+                          className={
+                            tier.highlighted ? 'text-white/90 font-medium' : 'text-[#4C1D95] font-medium'
+                          }
+                        >
+                          แผนปัจจุบัน
+                        </span>
+                      )}
+                    </div>
+
+                    <h3 className="mt-2.5 text-xl font-bold">{tier.name}</h3>
+                    <div className="mt-3">
+                      <span
+                        className={`font-display text-3xl font-bold tabular-nums ${
+                          tier.highlighted ? 'text-[#F8DC88]' : 'text-[#241442]'
+                        }`}
+                      >
+                        {tier.priceLabel}
+                      </span>
+                      <p
+                        className={`mt-0.5 text-xs ${
+                          tier.highlighted ? 'text-white/80' : 'text-[#645382]'
+                        }`}
+                      >
+                        {tier.billingCycle}
+                      </p>
+                    </div>
+
+                    <p
+                      className={`mt-3 text-sm leading-relaxed ${
+                        tier.highlighted ? 'text-white/85' : 'text-[#59487A]'
+                      }`}
+                    >
+                      {tier.description}
+                    </p>
+
+                    <ul className="mt-5 space-y-2.5 border-t border-current/10 pt-5 text-sm">
+                      {tier.features.map((feat) => (
+                        <li key={feat} className="flex items-start gap-2">
+                          <Check
+                            className={`mt-0.5 h-4 w-4 shrink-0 ${
+                              tier.highlighted ? 'text-[#F8DC88]' : 'text-[#5B21B6]'
+                            }`}
+                          />
+                          <span className={tier.highlighted ? 'text-white/90' : 'text-[#3B2A5A]'}>
+                            {feat}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTierButtonClick(tier)}
+                    disabled={isCurrent}
+                    className={`mt-6 inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-semibold transition-colors disabled:cursor-default ${
+                      isCurrent
+                        ? tier.highlighted
+                          ? 'bg-white/20 text-white'
+                          : 'border border-[#D5C7F0] bg-white text-[#645382]'
+                        : tier.highlighted
+                          ? 'bg-[#F5C542] text-[#241442] hover:bg-[#EAB62B]'
+                          : 'bg-[#4C1D95] text-white hover:bg-[#3B1578]'
+                    }`}
+                  >
+                    {isCurrent ? 'กำลังใช้งานแพ็กเกจนี้' : `สมัคร${tier.name}`}
+                  </button>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Invite +100 Points & 10% Referral Affiliate Program Info Strip */}
+          <div className="mt-8 rounded-2xl border border-[#DFD2F7] bg-[#FAF8FF] p-5 sm:p-6">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#4C1D95] text-[#F8DC88]">
+                  <Gift className="h-5 w-5" />
+                </div>
+                <div className="space-y-1.5">
+                  <h3 className="text-base font-bold text-[#241442]">
+                    ชวนเพื่อนรับ +100 แต้มทันที (ทุกแผน) · และรับค่าแนะนำ 10% (สำหรับ VIP รายเดือน 299 บ. ขึ้นไป)
+                  </h3>
+                  <p className="text-xs leading-relaxed text-[#59487A]">
+                    • <strong>สมาชิกทุกระดับ (รวมสมาชิกฟรี &amp; พื้นฐาน 99 บ.):</strong> แชร์ลิงก์หรือรหัสแนะนำส่วนตัวให้เพื่อน เมื่อเพื่อนติดตั้งแอปและลงทะเบียน (แม้สมัครสมาชิกฟรี) ระบบจะเพิ่ม <strong>+100 แต้มอัตโนมัติภายใน 3–5 นาที</strong>
+                  </p>
+                  <p className="text-xs leading-relaxed text-[#59487A]">
+                    • <strong>สมาชิก VIP (รายเดือน 299 บ. / รายปี 2,999 บ. / ตลอดชีพ 9,999 บ.):</strong> รับค่าแนะนำ <strong>10%</strong> เพิ่มเติมเมื่อเพื่อนสมัคร VIP หรือสั่งซื้อสินค้า · <strong>ตัดยอดทุกวันสิ้นเดือน และโอนจ่ายทุกวันที่ 10 ของเดือนถัดไป</strong> เมื่อยอดสะสมครบ <strong>500 บาท</strong> (หักภาษี ณ ที่จ่าย 3% ตามกฎหมาย · ยอดไม่ครบ 500 บาทหรือยอดระหว่างเดือนระบบทบยอดไปรอบถัดไปให้อัตโนมัติค่ะ)
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Paid VIP Payment Modal with SCB QR & Slip Upload */}
+        {payingTier && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`ชำระเงินสมัคร${payingTier.name}`}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A0D30]/60 p-4 backdrop-blur-xs"
+          >
+            <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#DFD2F7] bg-white p-6 shadow-2xl">
+              <div className="flex items-start justify-between gap-3 border-b border-[#EFEAF9] pb-4">
+                <div>
+                  <p className="text-xs font-semibold text-[#6D28D9]">
+                    {payingTier.id === 'basic' ? 'สมัครสมาชิกพื้นฐาน จิตเดิมแท้' : 'สมัครสมาชิก VIP จิตเดิมแท้'}
+                  </p>
+                  <h3 className="mt-0.5 text-lg font-bold text-[#241442]">
+                    {payingTier.name} — {payingTier.priceLabel}
+                  </h3>
+                  <p className="text-xs text-[#645382]">{payingTier.billingCycle}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="ปิดหน้าต่าง"
+                  onClick={() => setPayingTier(null)}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-[#59487A] hover:bg-[#F3EEFC]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {vipSubmittedCode ? (
+                <div className="py-6 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F1FBF4] text-[#1E6B3C]">
+                    <Check className="h-6 w-6" />
+                  </div>
+                  <h4 className="mt-4 text-lg font-bold text-[#241442]">
+                    ส่งหลักฐานการสมัครสมาชิกเรียบร้อยแล้ว
+                  </h4>
+                  <p className="mt-1 text-sm text-[#59487A]">
+                    รหัสอ้างอิง:{' '}
+                    <span className="font-bold tabular-nums text-[#4C1D95]">
+                      {vipSubmittedCode}
+                    </span>
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#645382]">
+                    {payingTier.id === 'basic'
+                      ? 'เมื่ออาจารย์ตรวจสอบยอดโอนและกดยืนยันในระบบหลังบ้าน สิทธิ์สมาชิกพื้นฐาน (หมุนวงล้อไม่จำกัด + เปิดไพ่ 1 ใบทุกวัน) จะเปิดใช้งานทันทีค่ะ'
+                      : `เมื่ออาจารย์ตรวจสอบยอดโอนและกดยืนยันในระบบหลังบ้าน สิทธิ์ ${payingTier.name} และสิทธิ์รับค่าแนะนำ 10% ของคุณจะเปิดใช้งานอัตโนมัติทันทีค่ะ`}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setPayingTier(null)}
+                    className="mt-6 h-11 rounded-xl bg-[#4C1D95] px-6 text-sm font-semibold text-white hover:bg-[#3B1578]"
+                  >
+                    รับทราบ
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmitVipPayment} className="mt-4 space-y-4">
+                  <PaymentInfoCard amount={TIER_NUMERIC_PRICES[payingTier.id]} compact />
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-[#3B1F6B]">
+                        ชื่อ-นามสกุล หรือ ชื่อเล่น *
+                      </label>
+                      <input
+                        type="text"
+                        value={vipName}
+                        onChange={(e) => setVipName(e.target.value)}
+                        placeholder="ชื่อของคุณ"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#3B1F6B]">อีเมล *</label>
+                      <input
+                        type="email"
+                        value={vipEmail}
+                        onChange={(e) => setVipEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-[#3B1F6B]">
+                        LINE ID หรือ เบอร์โทร *
+                      </label>
+                      <input
+                        type="text"
+                        value={vipContact}
+                        onChange={(e) => setVipContact(e.target.value)}
+                        placeholder="ช่องทางติดต่อกลับ"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#3B1F6B]">
+                        รหัสผู้แนะนำจากเพื่อน (ถ้ามี)
+                      </label>
+                      <input
+                        type="text"
+                        value={vipRefCode}
+                        onChange={(e) => setVipRefCode(e.target.value.toUpperCase())}
+                        placeholder="เช่น JDT-AB12CD"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs uppercase text-[#241442]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-[#3B1F6B]">
+                      บัญชีรับโอนค่าแนะนำ 10% ของคุณ (ธนาคาร + เลขบัญชี — ไม่บังคับ)
+                    </label>
+                    <input
+                      type="text"
+                      value={vipBankInfo}
+                      onChange={(e) => setVipBankInfo(e.target.value)}
+                      placeholder="เช่น กสิกรไทย 123-4-56789-0 (ใส่ภายหลังในบัญชีสมาชิกได้)"
+                      className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
+                    />
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-[#3B1F6B]">
+                        วัน-เวลาที่โอน / หมายเหตุ
+                      </label>
+                      <input
+                        type="text"
+                        value={vipPaymentNote}
+                        onChange={(e) => setVipPaymentNote(e.target.value)}
+                        placeholder="เช่น โอนแล้ว 14:20 น."
+                        className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#3B1F6B]">
+                        แนบสลิปโอนเงิน (ไม่บังคับ)
+                      </label>
+                      <label className="mt-1 flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#BFA8EC] bg-[#FAF8FF] px-3 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC]">
+                        <Upload className="h-3.5 w-3.5" />
+                        <span>{vipSlipDataUrl ? 'แนบสลิปแล้ว ✓' : 'เลือกภาพสลิป'}</span>
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          onChange={handleSlipFile}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  {vipError && (
+                    <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+                      {vipError}
+                    </p>
+                  )}
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setPayingTier(null)}
+                      className="h-11 rounded-xl border border-[#DDD2F4] px-4 text-xs font-semibold text-[#59487A]"
+                    >
+                      ยกเลิก
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={vipBusy}
+                      className="h-11 rounded-xl bg-[#F5C542] px-5 text-sm font-semibold text-[#241442] hover:bg-[#EAB62B] disabled:opacity-60"
+                    >
+                      {vipBusy
+                        ? 'กำลังส่งข้อมูล...'
+                        : payingTier.id === 'basic'
+                          ? 'แจ้งชำระเงินสมัครสมาชิกพื้นฐาน'
+                          : 'แจ้งชำระเงินสมัคร VIP'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+      )}
+
+      {/* รีวิวจากชุมชนจิตเดิมแท้ */}
+      {showReviews && (
+      <section id="reviews" className="border-b border-[#EAE2F8] bg-[#FAF8FF] py-16">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
+          <div className="max-w-2xl">
+            <p className="text-sm font-medium text-[#6D28D9]">
+              เสียงสะท้อนจากผู้ใช้งานจริง · เขียนรีวิวเพื่อรับภารกิจ +30 แต้ม
+            </p>
+            <h2 className="mt-2 text-2xl font-bold text-[#241442] sm:text-3xl">
+              รีวิวจากชุมชนจิตเดิมแท้
+            </h2>
+            <p className="mt-2 text-base text-[#59487A]">
+              แบ่งปันประสบการณ์หลังการเปิดไพ่ หมุนวงล้อเลขศาสตร์ หรืออ่าน Ebook เพื่อเป็นแรงบันดาลใจให้เพื่อนร่วมทาง
+            </p>
+          </div>
+
+          <div className="mt-9 grid items-start gap-8 lg:grid-cols-12">
+            {/* Left: Interactive Review Submission Form */}
+            <form
+              onSubmit={handleReviewSubmit}
+              className="rounded-2xl border border-[#E5DDF5] bg-white p-6 sm:p-7 lg:col-span-5"
+            >
+              <h3 className="text-lg font-bold text-[#241442]">เล่าประสบการณ์ของคุณ</h3>
+              <p className="mt-1 text-xs text-[#645382]">
+                แบ่งปันความรู้สึกจริงหลังใช้งาน รับแต้มสะสมภารกิจรีวิว +30 แต้มทันที
+              </p>
+
+              <div className="mt-5 space-y-4">
+                <div>
+                  <label className="block text-xs font-medium text-[#3B1F6B]">
+                    ชื่อที่ต้องการแสดง *
+                  </label>
+                  <input
+                    type="text"
+                    value={authorName}
+                    onChange={(e) => setAuthorName(e.target.value)}
+                    placeholder="เช่น คุณกานดา ส."
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-medium text-[#3B1F6B]">
+                      อาชีพ / จังหวัด (ไม่บังคับ)
+                    </label>
+                    <input
+                      type="text"
+                      value={roleOrContext}
+                      onChange={(e) => setRoleOrContext(e.target.value)}
+                      placeholder="เช่น พนักงานบริษัท · นนทบุรี"
+                      className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-[#3B1F6B]">
+                      บริการที่ใช้งาน
+                    </label>
+                    <select
+                      value={readingType}
+                      onChange={(e) => setReadingType(e.target.value)}
+                      className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                    >
+                      <option>วงล้อเลขศาสตร์ 0–99,00</option>
+                      <option>ไพ่จิตเดิมแท้ 1 ใบ</option>
+                      <option>ไพ่จิตเดิมแท้ 3 ใบ</option>
+                      <option>Ebook 24 วิธีแก้ปมในใจ</option>
+                      <option>ดูดวงส่วนตัวกับอาจารย์</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Star Rating Picker */}
+                <div>
+                  <span className="block text-xs font-medium text-[#3B1F6B]">
+                    ความพึงพอใจ ({rating} จาก 5 ดาว)
+                  </span>
+                  <div className="mt-2 flex items-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((starVal) => (
+                      <button
+                        key={starVal}
+                        type="button"
+                        aria-label={`ให้ ${starVal} ดาว`}
+                        onClick={() => setRating(starVal)}
+                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#EAE2F8] bg-[#FAF8FF] transition-colors hover:border-[#EAB308]"
+                      >
+                        <Star
+                          className={`h-5 w-5 ${
+                            starVal <= rating
+                              ? 'fill-[#F5C542] text-[#D99B00]'
+                              : 'text-[#C6B8E2]'
+                          }`}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#3B1F6B]">
+                    ประสบการณ์และความประทับใจ *
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    placeholder="เล่ามุมมองหรือความสบายใจที่คุณได้รับจากการใช้งานจิตเดิมแท้..."
+                    className="mt-1.5 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] p-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                {errorMsg && (
+                  <p className="text-xs font-medium text-[#B91C1C]" role="alert">
+                    {errorMsg}
+                  </p>
+                )}
+
+                {submittedNotice && (
+                  <p className="text-xs font-semibold text-[#1E6B3C]">
+                    ขอบคุณสำหรับรีวิว! บันทึกความคิดเห็นของคุณลงในชุมชนเรียบร้อยแล้ว
+                  </p>
+                )}
+
+                <button
+                  type="submit"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#F5C542] px-5 text-sm font-semibold text-[#241442] transition-colors hover:bg-[#EAB62B]"
+                >
+                  ส่งรีวิวเข้าสู่ชุมชน
+                </button>
+              </div>
+            </form>
+
+            {/* Right: Reviews List */}
+            <div className="space-y-4 lg:col-span-7">
+              {reviews.map((rev) => (
+                <article
+                  key={rev.id}
+                  className="rounded-2xl border border-[#E5DDF5] bg-white p-6"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h4 className="font-display text-base font-semibold text-[#241442]">
+                        {rev.authorName}
+                      </h4>
+                      <p className="text-xs text-[#645382]">
+                        {rev.roleOrContext} · {rev.readingType} · {rev.dateLabel}
+                      </p>
+                    </div>
+                    <div
+                      className="flex items-center gap-0.5"
+                      aria-label={`คะแนน ${rev.rating} ดาว`}
+                    >
+                      {[1, 2, 3, 4, 5].map((idx) => (
+                        <Star
+                          key={idx}
+                          className={`h-4 w-4 ${
+                            idx <= rev.rating
+                              ? 'fill-[#F5C542] text-[#D99B00]'
+                              : 'text-[#DED5F2]'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <p className="mt-3 text-sm leading-relaxed text-[#473866]">
+                    “{rev.comment}”
+                  </p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+      )}
+    </>
+  );
+};

@@ -1,0 +1,6 @@
+{
+  "name": "จิตเดิมแท้ (JITDERMTAE)",
+  "description": "คำทำนายที่มากกว่าการทำนาย — เว็บแอปดูดวงแนวปรัชญาและจิตวิทยาพัฒนาตนเอง พร้อมวงล้อเลขศาสตร์ 0–99,00 และไพ่จิตเดิมแท้ 99 ใบ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

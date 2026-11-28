@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Prompt", "Noto Sans Thai", sans-serif;
+  --font-body: "Noto Sans Thai", "Prompt", sans-serif;
+  --font-serif-en: "Cormorant Garamond", Georgia, serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-body);
+    color: #241442;
+    background-color: #faf8ff;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+/* Perspective and 3D Card Flip Helpers */
+.perspective-1000 {
+  perspective: 1000px;
+}
+
+.transform-style-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+/* Subtle horizontal scrollbar for card fan */
+.fan-scroll::-webkit-scrollbar {
+  height: 6px;
+}
+
+.fan-scroll::-webkit-scrollbar-track {
+  background: #f1eafc;
+  border-radius: 9999px;
+}
+
+.fan-scroll::-webkit-scrollbar-thumb {
+  background: #c7b4ea;
+  border-radius: 9999px;
+}
+
+.fan-scroll::-webkit-scrollbar-thumb:hover {
+  background: #7c3aed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

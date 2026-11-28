@@ -1,0 +1,421 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { Briefcase, Coins, Crown, ExternalLink, Heart, HeartPulse, RotateCw, Square } from 'lucide-react';
+import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
+import { MembershipTier, NumerologyEntry } from '../types/jitdermtae';
+
+interface NumerologyWheelSectionProps {
+  /** STRICT ISOLATION: receives ONLY Numerology 00 & 0–99 records */
+  entries: NumerologyEntry[];
+  showIcons?: boolean;
+  membershipTierId?: MembershipTier['id'];
+  freeSpinsLeft?: number;
+  points?: number;
+  onCompletedSpin?: (code: string) => void;
+  onSpendPointsForSpin?: () => boolean;
+  onUpgradeClick?: () => void;
+}
+
+const EXTRA_SPIN_POINTS_COST = 30;
+
+export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
+  entries,
+  showIcons = true,
+  membershipTierId = 'free',
+  freeSpinsLeft = 3,
+  points = 0,
+  onCompletedSpin,
+  onSpendPointsForSpin,
+  onUpgradeClick,
+}) => {
+  const [isSpinning, setIsSpinning] = useState(false);
+  const [wheelAngle, setWheelAngle] = useState(0);
+  const [displayCode, setDisplayCode] = useState<string>('?');
+  const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const [showNumberPicker, setShowNumberPicker] = useState(false);
+  const [quotaAlert, setQuotaAlert] = useState<string | null>(null);
+  const spinTimerRef = useRef<number | null>(null);
+  const currentIndexRef = useRef<number>(0);
+
+  const hasUnlimitedWheel = membershipTierId !== 'free';
+  const isOutOfFreeSpins = !hasUnlimitedWheel && freeSpinsLeft <= 0;
+
+  // Derive live selectedEntry so in-app edits reflect immediately on screen!
+  const selectedEntry = selectedCode
+    ? entries.find((item) => item.code === selectedCode) ?? null
+    : null;
+
+  useEffect(() => {
+    return () => {
+      if (spinTimerRef.current !== null) {
+        window.clearInterval(spinTimerRef.current);
+      }
+    };
+  }, []);
+
+  const beginWheelMotion = () => {
+    setIsSpinning(true);
+    setSelectedCode(null);
+    setShowNumberPicker(false);
+    setQuotaAlert(null);
+
+    spinTimerRef.current = window.setInterval(() => {
+      const nextIdx = Math.floor(Math.random() * entries.length);
+      currentIndexRef.current = nextIdx;
+      setDisplayCode(entries[nextIdx].code);
+      setWheelAngle((prev) => prev + 37);
+    }, 65);
+  };
+
+  const startSpin = () => {
+    if (isSpinning || entries.length === 0) return;
+    if (isOutOfFreeSpins) {
+      setQuotaAlert(
+        'สิทธิ์หมุนวงล้อฟรีวันนี้ (3 ครั้ง/วัน) ครบแล้วค่ะ สามารถใช้ 30 แต้มเพื่อหมุนเพิ่ม หรือสมัครสมาชิกพื้นฐาน 99 บ./เดือน เพื่อหมุนไม่จำกัด',
+      );
+      return;
+    }
+    beginWheelMotion();
+  };
+
+  const handleRedeemAndSpin = () => {
+    if (isSpinning || entries.length === 0) return;
+    if (!onSpendPointsForSpin) return;
+    const ok = onSpendPointsForSpin();
+    if (!ok) {
+      setQuotaAlert('แต้มสะสมไม่เพียงพอ (ต้องใช้ 30 แต้ม) สามารถสะสมเพิ่มจากภารกิจเช็คอินหรือชวนเพื่อนได้ค่ะ');
+      return;
+    }
+    beginWheelMotion();
+  };
+
+  const stopSpin = () => {
+    if (!isSpinning || entries.length === 0) return;
+    if (spinTimerRef.current !== null) {
+      window.clearInterval(spinTimerRef.current);
+      spinTimerRef.current = null;
+    }
+
+    const finalIdx = currentIndexRef.current;
+    const chosen = entries[finalIdx] ?? entries[0];
+    setIsSpinning(false);
+    setDisplayCode(chosen.code);
+    setSelectedCode(chosen.code);
+    setWheelAngle((prev) => prev + 120);
+    onCompletedSpin?.(chosen.code);
+  };
+
+  const handleManualPick = (entry: NumerologyEntry) => {
+    if (isOutOfFreeSpins) {
+      setQuotaAlert(
+        'สิทธิ์ฟรีวันนี้ครบ 3 ครั้งแล้วค่ะ กดปุ่ม “ใช้ 30 แต้มเพื่อหมุนเพิ่ม” ด้านบน หรือสมัครสมาชิกพื้นฐาน 99 บ./เดือน เพื่อใช้งานไม่จำกัด',
+      );
+      return;
+    }
+    if (isSpinning) {
+      if (spinTimerRef.current !== null) {
+        window.clearInterval(spinTimerRef.current);
+        spinTimerRef.current = null;
+      }
+      setIsSpinning(false);
+    }
+    setDisplayCode(entry.code);
+    setSelectedCode(entry.code);
+    setWheelAngle((prev) => prev + 90);
+    setShowNumberPicker(false);
+    setQuotaAlert(null);
+    onCompletedSpin?.(entry.code);
+  };
+
+  const rimLabels = ['00', '9', '18', '27', '36', '45', '54', '63', '72', '81', '90', '99'];
+  const customSafeLink = sanitizeLinkUrl(selectedEntry?.linkUrl);
+
+  return (
+    <section id="wheel" className="border-b border-[#EAE2F8] bg-[#FAF8FF] py-16">
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
+        <div className="max-w-2xl">
+          <p className="text-sm font-medium text-[#6D28D9]">
+            ระบบเลขศาสตร์และเซียมซีจิตเดิมแท้ · แยกฐานข้อมูลอิสระ 101 หมายเลข
+          </p>
+          <h2 className="mt-2 text-2xl font-bold text-[#241442] sm:text-3xl">
+            วงล้อดวงรายวัน — เลข 0–99,00
+          </h2>
+          <p className="mt-2 text-base text-[#59487A]">
+            ตั้งจิตให้สงบ กดหมุนวงล้อแล้วกดหยุดในจังหวะที่คุณรู้สึกนิ่งที่สุด หรือเลือกเลข 00 และ 0–99 ด้วยตนเอง
+            คำทำนายส่วนนี้ดึงจากฐานข้อมูลเลขศาสตร์โดยเฉพาะ
+          </p>
+        </div>
+
+        <div className="mt-10 grid items-start gap-8 lg:grid-cols-12">
+          {/* Left: Interactive Fortune Wheel with "?" Center */}
+          <div className="flex flex-col items-center rounded-2xl border border-[#E5DDF5] bg-white p-6 sm:p-8 lg:col-span-5">
+            {/* Daily Quota Indicator */}
+            <div className="mb-4 w-full rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] px-3.5 py-2 text-center text-xs text-[#473866]">
+              {hasUnlimitedWheel ? (
+                <span className="font-semibold text-[#1E6B3C]">
+                  สิทธิ์วงล้อของคุณ: หมุนได้ไม่จำกัดครั้งต่อวัน
+                </span>
+              ) : freeSpinsLeft > 0 ? (
+                <span>
+                  สิทธิ์ฟรีวันนี้ (วันละ 3 ครั้ง): <strong className="text-[#4C1D95]">คงเหลือ {freeSpinsLeft} ครั้ง</strong> · หมุนเพิ่มใช้{' '}
+                  <strong>{EXTRA_SPIN_POINTS_COST} แต้ม/ครั้ง</strong>
+                </span>
+              ) : (
+                <span className="font-semibold text-[#92400E]">
+                  ใช้สิทธิ์ฟรีวันนี้ครบ 3 ครั้งแล้ว · ใช้ {EXTRA_SPIN_POINTS_COST} แต้มเพื่อหมุนเพิ่ม หรืออัปเกรด 99 บ./เดือน
+                </span>
+              )}
+            </div>
+
+            {/* Pointer */}
+            <div className="mb-2 flex flex-col items-center">
+              <div className="h-0 w-0 border-x-[10px] border-t-[16px] border-x-transparent border-t-[#EAB308]" />
+            </div>
+
+            {/* Wheel Disc */}
+            <div className="relative flex h-64 w-64 items-center justify-center sm:h-72 sm:w-72">
+              <div
+                style={{
+                  transform: `rotate(${wheelAngle}deg)`,
+                  transition: isSpinning
+                    ? 'transform 65ms linear'
+                    : 'transform 650ms cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+                className="relative h-full w-full rounded-full border-4 border-[#4C1D95] bg-[conic-gradient(from_0deg,#F5F0FC_0deg_30deg,#EAE0FA_30deg_60deg,#F5F0FC_60deg_90deg,#EAE0FA_90deg_120deg,#F5F0FC_120deg_150deg,#EAE0FA_150deg_180deg,#F5F0FC_180deg_210deg,#EAE0FA_210deg_240deg,#F5F0FC_240deg_270deg,#EAE0FA_270deg_300deg,#F5F0FC_300deg_330deg,#EAE0FA_330deg_360deg)] shadow-inner"
+              >
+                {rimLabels.map((label, idx) => {
+                  const deg = idx * 30;
+                  return (
+                    <div
+                      key={label}
+                      style={{ transform: `rotate(${deg}deg)` }}
+                      className="absolute inset-0 flex justify-center pt-3"
+                    >
+                      <span className="text-xs font-semibold tabular-nums text-[#4C1D95]">
+                        {label}
+                      </span>
+                    </div>
+                  );
+                })}
+                {/* Inner decorative ring */}
+                <div className="absolute inset-11 rounded-full border border-[#D4C2F4]" />
+              </div>
+
+              {/* Center Stationary Medallion showing "?" or Selected Number */}
+              <div className="absolute flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-[#F5C542] bg-[#3B1F6B] text-white shadow-md sm:h-32 sm:w-32">
+                <span className="text-[11px] text-[#E6D8FA]">
+                  {isSpinning ? 'กำลังสุ่มเลข' : selectedEntry ? 'หมายเลขของคุณ' : 'เลขศาสตร์'}
+                </span>
+                <span className="mt-0.5 font-display text-4xl font-bold tabular-nums text-[#F8DC88] sm:text-5xl">
+                  {displayCode}
+                </span>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="mt-7 flex w-full flex-wrap items-center justify-center gap-3">
+              {!isSpinning ? (
+                isOutOfFreeSpins ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleRedeemAndSpin}
+                      disabled={points < EXTRA_SPIN_POINTS_COST}
+                      className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F5C542] px-5 text-sm font-semibold text-[#241442] transition-colors hover:bg-[#EAB62B] disabled:opacity-50 whitespace-nowrap shrink-0"
+                    >
+                      <Coins className="h-4 w-4" />
+                      <span>
+                        {points >= EXTRA_SPIN_POINTS_COST
+                          ? `ใช้ ${EXTRA_SPIN_POINTS_COST} แต้ม หมุนเพิ่ม 1 ครั้ง`
+                          : `แต้มไม่พอ (ต้องใช้ ${EXTRA_SPIN_POINTS_COST} แต้ม)`}
+                      </span>
+                    </button>
+                    {onUpgradeClick && (
+                      <button
+                        type="button"
+                        onClick={onUpgradeClick}
+                        className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#4C1D95] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#3B1578] whitespace-nowrap shrink-0"
+                      >
+                        <Crown className="h-4 w-4 text-[#F8DC88]" />
+                        <span>อัปเกรด 99 บ. (หมุนไม่จำกัด)</span>
+                      </button>
+                    )}
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={startSpin}
+                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F5C542] px-5 text-sm font-semibold text-[#241442] transition-colors hover:bg-[#EAB62B] whitespace-nowrap shrink-0"
+                  >
+                    <RotateCw className="h-4 w-4" />
+                    <span>{selectedEntry ? 'หมุนใหม่อีกครั้ง' : 'หมุนวงล้อ / เขย่าเซียมซี'}</span>
+                  </button>
+                )
+              ) : (
+                <button
+                  type="button"
+                  onClick={stopSpin}
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#4C1D95] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#3B1578] whitespace-nowrap shrink-0"
+                >
+                  <Square className="h-4 w-4 fill-current" />
+                  <span>กดหยุดเพื่อรับเลข</span>
+                </button>
+              )}
+
+              {!isOutOfFreeSpins && (
+                <button
+                  type="button"
+                  onClick={() => setShowNumberPicker((prev) => !prev)}
+                  className="inline-flex h-11 items-center rounded-xl border border-[#D8CBF2] bg-[#FAF8FF] px-4 text-sm font-medium text-[#3B1F6B] transition-colors hover:bg-[#F1E9FC] whitespace-nowrap shrink-0"
+                >
+                  {showNumberPicker ? 'ซ่อนตารางเลือกเลข' : 'เลือกเลขเอง (00, 0–99)'}
+                </button>
+              )}
+            </div>
+
+            {quotaAlert && (
+              <p
+                role="alert"
+                className="mt-3 w-full rounded-xl border border-[#F3D999] bg-[#FFFBEB] px-3.5 py-2.5 text-center text-xs font-medium text-[#78350F]"
+              >
+                {quotaAlert}
+              </p>
+            )}
+
+            {/* Direct Manual Selector for all 101 codes ("00" and "0"–"99") */}
+            {showNumberPicker && (
+              <div className="mt-5 w-full border-t border-[#EFEAF9] pt-4">
+                <p className="mb-3 text-xs text-[#645382]">
+                  เลือกหมายเลขที่ดึงดูดใจคุณจากตารางเลขศาสตร์ 00 และ 0–99:
+                </p>
+                <div className="grid max-h-52 grid-cols-7 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-10">
+                  {entries.map((item) => {
+                    const isCurrent = selectedEntry?.code === item.code;
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        onClick={() => handleManualPick(item)}
+                        className={`h-9 rounded-lg text-xs font-semibold tabular-nums transition-colors ${
+                          isCurrent
+                            ? 'bg-[#4C1D95] text-white'
+                            : 'border border-[#EAE2F8] bg-[#FAF8FF] text-[#3B1F6B] hover:border-[#7C3AED] hover:bg-[#EFE7FC]'
+                        }`}
+                      >
+                        {item.code}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Right: Numerology Reading Display (4 Clear Categories) */}
+          <div className="rounded-2xl border border-[#E5DDF5] bg-white p-6 sm:p-8 lg:col-span-7">
+            {selectedEntry ? (
+              <div>
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#EFEAF9] pb-5">
+                  <div>
+                    <p className="text-xs font-medium text-[#6D28D9]">
+                      คำทำนายเฉพาะฐานข้อมูลเลขศาสตร์ · หมายเลข {selectedEntry.code}
+                    </p>
+                    <h3 className="mt-1 text-xl font-bold text-[#241442] sm:text-2xl">
+                      {selectedEntry.title}
+                    </h3>
+                    <p className="mt-1 text-sm text-[#645382]">
+                      หัวใจพลังเลข: {selectedEntry.keyword} · {selectedEntry.energyTone}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <span className="font-display text-3xl font-bold tabular-nums text-[#4C1D95]">
+                      {selectedEntry.code}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 4 Separated Reading Facets */}
+                <div className="mt-6 grid gap-5 sm:grid-cols-2">
+                  <div className="rounded-xl border border-[#EFEAF9] bg-[#FAF8FF] p-5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#3B1F6B]">
+                      {showIcons && <Briefcase className="h-4 w-4 text-[#5B21B6]" />}
+                      <h4>ภาพรวม / การงาน</h4>
+                    </div>
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#473866]">
+                      {selectedEntry.overviewAndWork}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#EFEAF9] bg-[#FAF8FF] p-5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#3B1F6B]">
+                      {showIcons && <Coins className="h-4 w-4 text-[#B48305]" />}
+                      <h4>การเงิน</h4>
+                    </div>
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#473866]">
+                      {selectedEntry.finance}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#EFEAF9] bg-[#FAF8FF] p-5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#3B1F6B]">
+                      {showIcons && <Heart className="h-4 w-4 text-[#7C3AED]" />}
+                      <h4>ความรัก</h4>
+                    </div>
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#473866]">
+                      {selectedEntry.love}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-[#EFEAF9] bg-[#FAF8FF] p-5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#3B1F6B]">
+                      {showIcons && <HeartPulse className="h-4 w-4 text-[#4C1D95]" />}
+                      <h4>สุขภาพ</h4>
+                    </div>
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#473866]">
+                      {selectedEntry.health}
+                    </p>
+                  </div>
+                </div>
+
+                {customSafeLink && (
+                  <div className="mt-5 flex justify-end">
+                    <a
+                      href={customSafeLink}
+                      target={customSafeLink.startsWith('#') ? undefined : '_blank'}
+                      rel={customSafeLink.startsWith('#') ? undefined : 'noopener noreferrer'}
+                      className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#4C1D95] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#3B1578]"
+                    >
+                      <span>{selectedEntry.linkLabel?.trim() || 'อ่านรายละเอียดเพิ่มเติม'}</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex min-h-[340px] flex-col items-center justify-center text-center">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#DFD2F7] bg-[#F7F3FD] font-display text-2xl font-bold text-[#4C1D95]">
+                  ?
+                </div>
+                <h3 className="mt-5 text-lg font-semibold text-[#241442]">
+                  พร้อมรับคำทำนายเลขศาสตร์ประจำวันของคุณ
+                </h3>
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-[#5D4C7E]">
+                  หายใจเข้าออกลึก ๆ หนึ่งครั้ง แล้วกด “หมุนวงล้อ / เขย่าเซียมซี” จากนั้นกดหยุดเมื่อใจนิ่ง
+                  เพื่อดูรายละเอียดครบทั้ง 4 ด้าน: ภาพรวม/การงาน, การเงิน, ความรัก และสุขภาพ
+                </p>
+                <div className="mt-6 flex flex-wrap justify-center gap-3 text-xs text-[#6E5C91]">
+                  <span>ภาพรวม / การงาน</span>
+                  <span aria-hidden="true">·</span>
+                  <span>การเงิน</span>
+                  <span aria-hidden="true">·</span>
+                  <span>ความรัก</span>
+                  <span aria-hidden="true">·</span>
+                  <span>สุขภาพ</span>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
