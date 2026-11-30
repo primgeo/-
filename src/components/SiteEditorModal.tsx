@@ -630,7 +630,7 @@ export const SiteEditorModal: React.FC<SiteEditorModalProps> = ({
                     />
                   </div>
 
-                  {/* 6 Readings Grid */}
+                  {/* 5 Readings Grid */}
                   <div className="grid gap-3 sm:grid-cols-2">
                     {(
                       [
@@ -638,15 +638,14 @@ export const SiteEditorModal: React.FC<SiteEditorModalProps> = ({
                         ['finance', 'คำทำนาย: การเงิน'],
                         ['love', 'คำทำนาย: ความรัก'],
                         ['health', 'คำทำนาย: สุขภาพ'],
-                        ['unseen', 'คำทำนาย: สิ่งที่มองไม่เห็น'],
                         ['advice', 'คำแนะนำเฉพาะไพ่ใบนี้'],
                       ] as const
                     ).map(([field, label]) => (
-                      <div key={field}>
+                      <div key={field} className={field === 'advice' ? 'sm:col-span-2' : ''}>
                         <label className="block text-xs font-semibold text-[#3B1F6B]">{label}</label>
                         <textarea
                           rows={2}
-                          value={cardDraft.readings[field]}
+                          value={cardDraft.readings[field] ?? ''}
                           onChange={(e) =>
                             setCardDraft((prev) => ({
                               ...prev,

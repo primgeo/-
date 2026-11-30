@@ -160,7 +160,6 @@ function normalizeOracleCardRows(rows: Record<string, unknown>[]): OracleCard[] 
         finance: String(nestedReadings.finance ?? row.finance ?? base.readings.finance),
         love: String(nestedReadings.love ?? row.love ?? base.readings.love),
         health: String(nestedReadings.health ?? row.health ?? base.readings.health),
-        unseen: String(nestedReadings.unseen ?? row.unseen ?? base.readings.unseen),
         advice: String(nestedReadings.advice ?? row.advice ?? base.readings.advice),
       },
     });

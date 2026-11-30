@@ -33,7 +33,6 @@ export type ThreeCardCategory =
   | 'finance'
   | 'love'
   | 'health'
-  | 'unseen'
   | 'advice';
 
 export interface OracleCardReadings {
@@ -45,10 +44,10 @@ export interface OracleCardReadings {
   love: string;
   /** สุขภาพ */
   health: string;
-  /** สิ่งที่มองไม่เห็น */
-  unseen: string;
   /** คำแนะนำ */
   advice: string;
+  /** Legacy optional field */
+  unseen?: string;
 }
 
 export interface OracleCard {

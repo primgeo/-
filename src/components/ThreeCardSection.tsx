@@ -6,7 +6,6 @@ import {
   Compass,
   Crown,
   ExternalLink,
-  Eye,
   Heart,
   HeartPulse,
   Lock,
@@ -118,21 +117,6 @@ const CATEGORIES: CategoryMeta[] = [
       { id: 'health-body', label: 'สุขภาพกาย', promptHint: 'ตรวจสมดุลการพักผ่อน พละกำลัง และพฤติกรรมการดูแลร่างกาย' },
       { id: 'health-mind', label: 'สุขภาพใจ', promptHint: 'สำรวจความเครียด ความเหนื่อยล้าทางอารมณ์ และวิธีพักใจให้กลับมาสงบ' },
       { id: 'health-travel', label: 'การเดินทาง', promptHint: 'ดูความราบรื่นของการเดินทาง สิ่งที่ควรเตรียมพร้อม และความปลอดโปร่งใจ' },
-    ],
-  },
-  {
-    id: 'unseen',
-    label: 'สิ่งที่มองไม่เห็น',
-    subtitle: 'สิ่งศักดิ์สิทธิ์ แรงหนุนเบื้องหลัง และคำแนะนำทางออก',
-    icon: Eye,
-    subTopics: [
-      { id: 'unseen-sacred', label: 'สิ่งศักดิ์สิทธิ์', promptHint: 'รับฟังสัญญาณแห่งศรัทธา แรงเกื้อหนุนจากสิ่งศักดิ์สิทธิ์ และการเสริมบุญใจ' },
-      {
-        id: 'unseen-solution',
-        label: 'คำแนะนำทางออก',
-        promptHint: 'เปิดมุมมองเหนือความกังวลเพื่อมองเห็นทางออกที่ซ่อนอยู่ในสถานการณ์นี้',
-        readingFieldOverride: 'advice',
-      },
     ],
   },
   {

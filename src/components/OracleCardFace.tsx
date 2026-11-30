@@ -144,47 +144,43 @@ export const OracleCardFace: React.FC<OracleCardFaceProps> = ({
         src={resolvedImage || BRAND_ASSETS.cardArtSerenity}
         alt={`ไพ่จิตเดิมแท้ใบที่ ${card.id} ${card.thaiName}`}
         referrerPolicy="no-referrer"
-        className={`h-full w-full object-cover transition-transform duration-300 ${
-          resolvedImage ? '' : 'opacity-85'
+        className={`h-full w-full transition-transform duration-300 ${
+          resolvedImage ? 'object-cover' : 'object-cover opacity-85'
         }`}
       />
 
-      {/* Measured artistic scrim for crisp typography & motif clarity */}
-      <div
-        className={`absolute inset-0 bg-gradient-to-b ${
-          resolvedImage
-            ? 'from-[#1E1038]/55 via-transparent to-[#1E1038]/90'
-            : gradientClass
-        }`}
-      />
-
-      {/* Inner gold gallery frame */}
-      <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-[#F5C542]/55" />
-
-      {/* Top Card Index */}
-      <div className="absolute inset-x-0 top-4 flex items-center justify-between px-5 text-xs font-medium text-[#FCE9A6]">
-        <span className="tabular-nums tracking-wider">NO. {paddedNo}</span>
-        <span className="font-serif-en tracking-widest opacity-90">99</span>
-      </div>
-
-      {/* Center Collector Motif (shown when custom card photo is not uploaded yet) */}
       {!resolvedImage && (
-        <div className="absolute inset-0 flex items-center justify-center pb-10">
-          <div className="flex h-24 w-24 items-center justify-center rounded-full border border-[#F5C542]/45 bg-[#241442]/45 backdrop-blur-[2px]">
-            <MotifEmblem motif={card.motif} />
-          </div>
-        </div>
-      )}
+        <>
+          {/* Measured artistic scrim for placeholder typography & motif clarity */}
+          <div className={`absolute inset-0 bg-gradient-to-b ${gradientClass}`} />
 
-      {/* Bottom Title Plate */}
-      <div className="absolute inset-x-0 bottom-0 px-4 pt-8 pb-4 text-center text-white">
-        <p className="font-display text-sm font-semibold leading-snug sm:text-base">
-          {card.thaiName}
-        </p>
-        <p className="mt-0.5 font-serif-en text-xs tracking-wide text-[#F8DC88]">
-          {card.englishName}
-        </p>
-      </div>
+          {/* Inner gold gallery frame */}
+          <div className="pointer-events-none absolute inset-2.5 rounded-xl border border-[#F5C542]/55" />
+
+          {/* Top Card Index */}
+          <div className="absolute inset-x-0 top-4 flex items-center justify-between px-5 text-xs font-medium text-[#FCE9A6]">
+            <span className="tabular-nums tracking-wider">NO. {paddedNo}</span>
+            <span className="font-serif-en tracking-widest opacity-90">99</span>
+          </div>
+
+          {/* Center Collector Motif */}
+          <div className="absolute inset-0 flex items-center justify-center pb-10">
+            <div className="flex h-24 w-24 items-center justify-center rounded-full border border-[#F5C542]/45 bg-[#241442]/45 backdrop-blur-[2px]">
+              <MotifEmblem motif={card.motif} />
+            </div>
+          </div>
+
+          {/* Bottom Title Plate */}
+          <div className="absolute inset-x-0 bottom-0 px-4 pt-8 pb-4 text-center text-white">
+            <p className="font-display text-sm font-semibold leading-snug sm:text-base">
+              {card.thaiName}
+            </p>
+            <p className="mt-0.5 font-serif-en text-xs tracking-wide text-[#F8DC88]">
+              {card.englishName}
+            </p>
+          </div>
+        </>
+      )}
     </div>
   );
 };
