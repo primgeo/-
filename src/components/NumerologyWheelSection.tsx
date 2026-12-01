@@ -130,16 +130,16 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   const customSafeLink = sanitizeLinkUrl(selectedEntry?.linkUrl);
 
   return (
-    <section id="wheel" className="border-b border-[#EAE2F8] bg-[#FAF8FF] py-16">
+    <section id="wheel" className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <div className="max-w-2xl">
-          <p className="text-sm font-medium text-[#6D28D9]">
+          <p className="text-sm font-semibold text-[#248999]">
             ระบบเลขศาสตร์และเซียมซีจิตเดิมแท้ · แยกฐานข้อมูลอิสระ 101 หมายเลข
           </p>
-          <h2 className="mt-2 text-2xl font-bold text-[#241442] sm:text-3xl">
+          <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
             วงล้อดวงรายวัน — เลข 0–99,00
           </h2>
-          <p className="mt-2 text-base text-[#59487A]">
+          <p className="mt-2 text-base text-[#4B4376]">
             ตั้งจิตให้สงบ กดหมุนวงล้อแล้วกดหยุดในจังหวะที่คุณรู้สึกนิ่งที่สุด หรือเลือกเลข 00 และ 0–99 ด้วยตนเอง
             คำทำนายส่วนนี้ดึงจากฐานข้อมูลเลขศาสตร์โดยเฉพาะ
           </p>
@@ -147,16 +147,16 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
 
         <div className="mt-10 grid items-start gap-8 lg:grid-cols-12">
           {/* Left: Interactive Fortune Wheel with "?" Center */}
-          <div className="flex flex-col items-center rounded-2xl border border-[#E5DDF5] bg-white p-6 sm:p-8 lg:col-span-5">
+          <div className="flex flex-col items-center rounded-2xl border border-[#D8D4F0] bg-white p-6 shadow-2xs sm:p-8 lg:col-span-5">
             {/* Daily Quota Indicator */}
-            <div className="mb-4 w-full rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] px-3.5 py-2 text-center text-xs text-[#473866]">
+            <div className="mb-4 w-full rounded-xl border border-[#DCE5F4] bg-[#F5F8FD] px-3.5 py-2 text-center text-xs text-[#3C3568]">
               {hasUnlimitedWheel ? (
-                <span className="font-semibold text-[#1E6B3C]">
+                <span className="font-semibold text-[#186A76]">
                   สิทธิ์วงล้อของคุณ: หมุนได้ไม่จำกัดครั้งต่อวัน
                 </span>
               ) : freeSpinsLeft > 0 ? (
                 <span>
-                  สิทธิ์ฟรีวันนี้ (วันละ 3 ครั้ง): <strong className="text-[#4C1D95]">คงเหลือ {freeSpinsLeft} ครั้ง</strong> · หมุนเพิ่มใช้{' '}
+                  สิทธิ์ฟรีวันนี้ (วันละ 3 ครั้ง): <strong className="text-[#3948B3]">คงเหลือ {freeSpinsLeft} ครั้ง</strong> · หมุนเพิ่มใช้{' '}
                   <strong>{EXTRA_SPIN_POINTS_COST} แต้ม/ครั้ง</strong>
                 </span>
               ) : (
@@ -168,7 +168,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
 
             {/* Pointer */}
             <div className="mb-2 flex flex-col items-center">
-              <div className="h-0 w-0 border-x-[10px] border-t-[16px] border-x-transparent border-t-[#EAB308]" />
+              <div className="h-0 w-0 border-x-[10px] border-t-[16px] border-x-transparent border-t-[#B041BD]" />
             </div>
 
             {/* Wheel Disc */}
@@ -180,7 +180,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                     ? 'transform 65ms linear'
                     : 'transform 650ms cubic-bezier(0.16, 1, 0.3, 1)',
                 }}
-                className="relative h-full w-full rounded-full border-4 border-[#4C1D95] bg-[conic-gradient(from_0deg,#F5F0FC_0deg_30deg,#EAE0FA_30deg_60deg,#F5F0FC_60deg_90deg,#EAE0FA_90deg_120deg,#F5F0FC_120deg_150deg,#EAE0FA_150deg_180deg,#F5F0FC_180deg_210deg,#EAE0FA_210deg_240deg,#F5F0FC_240deg_270deg,#EAE0FA_270deg_300deg,#F5F0FC_300deg_330deg,#EAE0FA_330deg_360deg)] shadow-inner"
+                className="relative h-full w-full rounded-full border-4 border-[#3948B3] bg-[conic-gradient(from_0deg,#FAF0FC_0deg_30deg,#EEF2FE_30deg_60deg,#E8F8FA_60deg_90deg,#F5EEFC_90deg_120deg,#FAF0FC_120deg_150deg,#EEF2FE_150deg_180deg,#E8F8FA_180deg_210deg,#F5EEFC_210deg_240deg,#FAF0FC_240deg_270deg,#EEF2FE_270deg_300deg,#E8F8FA_300deg_330deg,#F5EEFC_330deg_360deg)] shadow-inner"
               >
                 {rimLabels.map((label, idx) => {
                   const deg = idx * 30;
@@ -190,22 +190,22 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                       style={{ transform: `rotate(${deg}deg)` }}
                       className="absolute inset-0 flex justify-center pt-3"
                     >
-                      <span className="text-xs font-semibold tabular-nums text-[#4C1D95]">
+                      <span className="text-xs font-bold tabular-nums text-[#2E2563]">
                         {label}
                       </span>
                     </div>
                   );
                 })}
                 {/* Inner decorative ring */}
-                <div className="absolute inset-11 rounded-full border border-[#D4C2F4]" />
+                <div className="absolute inset-11 rounded-full border border-[#8FD4DD]" />
               </div>
 
               {/* Center Stationary Medallion showing "?" or Selected Number */}
-              <div className="absolute flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-[#F5C542] bg-[#3B1F6B] text-white shadow-md sm:h-32 sm:w-32">
-                <span className="text-[11px] text-[#E6D8FA]">
+              <div className="prism-dark-surface absolute flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-[#8FD4DD] text-white shadow-lg sm:h-32 sm:w-32">
+                <span className="text-[11px] text-[#D8F3F6]">
                   {isSpinning ? 'กำลังสุ่มเลข' : selectedEntry ? 'หมายเลขของคุณ' : 'เลขศาสตร์'}
                 </span>
-                <span className="mt-0.5 font-display text-4xl font-bold tabular-nums text-[#F8DC88] sm:text-5xl">
+                <span className="mt-0.5 font-display text-4xl font-bold tabular-nums text-[#FCE8A6] sm:text-5xl">
                   {displayCode}
                 </span>
               </div>
@@ -220,9 +220,9 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                       type="button"
                       onClick={handleRedeemAndSpin}
                       disabled={points < EXTRA_SPIN_POINTS_COST}
-                      className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F5C542] px-5 text-sm font-semibold text-[#241442] transition-colors hover:bg-[#EAB62B] disabled:opacity-50 whitespace-nowrap shrink-0"
+                      className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#2E98A6] bg-[#E8F8FA] px-5 text-sm font-semibold text-[#185B68] transition-colors hover:bg-[#D5F2F6] disabled:opacity-50 whitespace-nowrap shrink-0"
                     >
-                      <Coins className="h-4 w-4" />
+                      <Coins className="h-4 w-4 text-[#248999]" />
                       <span>
                         {points >= EXTRA_SPIN_POINTS_COST
                           ? `ใช้ ${EXTRA_SPIN_POINTS_COST} แต้ม หมุนเพิ่ม 1 ครั้ง`
@@ -233,9 +233,9 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                       <button
                         type="button"
                         onClick={onUpgradeClick}
-                        className="inline-flex h-11 items-center gap-1.5 rounded-xl bg-[#4C1D95] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#3B1578] whitespace-nowrap shrink-0"
+                        className="prism-gradient-btn inline-flex h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white whitespace-nowrap shrink-0"
                       >
-                        <Crown className="h-4 w-4 text-[#F8DC88]" />
+                        <Crown className="h-4 w-4 text-[#FCE8A6]" />
                         <span>อัปเกรด 99 บ. (หมุนไม่จำกัด)</span>
                       </button>
                     )}
@@ -244,7 +244,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                   <button
                     type="button"
                     onClick={startSpin}
-                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F5C542] px-5 text-sm font-semibold text-[#241442] transition-colors hover:bg-[#EAB62B] whitespace-nowrap shrink-0"
+                    className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold text-white shadow-sm transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0"
                   >
                     <RotateCw className="h-4 w-4" />
                     <span>{selectedEntry ? 'หมุนใหม่อีกครั้ง' : 'หมุนวงล้อ / เขย่าเซียมซี'}</span>
@@ -254,9 +254,9 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                 <button
                   type="button"
                   onClick={stopSpin}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#4C1D95] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#3B1578] whitespace-nowrap shrink-0"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-[#2E98A6] bg-[#E8F8FA] px-6 text-sm font-bold text-[#185B68] transition-colors hover:bg-[#D5F2F6] whitespace-nowrap shrink-0"
                 >
-                  <Square className="h-4 w-4 fill-current" />
+                  <Square className="h-4 w-4 fill-current text-[#248999]" />
                   <span>กดหยุดเพื่อรับเลข</span>
                 </button>
               )}
@@ -265,7 +265,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowNumberPicker((prev) => !prev)}
-                  className="inline-flex h-11 items-center rounded-xl border border-[#D8CBF2] bg-[#FAF8FF] px-4 text-sm font-medium text-[#3B1F6B] transition-colors hover:bg-[#F1E9FC] whitespace-nowrap shrink-0"
+                  className="inline-flex h-11 items-center rounded-xl border border-[#D4D0EE] bg-[#F7F5FD] px-4 text-sm font-medium text-[#352C68] transition-colors hover:border-[#2E98A6] hover:bg-[#EAF8FA] whitespace-nowrap shrink-0"
                 >
                   {showNumberPicker ? 'ซ่อนตารางเลือกเลข' : 'เลือกเลขเอง (00, 0–99)'}
                 </button>
@@ -311,23 +311,23 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
           </div>
 
           {/* Right: Numerology Reading Display (4 Clear Categories) */}
-          <div className="rounded-2xl border border-[#E5DDF5] bg-white p-6 sm:p-8 lg:col-span-7">
+          <div className="rounded-2xl border border-[#D8D4F0] bg-white p-6 shadow-2xs sm:p-8 lg:col-span-7">
             {selectedEntry ? (
               <div>
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#EFEAF9] pb-5">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#ECEAF8] pb-5">
                   <div>
-                    <p className="text-xs font-medium text-[#6D28D9]">
+                    <p className="text-xs font-semibold text-[#248999]">
                       คำทำนายเฉพาะฐานข้อมูลเลขศาสตร์ · หมายเลข {selectedEntry.code}
                     </p>
-                    <h3 className="mt-1 text-xl font-bold text-[#241442] sm:text-2xl">
+                    <h3 className="mt-1 text-xl font-bold text-[#1F1947] sm:text-2xl">
                       {selectedEntry.title}
                     </h3>
-                    <p className="mt-1 text-sm text-[#645382]">
+                    <p className="mt-1 text-sm text-[#554D80]">
                       หัวใจพลังเลข: {selectedEntry.keyword} · {selectedEntry.energyTone}
                     </p>
                   </div>
                   <div className="text-right">
-                    <span className="font-display text-3xl font-bold tabular-nums text-[#4C1D95]">
+                    <span className="font-display text-3xl font-bold tabular-nums text-[#3948B3]">
                       {selectedEntry.code}
                     </span>
                   </div>
@@ -335,42 +335,42 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
 
                 {/* 4 Separated Reading Facets */}
                 <div className="mt-6 grid gap-5 sm:grid-cols-2">
-                  <div className="rounded-xl border border-[#EFEAF9] bg-[#FAF8FF] p-5">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#3B1F6B]">
-                      {showIcons && <Briefcase className="h-4 w-4 text-[#5B21B6]" />}
+                  <div className="rounded-xl border border-[#E2DFF4] bg-[#F8F6FE] p-5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#2A225A]">
+                      {showIcons && <Briefcase className="h-4 w-4 text-[#3948B3]" />}
                       <h4>ภาพรวม / การงาน</h4>
                     </div>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#473866]">
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#3F376A]">
                       {selectedEntry.overviewAndWork}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-[#EFEAF9] bg-[#FAF8FF] p-5">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#3B1F6B]">
-                      {showIcons && <Coins className="h-4 w-4 text-[#B48305]" />}
+                  <div className="rounded-xl border border-[#D4EBF0] bg-[#F2FAFB] p-5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#2A225A]">
+                      {showIcons && <Coins className="h-4 w-4 text-[#248999]" />}
                       <h4>การเงิน</h4>
                     </div>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#473866]">
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#3F376A]">
                       {selectedEntry.finance}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-[#EFEAF9] bg-[#FAF8FF] p-5">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#3B1F6B]">
-                      {showIcons && <Heart className="h-4 w-4 text-[#7C3AED]" />}
+                  <div className="rounded-xl border border-[#E9D7F0] bg-[#FCF7FE] p-5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#2A225A]">
+                      {showIcons && <Heart className="h-4 w-4 text-[#A83BB6]" />}
                       <h4>ความรัก</h4>
                     </div>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#473866]">
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#3F376A]">
                       {selectedEntry.love}
                     </p>
                   </div>
 
-                  <div className="rounded-xl border border-[#EFEAF9] bg-[#FAF8FF] p-5">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#3B1F6B]">
-                      {showIcons && <HeartPulse className="h-4 w-4 text-[#4C1D95]" />}
+                  <div className="rounded-xl border border-[#D4EBF0] bg-[#F2FAFB] p-5">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-[#2A225A]">
+                      {showIcons && <HeartPulse className="h-4 w-4 text-[#248999]" />}
                       <h4>สุขภาพ</h4>
                     </div>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#473866]">
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#3F376A]">
                       {selectedEntry.health}
                     </p>
                   </div>
@@ -382,7 +382,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                       href={customSafeLink}
                       target={customSafeLink.startsWith('#') ? undefined : '_blank'}
                       rel={customSafeLink.startsWith('#') ? undefined : 'noopener noreferrer'}
-                      className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#4C1D95] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#3B1578]"
+                      className="prism-gradient-btn inline-flex h-10 items-center gap-2 rounded-xl px-4 text-xs font-semibold text-white"
                     >
                       <span>{selectedEntry.linkLabel?.trim() || 'อ่านรายละเอียดเพิ่มเติม'}</span>
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -392,13 +392,13 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
               </div>
             ) : (
               <div className="flex min-h-[340px] flex-col items-center justify-center text-center">
-                <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#DFD2F7] bg-[#F7F3FD] font-display text-2xl font-bold text-[#4C1D95]">
+                <div className="flex h-16 w-16 items-center justify-center rounded-full border border-[#BFE2E8] bg-[#EEF9FA] font-display text-2xl font-bold text-[#248999]">
                   ?
                 </div>
-                <h3 className="mt-5 text-lg font-semibold text-[#241442]">
+                <h3 className="mt-5 text-lg font-semibold text-[#1F1947]">
                   พร้อมรับคำทำนายเลขศาสตร์ประจำวันของคุณ
                 </h3>
-                <p className="mt-2 max-w-md text-sm leading-relaxed text-[#5D4C7E]">
+                <p className="mt-2 max-w-md text-sm leading-relaxed text-[#4B4376]">
                   หายใจเข้าออกลึก ๆ หนึ่งครั้ง แล้วกด “หมุนวงล้อ / เขย่าเซียมซี” จากนั้นกดหยุดเมื่อใจนิ่ง
                   เพื่อดูรายละเอียดครบทั้ง 4 ด้าน: ภาพรวม/การงาน, การเงิน, ความรัก และสุขภาพ
                 </p>

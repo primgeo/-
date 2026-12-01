@@ -81,6 +81,22 @@ const SECTION_IDS = [
   'contact',
 ];
 
+const SECTION_LABELS: Record<string, string> = {
+  home: 'หน้าหลัก',
+  wheel: 'หมุนวงล้อ',
+  'single-card': 'ไพ่จิตเดิมแท้ 1 ใบ',
+  'three-cards': 'ไพ่จิตเดิมแท้ 3 ใบ',
+  'points-rules': 'กติกาแต้มสะสม',
+  missions: 'ภารกิจสะสมแต้ม',
+  'referral-program': 'แชร์รับค่าแนะนำ',
+  ebooks: 'Ebook',
+  'card-shop': 'ร้านค้า',
+  'private-reading': 'ดูดวงส่วนตัว',
+  membership: 'สมาชิก',
+  reviews: 'รีวิว',
+  contact: 'ติดต่ออาจารย์',
+};
+
 const POINTS_STORAGE_KEY = 'jitdermtae_points_ledger_v1';
 const RECENT_ORDERS_KEY = 'jitdermtae_recent_orders_v1';
 const MEMBER_EMAIL_KEY = 'jitdermtae_member_email_v1';
@@ -301,6 +317,7 @@ export default function App() {
   const [recentOrderCodes, setRecentOrderCodes] = useState<string[]>(() => loadRecentOrderCodes());
   const [reviews, setReviews] = useState<ReviewItem[]>(INITIAL_REVIEWS);
   const [activeSection, setActiveSection] = useState<string>('home');
+  const [navHistory, setNavHistory] = useState<string[]>(['home']);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isPointsHistoryOpen, setIsPointsHistoryOpen] = useState(false);
@@ -454,12 +471,79 @@ export default function App() {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const scrollToSection = (sectionId: string) => {
+  const performScrollTo = (sectionId: string) => {
     setActiveSection(sectionId);
     const el = document.getElementById(sectionId);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  };
+
+  const scrollToSection = (sectionId: string) => {
+    setNavHistory((prev) => {
+      const last = prev[prev.length - 1];
+      if (last === sectionId) return prev;
+      return [...prev.slice(-19), sectionId];
+    });
+    performScrollTo(sectionId);
+  };
+
+  const handleGoBackMenu = () => {
+    if (navHistory.length > 1) {
+      const nextHistory = navHistory.slice(0, -1);
+      const targetId = nextHistory[nextHistory.length - 1] || 'home';
+      setNavHistory(nextHistory);
+      performScrollTo(targetId);
+      return;
+    }
+    if (activeSection !== 'home') {
+      performScrollTo('home');
+    }
+  };
+
+  const canGoBack = navHistory.length > 1 || activeSection !== 'home';
+  const previousSectionId =
+    navHistory.length > 1 ? navHistory[navHistory.length - 2] : activeSection !== 'home' ? 'home' : null;
+  const previousSectionLabel = previousSectionId ? (SECTION_LABELS[previousSectionId] ?? 'หน้าหลัก') : null;
+
+  const handleShareReferralLink = async () => {
+    const baseUrl = `${window.location.origin}${window.location.pathname}`;
+    const shareUrl = member?.referralCode
+      ? `${baseUrl}?ref=${encodeURIComponent(member.referralCode)}`
+      : baseUrl;
+    const shareText = member?.referralCode
+      ? `${siteConfig.brandThai} — ชวนเพื่อนมาดูดวงไพ่จิตเดิมแท้ 99 ใบ และวงล้อเลขศาสตร์ 0–99,00 ใช้รหัสแนะนำ ${member.referralCode} เพื่อรับสิทธิพิเศษไปด้วยกัน`
+      : `${siteConfig.brandThai} — ชวนเพื่อนมาเปิดไพ่จิตเดิมแท้ 99 ใบ และวงล้อเลขศาสตร์ 0–99,00`;
+
+    // Always copy the share link to clipboard so it's immediately ready to paste
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(shareUrl).catch(() => undefined);
+    }
+
+    // Trigger native share sheet on supported mobile devices if permitted
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({
+          title: siteConfig.brandThai,
+          text: shareText,
+          url: shareUrl,
+        });
+        showToast(
+          member?.referralCode
+            ? `แชร์ลิงก์แนะนำ (${member.referralCode}) เรียบร้อยแล้วค่ะ`
+            : 'แชร์ลิงก์แอปจิตเดิมแท้เรียบร้อยแล้วค่ะ',
+        );
+        return;
+      } catch {
+        // User cancelled or iframe blocked navigator.share -> fallback to clipboard confirmation below
+      }
+    }
+
+    showToast(
+      member?.referralCode
+        ? `คัดลอกลิงก์แชร์ (${member.referralCode}) แล้ว: ${shareUrl}`
+        : `คัดลอกลิงก์แชร์แอปแล้ว! (เข้าสู่ระบบเพื่อรับรหัสแนะนำส่วนตัว +100 แต้ม/คน): ${shareUrl}`,
+    );
   };
 
   const currentTier =
@@ -892,7 +976,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF8FF] text-[#241442]">
+    <div className="min-h-screen bg-[#F5F3FC] text-[#1F1947]">
       <Navbar
         siteConfig={siteConfig}
         logoUrl={siteImages.logo}
@@ -901,7 +985,11 @@ export default function App() {
         userName={member?.name ?? null}
         membershipLabel={currentTier.name}
         activeSection={activeSection}
+        canGoBack={canGoBack}
+        previousSectionLabel={previousSectionLabel}
+        onGoBack={handleGoBackMenu}
         onNavigate={scrollToSection}
+        onShareReferral={handleShareReferralLink}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenAuth={() => setIsAuthOpen(true)}
         onOpenPointsHistory={() => setIsPointsHistoryOpen(true)}
@@ -1134,7 +1222,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 bottom-5 z-50 max-w-sm rounded-xl border border-[#DFD2F7] bg-[#241442] px-4 py-3 text-sm font-medium text-white shadow-lg"
+          className="prism-dark-surface fixed right-4 bottom-5 z-50 max-w-sm rounded-xl border border-[#8FD4DD]/50 px-4 py-3 text-sm font-medium text-white shadow-xl"
         >
           {toastMessage}
         </div>

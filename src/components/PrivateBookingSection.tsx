@@ -122,16 +122,16 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
   };
 
   return (
-    <section id="private-reading" className="border-b border-[#EAE2F8] bg-[#FAF8FF] py-16">
+    <section id="private-reading" className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <div className="max-w-2xl">
-          <p className="text-sm font-medium text-[#6D28D9]">
+          <p className="text-sm font-semibold text-[#3948B3]">
             สนทนาแบบส่วนตัว 1 ต่อ 1 · เก็บความลับทุกประเด็นอย่างเคร่งครัด
           </p>
-          <h2 className="mt-2 text-2xl font-bold text-[#241442] sm:text-3xl">
+          <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
             ดูดวงส่วนตัว กับอาจารย์
           </h2>
-          <p className="mt-2 text-base text-[#59487A]">
+          <p className="mt-2 text-base text-[#4B4376]">
             พื้นที่ปลอดภัยสำหรับการพูดคุยเจาะลึกสถานการณ์ชีวิต พร้อมแนวทางปรับมุมมองใจให้กลับมาสงบและชัดเจน (สามารถใช้แต้มสะสม 100 แต้ม = 1 บาท เป็นส่วนลดเพิ่มเติมได้)
           </p>
         </div>
@@ -142,8 +142,8 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
               key={pkg.id}
               className={`flex flex-col justify-between rounded-2xl border p-6 sm:p-7 ${
                 pkg.recommended
-                  ? 'border-[#4C1D95] bg-[#3B1F6B] text-white'
-                  : 'border-[#E5DDF5] bg-white text-[#241442]'
+                  ? 'prism-dark-surface border-[#8FD4DD]/40 text-white shadow-md'
+                  : 'border-[#DCD7F2] bg-white text-[#1F1947]'
               }`}
             >
               <div>
@@ -220,10 +220,10 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                 <button
                   type="button"
                   onClick={() => openModal(pkg)}
-                  className={`mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-colors ${
+                  className={`mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-semibold transition-all ${
                     pkg.recommended
-                      ? 'bg-[#F5C542] text-[#241442] hover:bg-[#EAB62B]'
-                      : 'bg-[#4C1D95] text-white hover:bg-[#3B1578]'
+                      ? 'bg-[#E8F8FA] text-[#175561] hover:bg-white'
+                      : 'prism-gradient-btn text-white'
                   }`}
                 >
                   <Calendar className="h-4 w-4" />

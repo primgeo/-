@@ -1,5 +1,20 @@
-import React, { useRef, useState } from 'react';
-import { Coins, Menu, ShoppingBag, User, X } from 'lucide-react';
+import React, { useRef } from 'react';
+import {
+  ArrowLeft,
+  CalendarHeart,
+  Coins,
+  Crown,
+  Home,
+  Layers,
+  MessageCircleHeart,
+  RotateCw,
+  ScrollText,
+  Share2,
+  ShoppingBag,
+  Sparkles,
+  Store,
+  User,
+} from 'lucide-react';
 import { BRAND_ASSETS } from '../data/assets';
 import { SiteCustomization } from '../types/jitdermtae';
 
@@ -11,12 +26,57 @@ interface NavbarProps {
   userName: string | null;
   membershipLabel: string;
   activeSection: string;
+  canGoBack: boolean;
+  previousSectionLabel: string | null;
+  onGoBack: () => void;
   onNavigate: (sectionId: string) => void;
+  onShareReferral: () => void;
   onOpenCart: () => void;
   onOpenAuth: () => void;
   onOpenPointsHistory: () => void;
   onOpenAdminBackoffice: () => void;
 }
+
+type ShortcutTone = 'orchid' | 'amethyst' | 'indigo' | 'teal';
+
+interface ShortcutItem {
+  id: string;
+  label: string;
+  icon: React.FC<{ className?: string }>;
+  tone: ShortcutTone;
+  action: () => void;
+  isActive?: boolean;
+}
+
+const TONE_STYLES: Record<
+  ShortcutTone,
+  {
+    idleIcon: string;
+    activeWrap: string;
+    hoverWrap: string;
+  }
+> = {
+  orchid: {
+    idleIcon: 'bg-[#F6E4FA] text-[#9E2FAD]',
+    activeWrap: 'border-[#B847C4] bg-[#FAF0FC] text-[#7D248A] shadow-xs',
+    hoverWrap: 'hover:border-[#D99EE3] hover:bg-[#FCF5FE]',
+  },
+  amethyst: {
+    idleIcon: 'bg-[#EFE8FC] text-[#5834A4]',
+    activeWrap: 'border-[#6A45BA] bg-[#F3EEFD] text-[#45248A] shadow-xs',
+    hoverWrap: 'hover:border-[#B9A4EB] hover:bg-[#F8F5FE]',
+  },
+  indigo: {
+    idleIcon: 'bg-[#E9EDFD] text-[#3242AD]',
+    activeWrap: 'border-[#3E4EB8] bg-[#EEF1FE] text-[#28348A] shadow-xs',
+    hoverWrap: 'hover:border-[#A4B0ED] hover:bg-[#F5F7FF]',
+  },
+  teal: {
+    idleIcon: 'bg-[#E1F5F8] text-[#1E7E8E]',
+    activeWrap: 'border-[#2E98A6] bg-[#E8F8FA] text-[#175C68] shadow-xs',
+    hoverWrap: 'hover:border-[#8FD4DD] hover:bg-[#F1FAFB]',
+  },
+};
 
 export const Navbar: React.FC<NavbarProps> = ({
   siteConfig,
@@ -24,16 +84,17 @@ export const Navbar: React.FC<NavbarProps> = ({
   points,
   cartCount,
   userName,
-  membershipLabel,
   activeSection,
+  canGoBack,
+  previousSectionLabel,
+  onGoBack,
   onNavigate,
+  onShareReferral,
   onOpenCart,
   onOpenAuth,
   onOpenPointsHistory,
   onOpenAdminBackoffice,
 }) => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
   // Secret 6-tap counter strictly on the English "JITDERMTAE" label
   const secretTapCountRef = useRef<number>(0);
   const secretTapTimerRef = useRef<number | null>(null);
@@ -58,32 +119,131 @@ export const Navbar: React.FC<NavbarProps> = ({
     }, 3500);
   };
 
-  const navItems = [
-    siteConfig.visibleSections.wheel && { id: 'wheel', label: 'วงล้อดวงรายวัน' },
-    siteConfig.visibleSections.singleCard && { id: 'single-card', label: 'ไพ่ 1 ใบ' },
-    siteConfig.visibleSections.threeCards && { id: 'three-cards', label: 'ไพ่ 3 ใบ' },
-    siteConfig.visibleSections.ebooks && { id: 'ebooks', label: 'Ebook 24 วิธี' },
-    siteConfig.visibleSections.cardShop && { id: 'card-shop', label: 'ร้านค้าไพ่' },
-    siteConfig.visibleSections.privateReading && { id: 'private-reading', label: 'ดูดวงส่วนตัว' },
-    siteConfig.visibleSections.membership && { id: 'membership', label: 'สมาชิก' },
-    { id: 'contact', label: 'ติดต่อ' },
-  ].filter(Boolean) as Array<{ id: string; label: string }>;
-
-  const handleLinkClick = (id: string) => {
-    onNavigate(id);
-    setMobileMenuOpen(false);
-  };
+  // Streamlined compact top shortcuts (removed duplicate Points, Cart, plus Ebook, Reviews, Missions)
+  const shortcuts: ShortcutItem[] = [
+    {
+      id: 'home',
+      label: 'หน้าหลัก',
+      icon: Home,
+      tone: 'amethyst',
+      isActive: activeSection === 'home',
+      action: () => onNavigate('home'),
+    },
+    ...(siteConfig.visibleSections.wheel
+      ? [
+          {
+            id: 'wheel',
+            label: 'หมุนวงล้อ',
+            icon: RotateCw,
+            tone: 'teal' as ShortcutTone,
+            isActive: activeSection === 'wheel',
+            action: () => onNavigate('wheel'),
+          },
+        ]
+      : []),
+    ...(siteConfig.visibleSections.singleCard
+      ? [
+          {
+            id: 'single-card',
+            label: 'ไพ่ 1 ใบ',
+            icon: Sparkles,
+            tone: 'orchid' as ShortcutTone,
+            isActive: activeSection === 'single-card',
+            action: () => onNavigate('single-card'),
+          },
+        ]
+      : []),
+    ...(siteConfig.visibleSections.threeCards
+      ? [
+          {
+            id: 'three-cards',
+            label: 'ไพ่ 3 ใบ',
+            icon: Layers,
+            tone: 'indigo' as ShortcutTone,
+            isActive: activeSection === 'three-cards',
+            action: () => onNavigate('three-cards'),
+          },
+        ]
+      : []),
+    ...(siteConfig.visibleSections.missions
+      ? [
+          {
+            id: 'points-rules',
+            label: 'กติกา',
+            icon: ScrollText,
+            tone: 'indigo' as ShortcutTone,
+            isActive: activeSection === 'points-rules',
+            action: () => onNavigate('points-rules'),
+          },
+        ]
+      : []),
+    {
+      id: 'share-link',
+      label: 'แชร์รับค่าแนะนำ',
+      icon: Share2,
+      tone: 'orchid',
+      action: onShareReferral,
+    },
+    ...(siteConfig.visibleSections.membership
+      ? [
+          {
+            id: 'membership',
+            label: 'สมาชิก',
+            icon: Crown,
+            tone: 'amethyst' as ShortcutTone,
+            isActive: activeSection === 'membership',
+            action: () => onNavigate('membership'),
+          },
+        ]
+      : []),
+    ...(siteConfig.visibleSections.cardShop
+      ? [
+          {
+            id: 'card-shop',
+            label: 'ร้านค้า',
+            icon: Store,
+            tone: 'teal' as ShortcutTone,
+            isActive: activeSection === 'card-shop',
+            action: () => onNavigate('card-shop'),
+          },
+        ]
+      : []),
+    ...(siteConfig.visibleSections.privateReading
+      ? [
+          {
+            id: 'private-reading',
+            label: 'ดูดวงส่วนตัว',
+            icon: CalendarHeart,
+            tone: 'indigo' as ShortcutTone,
+            isActive: activeSection === 'private-reading',
+            action: () => onNavigate('private-reading'),
+          },
+        ]
+      : []),
+    {
+      id: 'contact',
+      label: 'ติดต่ออาจารย์',
+      icon: MessageCircleHeart,
+      tone: 'teal',
+      isActive: activeSection === 'contact',
+      action: () => onNavigate('contact'),
+    },
+  ];
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E7DFF7] bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        {/* Left: Circular Logo + Brand Title + Slogan */}
-        <div className="flex shrink-0 items-center gap-3 text-left">
+    <header className="sticky top-0 z-40 border-b border-[#D2CBEF] bg-white/95 shadow-xs backdrop-blur-md">
+      {/* Prismatic Top Accent Strip matching reference palette */}
+      <div className="prism-accent-bar h-[3px] w-full" aria-hidden="true" />
+
+      {/* Top Row: Brand Identity + Points + Cart + Auth */}
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-3 py-2 sm:px-6">
+        {/* Left: Circular Logo + Brand Title */}
+        <div className="flex min-w-0 items-center gap-2.5 text-left">
           <button
             type="button"
-            onClick={() => handleLinkClick('home')}
+            onClick={() => onNavigate('home')}
             aria-label={`กลับหน้าแรก ${siteConfig.brandThai}`}
-            className="h-11 w-11 shrink-0 overflow-hidden rounded-full border border-[#D7C5F5] bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B21B6]"
+            className="h-9 w-9 shrink-0 overflow-hidden rounded-full border border-[#CFC7EE] bg-white shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4] sm:h-10 sm:w-10"
           >
             <img
               src={logoUrl || BRAND_ASSETS.logoEmblem}
@@ -98,61 +258,36 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="flex items-baseline gap-1.5 whitespace-nowrap">
               <button
                 type="button"
-                onClick={() => handleLinkClick('home')}
-                className="font-display text-base font-semibold tracking-tight text-[#241442] sm:text-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5B21B6]"
+                onClick={() => onNavigate('home')}
+                className="font-display text-base font-bold tracking-tight text-[#1F1947] sm:text-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4]"
               >
                 {siteConfig.brandThai}
               </button>
               <span
                 onClick={handleSecretBrandTap}
-                className="select-none font-serif-en text-xs font-semibold tracking-wider text-[#6D28D9] sm:text-sm"
+                className="select-none font-serif-en text-xs font-semibold tracking-wider text-[#5846B4] sm:text-sm"
               >
                 {siteConfig.brandEn}
               </span>
             </div>
-            <p className="truncate text-[11px] text-[#645382]">
+            <p className="hidden truncate text-[11px] text-[#5E558B] sm:block">
               {siteConfig.slogan}
             </p>
           </div>
         </div>
 
-        {/* Center: Primary Navigation Links */}
-        <nav aria-label="เมนูหลัก" className="hidden xl:flex items-center gap-5">
-          {navItems.map((item) => {
-            const isActive = activeSection === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleLinkClick(item.id)}
-                className={`relative py-1 text-sm font-medium whitespace-nowrap shrink-0 transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#5B21B6] ${
-                  isActive ? 'text-[#4C1D95]' : 'text-[#524170] hover:text-[#241442]'
-                }`}
-              >
-                {item.label}
-                {isActive && (
-                  <span className="absolute right-0 -bottom-[13px] left-0 h-0.5 bg-[#5B21B6]" />
-                )}
-              </button>
-            );
-          })}
-        </nav>
-
-        {/* Right: Points History Icon + Cart + Auth + Mobile Menu Toggle */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        {/* Right: Quick Points + Cart + Auth */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {siteConfig.uiIcons.showPointsInHeader && (
             <button
               type="button"
               onClick={onOpenPointsHistory}
-              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#EAD99A] bg-[#FFFBEB] px-3 text-sm text-[#3B1F6B] transition-colors hover:border-[#D9A720] hover:bg-[#FEF3C7] whitespace-nowrap shrink-0"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#CBE7EC] bg-[#EEF9FA] px-2.5 text-xs font-semibold text-[#185B68] transition-colors hover:border-[#2E98A6] hover:bg-[#DFF3F6] whitespace-nowrap shrink-0 sm:px-3 sm:text-sm"
               title="ดูแต้มสะสม กติกา และประวัติการใช้งาน"
-              aria-label={`แต้มสะสม ${points.toLocaleString('th-TH')} แต้ม กดเพื่อดูประวัติการใช้แต้ม`}
             >
-              <Coins className="h-4 w-4 text-[#C28A00]" />
-              <span className="font-semibold tabular-nums">
-                {points.toLocaleString('th-TH')}
-              </span>
-              <span className="hidden sm:inline text-xs text-[#645382]">แต้ม</span>
+              <Coins className="h-3.5 w-3.5 text-[#248999] sm:h-4 sm:w-4" />
+              <span className="tabular-nums">{points.toLocaleString('th-TH')}</span>
+              <span className="hidden sm:inline text-xs font-medium text-[#367885]">แต้ม</span>
             </button>
           )}
 
@@ -160,14 +295,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenCart}
-              className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-sm font-medium text-[#241442] transition-colors duration-150 hover:border-[#BFA8EC] hover:bg-[#F3EEFC] whitespace-nowrap shrink-0"
+              aria-label="เปิดตะกร้าสินค้า"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#D8D3F0] bg-[#F7F5FD] px-2.5 text-xs font-semibold text-[#2A225A] transition-colors hover:border-[#5846B4] hover:bg-[#EFEBFD] whitespace-nowrap shrink-0 sm:px-3 sm:text-sm"
             >
-              <ShoppingBag className="h-4 w-4 text-[#5B21B6]" />
+              <ShoppingBag className="h-3.5 w-3.5 text-[#5846B4] sm:h-4 sm:w-4" />
               <span className="hidden sm:inline">ตะกร้า</span>
               {cartCount > 0 && (
-                <span className="font-semibold tabular-nums text-[#5B21B6]">
-                  ({cartCount})
-                </span>
+                <span className="tabular-nums text-[#A83BB6]">({cartCount})</span>
               )}
             </button>
           )}
@@ -176,87 +310,73 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="hidden md:inline-flex h-10 items-center gap-2 rounded-lg bg-[#4C1D95] px-4 text-sm font-medium text-white transition-colors duration-150 hover:bg-[#3B1578] whitespace-nowrap shrink-0"
+              className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-white shadow-xs transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0 sm:px-4 sm:text-sm"
             >
-              <User className="h-4 w-4" />
-              <span>{userName ? `${userName}` : 'เข้าสู่ระบบ'}</span>
+              <User className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <span className="max-w-[90px] truncate sm:max-w-[140px]">
+                {userName ? userName : 'เข้าสู่ระบบ'}
+              </span>
             </button>
           )}
-
-          <button
-            type="button"
-            aria-label={mobileMenuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
-            aria-expanded={mobileMenuOpen}
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#DDD2F4] text-[#241442] transition-colors hover:bg-[#F3EEFC] xl:hidden"
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
         </div>
       </div>
 
-      {/* Tablet / Mobile Drawer Menu */}
-      {mobileMenuOpen && (
-        <div className="border-t border-[#E7DFF7] bg-white px-4 py-4 shadow-sm xl:hidden">
-          {siteConfig.uiIcons.showPointsInHeader && (
-            <div className="mb-3 flex items-center justify-between border-b border-[#EFEAF9] pb-3 text-sm">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenPointsHistory();
-                }}
-                className="flex items-center gap-1.5 text-[#241442]"
-              >
-                <Coins className="h-4 w-4 text-[#C28A00]" />
-                <span className="text-[#645382]">แต้มสะสม:</span>
-                <span className="font-semibold tabular-nums text-[#4C1D95]">
-                  {points.toLocaleString('th-TH')} แต้ม
-                </span>
-                <span className="text-xs text-[#6D28D9] underline">ดูประวัติ</span>
-              </button>
-              <span className="text-xs text-[#645382]">{membershipLabel}</span>
-            </div>
-          )}
+      {/* Compact Top Shortcut Icon Bar with Back-to-Previous-Menu Button */}
+      <div className="border-t border-[#E1DCF5] bg-gradient-to-r from-[#F7ECFD] via-[#EEF0FD] to-[#E6F6F9]">
+        <div className="mx-auto flex max-w-[1440px] items-center gap-1.5 px-2.5 py-1.5 sm:px-6">
+          {/* Pinned Back-to-Previous-Menu Button */}
+          <button
+            type="button"
+            onClick={onGoBack}
+            disabled={!canGoBack}
+            title={
+              canGoBack && previousSectionLabel
+                ? `ย้อนกลับไป: ${previousSectionLabel}`
+                : 'ย้อนกลับเมนูล่าสุด'
+            }
+            className={`inline-flex h-9 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-semibold transition-all duration-150 whitespace-nowrap ${
+              canGoBack
+                ? 'border-[#C9BFE8] bg-white text-[#2E2563] shadow-2xs hover:border-[#2E98A6] hover:bg-[#E8F7F9] hover:text-[#175C68]'
+                : 'border-[#E6E3F4] bg-white/65 text-[#9B94BE] cursor-not-allowed'
+            }`}
+          >
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
+            <span>ย้อนกลับ</span>
+          </button>
 
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {navItems.map((item) => {
-              const isActive = activeSection === item.id;
+          <span className="h-5 w-px shrink-0 bg-[#CFC9EC]" aria-hidden="true" />
+
+          {/* Streamlined Compact Icon Shortcuts */}
+          <nav
+            aria-label="ทางลัดเข้าใช้บริการ"
+            className="no-scrollbar flex flex-1 items-center gap-1.5 overflow-x-auto py-0.5"
+          >
+            {shortcuts.map((item) => {
+              const Icon = item.icon;
+              const style = TONE_STYLES[item.tone];
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => handleLinkClick(item.id)}
-                  className={`rounded-lg px-3 py-2.5 text-left text-sm font-medium transition-colors whitespace-nowrap ${
-                    isActive
-                      ? 'bg-[#F3EEFC] text-[#4C1D95]'
-                      : 'text-[#3B2A5A] hover:bg-[#FAF8FF]'
+                  onClick={item.action}
+                  className={`group inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-semibold transition-all duration-150 hover:-translate-y-0.5 whitespace-nowrap ${
+                    item.isActive
+                      ? style.activeWrap
+                      : `border-[#DDD8F2] bg-white/92 text-[#2A225A] ${style.hoverWrap}`
                   }`}
                 >
-                  {item.label}
+                  <span
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition-transform duration-150 group-hover:scale-110 ${style.idleIcon}`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  <span>{item.label}</span>
                 </button>
               );
             })}
-          </div>
-
-          {siteConfig.uiIcons.showAuthInHeader && (
-            <div className="mt-3 border-t border-[#EFEAF9] pt-3 md:hidden">
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenAuth();
-                }}
-                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#4C1D95] px-4 py-2.5 text-sm font-medium text-white"
-              >
-                <User className="h-4 w-4" />
-                <span>{userName ? `บัญชีของ ${userName}` : 'เข้าสู่ระบบ / สมัครสมาชิก'}</span>
-              </button>
-            </div>
-          )}
+          </nav>
         </div>
-      )}
+      </div>
     </header>
   );
 };
-

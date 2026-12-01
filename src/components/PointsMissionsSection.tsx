@@ -81,20 +81,20 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
   }
 
   return (
-    <section id="missions" className="border-b border-[#EAE2F8] bg-white py-16">
+    <section id="missions" className="prism-section-backdrop-alt scroll-mt-28 border-b border-[#CFC9EC] py-16">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <div className="grid gap-8 lg:grid-cols-12">
           {/* Left: Points, Usage Cost Guide & Quota Summary */}
-          <div className="flex flex-col justify-between rounded-2xl border border-[#DFD2F7] bg-[#3B1F6B] p-6 text-white sm:p-8 lg:col-span-5">
+          <div className="prism-dark-surface flex flex-col justify-between rounded-2xl border border-[#8FD4DD]/35 p-6 text-white shadow-md sm:p-8 lg:col-span-5">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-[#E3D4FA]">
+                <p className="text-xs font-medium text-[#CBEFF4]">
                   ระบบสะสมแต้มจิตเดิมแท้
                 </p>
                 <button
                   type="button"
                   onClick={onOpenPointsHistory}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/12 px-3 py-1.5 text-xs font-semibold text-[#F8DC88] transition-colors hover:bg-white/20"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 px-3 py-1.5 text-xs font-semibold text-[#FCE8A6] transition-colors hover:bg-white/25"
                 >
                   <History className="h-3.5 w-3.5" />
                   <span>ดูประวัติแต้ม</span>
@@ -106,18 +106,21 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
               </h2>
 
               <div className="mt-5 flex items-baseline gap-2">
-                <Coins className="h-7 w-7 self-center text-[#F8DC88]" />
-                <span className="font-display text-5xl font-bold tabular-nums text-[#F8DC88]">
+                <Coins className="h-7 w-7 self-center text-[#FCE8A6]" />
+                <span className="font-display text-5xl font-bold tabular-nums text-[#FCE8A6]">
                   {points.toLocaleString('th-TH')}
                 </span>
-                <span className="text-base text-[#E3D4FA]">แต้ม</span>
-                <span className="ml-1 text-xs text-white/75 tabular-nums">
+                <span className="text-base text-[#D8F3F6]">แต้ม</span>
+                <span className="ml-1 text-xs text-white/80 tabular-nums">
                   (ส่วนลด ฿{equivalentBaht.toLocaleString('th-TH')})
                 </span>
               </div>
 
-              <div className="mt-4 rounded-xl border border-white/15 bg-white/8 p-3.5 text-xs leading-relaxed text-white/90 space-y-1.5">
-                <p className="font-semibold text-[#F8DC88]">กติกา &amp; อัตราการใช้แต้มสะสม:</p>
+              <div
+                id="points-rules"
+                className="scroll-mt-32 mt-4 rounded-xl border border-white/20 bg-white/10 p-3.5 text-xs leading-relaxed text-white/95 space-y-1.5"
+              >
+                <p className="font-semibold text-[#FCE8A6]">กติกา &amp; อัตราการใช้แต้มสะสม:</p>
                 <p>• <strong>100 แต้ม = 1 บาท</strong> ใช้เป็นส่วนลดดูดวงส่วนตัวหรือสั่งซื้อสินค้า (ไม่สามารถแลกเป็นเงินสดได้)</p>
                 <p>• <strong>หมุนวงล้อเลขศาสตร์เพิ่ม</strong> (เมื่อสิทธิ์ฟรีหมด): ใช้ <strong>30 แต้ม / 1 ครั้ง</strong></p>
                 <p>• <strong>เปิดไพ่จิตเดิมแท้ 1 ใบเพิ่ม</strong> (เมื่อสิทธิ์ฟรีหมด): ใช้ <strong>50 แต้ม / 1 ครั้ง</strong></p>
@@ -159,10 +162,10 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
           {/* Right: Colored Check-In Calendar + 4 Actionable Mission Cards */}
           <div className="space-y-5 lg:col-span-7">
             {/* Colored Monthly Check-In Calendar */}
-            <div className="rounded-2xl border border-[#DFD2F7] bg-[#FAF8FF] p-5">
+            <div className="rounded-2xl border border-[#D8D4F0] bg-[#F7F6FE] p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#4C1D95] text-[#F8DC88]">
+                  <div className="prism-dark-surface flex h-9 w-9 items-center justify-center rounded-xl text-[#FCE8A6]">
                     <CalendarDays className="h-5 w-5" />
                   </div>
                   <div>
@@ -253,25 +256,25 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                 return (
                   <div
                     key={mission.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#E5DDF5] bg-[#FAF8FF] p-5"
+                    className="flex flex-col justify-between rounded-2xl border border-[#DCD7F2] bg-[#F8F6FE] p-5"
                   >
                     <div>
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white border border-[#E5DDF5] text-[#5B21B6]">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#DCD7F2] bg-white text-[#5846B4]">
                           <Icon className="h-5 w-5" />
                         </div>
-                        <span className="font-display text-lg font-bold tabular-nums text-[#4C1D95]">
+                        <span className="font-display text-lg font-bold tabular-nums text-[#248999]">
                           +{mission.points} แต้ม
                         </span>
                       </div>
-                      <h3 className="mt-4 text-base font-semibold text-[#241442]">
+                      <h3 className="mt-4 text-base font-semibold text-[#1F1947]">
                         {mission.title}
                       </h3>
-                      <p className="mt-1 text-sm leading-relaxed text-[#5D4C7E]">
+                      <p className="mt-1 text-sm leading-relaxed text-[#4E467A]">
                         {mission.description}
                       </p>
                       {mission.id === 'invite' && referralPointRewardsCount > 0 && (
-                        <p className="mt-2 text-xs font-semibold text-[#1E6B3C]">
+                        <p className="mt-2 text-xs font-semibold text-[#186A76]">
                           เพื่อนลงทะเบียนผ่านลิงก์คุณแล้ว {referralPointRewardsCount} คน (+
                           {(referralPointRewardsCount * 100).toLocaleString('th-TH')} แต้ม)
                         </p>
@@ -280,7 +283,7 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
 
                     <div className="mt-5">
                       {isCheckinDone ? (
-                        <div className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#CBE7D5] bg-[#F1FBF4] text-sm font-semibold text-[#1E6B3C]">
+                        <div className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#A7DCE3] bg-[#E8F8FA] text-sm font-semibold text-[#186A76]">
                           <Check className="h-4 w-4" />
                           <span>{mission.id === 'checkin' ? 'เช็คอินวันนี้แล้ว (อัปเดตสีแล้ว)' : 'รับแต้มแล้ว'}</span>
                         </div>
@@ -288,7 +291,7 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => onCompleteMission(mission.id)}
-                          className="inline-flex h-10 w-full items-center justify-center rounded-xl bg-[#F5C542] px-4 text-sm font-semibold text-[#241442] transition-colors hover:bg-[#EAB62B]"
+                          className="prism-gradient-btn inline-flex h-10 w-full items-center justify-center rounded-xl px-4 text-sm font-semibold text-white transition-transform hover:scale-[1.01]"
                         >
                           {mission.id === 'checkin' && `เช็คอินวันนี้ +${mission.points}`}
                           {mission.id === 'share' && `แชร์ +${mission.points}`}

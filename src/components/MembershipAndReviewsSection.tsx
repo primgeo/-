@@ -179,16 +179,16 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
     <>
       {/* เลือกสมาชิกที่เหมาะกับคุณ */}
       {showMembership && (
-      <section id="membership" className="border-b border-[#EAE2F8] bg-white py-16">
+      <section id="membership" className="prism-section-backdrop-alt scroll-mt-28 border-b border-[#CFC9EC] py-16">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-[#6D28D9]">
+            <p className="text-sm font-semibold text-[#A83BB6]">
               ร่วมเดินทางพัฒนาใจอย่างต่อเนื่อง · ยกเลิกหรือปรับระดับได้ทุกเมื่อ
             </p>
-            <h2 className="mt-2 text-2xl font-bold text-[#241442] sm:text-3xl">
+            <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
               เลือกสมาชิกที่เหมาะกับคุณ
             </h2>
-            <p className="mt-2 text-base text-[#59487A]">
+            <p className="mt-2 text-base text-[#4B4376]">
               เริ่มใช้งานได้ฟรีทันที หรือเลือกสมาชิกพื้นฐาน (99 บ./เดือน) และระดับ VIP (299–9,999 บ.) เพื่อเปิดไพ่ไม่จำกัด รับ Ebook ส่วนลดพิเศษ และรหัสแนะนำเพื่อนรับค่าแนะนำ 10%
             </p>
           </div>
@@ -201,8 +201,8 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                   key={tier.id}
                   className={`flex flex-col justify-between rounded-2xl border p-6 ${
                     tier.highlighted
-                      ? 'border-[#4C1D95] bg-[#3B1F6B] text-white'
-                      : 'border-[#E5DDF5] bg-[#FAF8FF] text-[#241442]'
+                      ? 'prism-dark-surface border-[#8FD4DD]/40 text-white shadow-md'
+                      : 'border-[#DCD7F2] bg-[#F8F6FE] text-[#1F1947]'
                   }`}
                 >
                   <div>
@@ -273,14 +273,14 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                     type="button"
                     onClick={() => handleTierButtonClick(tier)}
                     disabled={isCurrent}
-                    className={`mt-6 inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-semibold transition-colors disabled:cursor-default ${
+                    className={`mt-6 inline-flex h-11 w-full items-center justify-center rounded-xl text-sm font-semibold transition-all disabled:cursor-default ${
                       isCurrent
                         ? tier.highlighted
                           ? 'bg-white/20 text-white'
-                          : 'border border-[#D5C7F0] bg-white text-[#645382]'
+                          : 'border border-[#CFC9EC] bg-white text-[#5E558B]'
                         : tier.highlighted
-                          ? 'bg-[#F5C542] text-[#241442] hover:bg-[#EAB62B]'
-                          : 'bg-[#4C1D95] text-white hover:bg-[#3B1578]'
+                          ? 'bg-[#E8F8FA] text-[#175561] hover:bg-white'
+                          : 'prism-gradient-btn text-white'
                     }`}
                   >
                     {isCurrent ? 'กำลังใช้งานแพ็กเกจนี้' : `สมัคร${tier.name}`}
@@ -291,20 +291,23 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
           </div>
 
           {/* Invite +100 Points & 10% Referral Affiliate Program Info Strip */}
-          <div className="mt-8 rounded-2xl border border-[#DFD2F7] bg-[#FAF8FF] p-5 sm:p-6">
+          <div
+            id="referral-program"
+            className="scroll-mt-28 mt-8 rounded-2xl border border-[#BFE2E8] bg-gradient-to-r from-[#FAF5FE] via-[#F5F7FF] to-[#ECF9FB] p-5 sm:p-6"
+          >
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#4C1D95] text-[#F8DC88]">
+                <div className="prism-dark-surface flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-[#FCE8A6]">
                   <Gift className="h-5 w-5" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="text-base font-bold text-[#241442]">
+                  <h3 className="text-base font-bold text-[#1F1947]">
                     ชวนเพื่อนรับ +100 แต้มทันที (ทุกแผน) · และรับค่าแนะนำ 10% (สำหรับ VIP รายเดือน 299 บ. ขึ้นไป)
                   </h3>
-                  <p className="text-xs leading-relaxed text-[#59487A]">
+                  <p className="text-xs leading-relaxed text-[#4B4376]">
                     • <strong>สมาชิกทุกระดับ (รวมสมาชิกฟรี &amp; พื้นฐาน 99 บ.):</strong> แชร์ลิงก์หรือรหัสแนะนำส่วนตัวให้เพื่อน เมื่อเพื่อนติดตั้งแอปและลงทะเบียน (แม้สมัครสมาชิกฟรี) ระบบจะเพิ่ม <strong>+100 แต้มอัตโนมัติภายใน 3–5 นาที</strong>
                   </p>
-                  <p className="text-xs leading-relaxed text-[#59487A]">
+                  <p className="text-xs leading-relaxed text-[#4B4376]">
                     • <strong>สมาชิก VIP (รายเดือน 299 บ. / รายปี 2,999 บ. / ตลอดชีพ 9,999 บ.):</strong> รับค่าแนะนำ <strong>10%</strong> เพิ่มเติมเมื่อเพื่อนสมัคร VIP หรือสั่งซื้อสินค้า · <strong>ตัดยอดทุกวันสิ้นเดือน และโอนจ่ายทุกวันที่ 10 ของเดือนถัดไป</strong> เมื่อยอดสะสมครบ <strong>500 บาท</strong> (หักภาษี ณ ที่จ่าย 3% ตามกฎหมาย · ยอดไม่ครบ 500 บาทหรือยอดระหว่างเดือนระบบทบยอดไปรอบถัดไปให้อัตโนมัติค่ะ)
                   </p>
                 </div>
@@ -504,16 +507,16 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
 
       {/* รีวิวจากชุมชนจิตเดิมแท้ */}
       {showReviews && (
-      <section id="reviews" className="border-b border-[#EAE2F8] bg-[#FAF8FF] py-16">
+      <section id="reviews" className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium text-[#6D28D9]">
+            <p className="text-sm font-semibold text-[#248999]">
               เสียงสะท้อนจากผู้ใช้งานจริง · เขียนรีวิวเพื่อรับภารกิจ +30 แต้ม
             </p>
-            <h2 className="mt-2 text-2xl font-bold text-[#241442] sm:text-3xl">
+            <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
               รีวิวจากชุมชนจิตเดิมแท้
             </h2>
-            <p className="mt-2 text-base text-[#59487A]">
+            <p className="mt-2 text-base text-[#4B4376]">
               แบ่งปันประสบการณ์หลังการเปิดไพ่ หมุนวงล้อเลขศาสตร์ หรืออ่าน Ebook เพื่อเป็นแรงบันดาลใจให้เพื่อนร่วมทาง
             </p>
           </div>
@@ -627,7 +630,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
 
                 <button
                   type="submit"
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#F5C542] px-5 text-sm font-semibold text-[#241442] transition-colors hover:bg-[#EAB62B]"
+                  className="prism-gradient-btn inline-flex h-11 w-full items-center justify-center rounded-xl px-5 text-sm font-semibold text-white transition-transform hover:scale-[1.01]"
                 >
                   ส่งรีวิวเข้าสู่ชุมชน
                 </button>

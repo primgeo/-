@@ -37,18 +37,18 @@ export const ContactFooter: React.FC<ContactFooterProps> = ({
   };
 
   return (
-    <footer id="contact" className="bg-white">
+    <footer id="contact" className="prism-section-backdrop-alt scroll-mt-28">
       {/* Contact Section */}
-      <div className="border-b border-[#EAE2F8] py-16">
+      <div className="border-b border-[#CFC9EC] py-16">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
           <div className="grid gap-10 lg:grid-cols-12">
             {/* Left: Teacher Contact Info & Dynamic Social Link Icons */}
             <div className="lg:col-span-5">
-              <p className="text-sm font-medium text-[#6D28D9]">ติดต่ออาจารย์และทีมงาน</p>
-              <h2 className="mt-2 text-2xl font-bold text-[#241442] sm:text-3xl">
+              <p className="text-sm font-semibold text-[#248999]">ติดต่ออาจารย์และทีมงาน</p>
+              <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
                 ติดต่อ{siteConfig.brandThai} ({siteConfig.brandEn})
               </h2>
-              <p className="mt-3 text-base leading-relaxed text-[#59487A]">
+              <p className="mt-3 text-base leading-relaxed text-[#4B4376]">
                 สอบถามตารางดูดวงส่วนตัว สั่งซื้อชุดไพ่และ Ebook หรือขอคำแนะนำเพิ่มเติมเกี่ยวกับการฝึกสติและพัฒนาจิตใจ
               </p>
 
@@ -158,7 +158,7 @@ export const ContactFooter: React.FC<ContactFooterProps> = ({
               <div className="mt-5">
                 <button
                   type="submit"
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#4C1D95] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#3B1578]"
+                  className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-6 text-sm font-semibold text-white transition-transform hover:scale-[1.01]"
                 >
                   <Send className="h-4 w-4" />
                   <span>ส่งข้อความ</span>

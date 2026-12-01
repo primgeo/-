@@ -6,12 +6,26 @@
   --font-serif-en: "Cormorant Garamond", Georgia, serif;
 }
 
+:root {
+  /* Signature Prismatic Crystal Palette (Orchid → Amethyst → Indigo → Aqua-Teal) */
+  --prism-orchid: #c448c7;
+  --prism-amethyst: #623da8;
+  --prism-indigo: #3947b2;
+  --prism-teal: #2e98a6;
+  --prism-aqua-soft: #e8f7f9;
+  --prism-canvas: #f5f3fc;
+  --prism-surface: #ffffff;
+  --prism-ink: #1f1947;
+  --prism-ink-muted: #4b4376;
+  --prism-border: #dcd7f2;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     font-family: var(--font-body);
-    color: #241442;
-    background-color: #faf8ff;
+    color: var(--prism-ink);
+    background-color: var(--prism-canvas);
   }
 
   h1,
@@ -23,9 +37,64 @@
   }
 }
 
+/* Prismatic Brand Surface Helpers (easily revertible theme layer) */
+.prism-gradient-btn {
+  background: linear-gradient(105deg, #b041bd 0%, #5846b4 52%, #2c96a6 100%);
+}
+.prism-gradient-btn:hover {
+  background: linear-gradient(105deg, #9d35aa 0%, #4b39a1 52%, #248392 100%);
+}
+
+.prism-hero-backdrop {
+  background-image:
+    linear-gradient(
+      145deg,
+      rgba(241, 224, 253, 0.56) 0%,
+      rgba(229, 232, 253, 0.62) 50%,
+      rgba(215, 241, 246, 0.6) 100%
+    ),
+    url('/assets/aistudio/Ebook__________8435d6cf.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+.prism-section-backdrop {
+  background-image:
+    linear-gradient(
+      160deg,
+      rgba(240, 225, 253, 0.62) 0%,
+      rgba(227, 232, 253, 0.66) 52%,
+      rgba(214, 242, 247, 0.64) 100%
+    ),
+    url('/assets/aistudio/Ebook__________8435d6cf.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+.prism-section-backdrop-alt {
+  background-image:
+    linear-gradient(
+      160deg,
+      rgba(247, 238, 255, 0.72) 0%,
+      rgba(238, 241, 254, 0.74) 52%,
+      rgba(228, 246, 250, 0.72) 100%
+    ),
+    url('/assets/aistudio/Ebook__________8435d6cf.jpg');
+  background-size: cover;
+  background-position: center;
+}
+
+.prism-dark-surface {
+  background: linear-gradient(135deg, #5c2d91 0%, #393d9e 54%, #1f7d8f 100%);
+}
+
+.prism-accent-bar {
+  background: linear-gradient(90deg, #d65ce0 0%, #6b48c4 38%, #3c54c2 68%, #38b5be 100%);
+}
+
 /* Perspective and 3D Card Flip Helpers */
 .perspective-1000 {
-  perspective: 1000px;
+  perspective: 1100px;
 }
 
 .transform-style-3d {
@@ -41,27 +110,135 @@
   transform: rotateY(180deg);
 }
 
-/* Subtle horizontal scrollbar for card fan */
+/* Continuous Left-to-Right & Right-to-Left Card Shuffling Keyframes */
+@keyframes shuffleLeftToRight {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    z-index: 20;
+  }
+  22% {
+    transform: translate3d(-92px, -10px, 0) rotate(-14deg) scale(1.03);
+    z-index: 25;
+  }
+  48% {
+    transform: translate3d(-12px, -4px, 0) rotate(-3deg) scale(1.01);
+    z-index: 10;
+  }
+  74% {
+    transform: translate3d(88px, 6px, 0) rotate(12deg) scale(1.02);
+    z-index: 30;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    z-index: 20;
+  }
+}
+
+@keyframes shuffleRightToLeft {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    z-index: 18;
+  }
+  25% {
+    transform: translate3d(96px, -8px, 0) rotate(14deg) scale(1.03);
+    z-index: 30;
+  }
+  52% {
+    transform: translate3d(10px, 4px, 0) rotate(3deg) scale(0.99);
+    z-index: 8;
+  }
+  78% {
+    transform: translate3d(-86px, 5px, 0) rotate(-11deg) scale(1.02);
+    z-index: 26;
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    z-index: 18;
+  }
+}
+
+@keyframes shuffleCenterLift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) scale(1.025);
+  }
+}
+
+@keyframes spreadCardPop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-shuffle-lr {
+  animation: shuffleLeftToRight 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-shuffle-rl {
+  animation: shuffleRightToLeft 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+}
+
+.animate-shuffle-lr-delayed {
+  animation: shuffleLeftToRight 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) -0.36s infinite;
+}
+
+.animate-shuffle-rl-delayed {
+  animation: shuffleRightToLeft 0.72s cubic-bezier(0.45, 0.05, 0.55, 0.95) -0.18s infinite;
+}
+
+.animate-shuffle-center {
+  animation: shuffleCenterLift 0.55s ease-in-out infinite;
+}
+
+.animate-spread-pop {
+  animation: spreadCardPop 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Subtle horizontal scrollbar for card fan & shortcut strip */
 .fan-scroll::-webkit-scrollbar {
-  height: 6px;
+  height: 5px;
 }
 
 .fan-scroll::-webkit-scrollbar-track {
-  background: #f1eafc;
+  background: #ece9f8;
   border-radius: 9999px;
 }
 
 .fan-scroll::-webkit-scrollbar-thumb {
-  background: #c7b4ea;
+  background: #9f93d6;
   border-radius: 9999px;
 }
 
 .fan-scroll::-webkit-scrollbar-thumb:hover {
-  background: #7c3aed;
+  background: #2e98a6;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  .animate-shuffle-lr,
+  .animate-shuffle-rl,
+  .animate-shuffle-lr-delayed,
+  .animate-shuffle-rl-delayed,
+  .animate-shuffle-center,
+  .animate-spread-pop {
+    animation: none;
   }
 }

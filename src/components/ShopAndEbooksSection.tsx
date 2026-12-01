@@ -62,16 +62,16 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
     <>
       {/* Ebook 24 วิธีแก้ปมปัญหาในใจ */}
       {showEbooks && (
-        <section id="ebooks" className="border-b border-[#EAE2F8] bg-[#FAF8FF] py-16">
+        <section id="ebooks" className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16">
           <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
             <div className="max-w-2xl">
-              <p className="text-sm font-medium text-[#6D28D9]">
+              <p className="text-sm font-semibold text-[#248999]">
                 ห้องสมุดพัฒนาตนเอง · โดย อาจารย์วนีย์ณัท จิตเดิมแท้
               </p>
-              <h2 className="mt-2 text-2xl font-bold text-[#241442] sm:text-3xl">
+              <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
                 Ebook 24 วิธีแก้ปมปัญหาในใจ
               </h2>
-              <p className="mt-2 text-base text-[#59487A]">
+              <p className="mt-2 text-base text-[#4B4376]">
                 ถ่ายทอดแนวคิดปรัชญาและจิตวิทยาการดูแลใจอย่างเป็นขั้นตอน ครบทั้งเล่ม 1–4 และชุดรวมเล่มสมบูรณ์
               </p>
             </div>
@@ -87,11 +87,11 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
                   <article
                     key={item.id}
                     className={`flex flex-col overflow-hidden rounded-2xl border bg-white ${
-                      isBundle ? 'border-[#D4AF37]' : 'border-[#E5DDF5]'
+                      isBundle ? 'border-[#2E98A6] shadow-sm' : 'border-[#DCD7F2]'
                     }`}
                   >
                     {/* Portrait Book Cover Showcase (Vertical Aspect Ratio — Uncropped & Clean) */}
-                    <div className="flex items-center justify-center border-b border-[#EFEAF9] bg-[#F5F0FC] px-6 py-6">
+                    <div className="flex items-center justify-center border-b border-[#ECEAF8] bg-gradient-to-br from-[#FAF3FE] via-[#F2F3FD] to-[#EAF8FA] px-6 py-6">
                       <div className="aspect-[3/4] w-48 overflow-hidden rounded-xl border border-[#DFD2F7] bg-white shadow-md sm:w-52">
                         <img
                           src={resolvedCover}
@@ -153,10 +153,10 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => onAddToCart(item)}
-                          className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                          className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
                             isBundle
-                              ? 'bg-[#F5C542] text-[#241442] hover:bg-[#EAB62B]'
-                              : 'bg-[#4C1D95] text-white hover:bg-[#3B1578]'
+                              ? 'prism-gradient-btn text-white shadow-xs'
+                              : 'border border-[#2E98A6] bg-[#E8F8FA] text-[#185B68] hover:bg-[#D5F2F6]'
                           }`}
                         >
                           <ShoppingBag className="h-4 w-4" />
@@ -295,16 +295,16 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
 
       {/* ร้านค้าไพ่ */}
       {showCardShop && (
-        <section id="card-shop" className="border-b border-[#EAE2F8] bg-white py-16">
+        <section id="card-shop" className="prism-section-backdrop-alt scroll-mt-28 border-b border-[#CFC9EC] py-16">
           <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
             <div className="max-w-2xl">
-              <p className="text-sm font-medium text-[#6D28D9]">
+              <p className="text-sm font-semibold text-[#A83BB6]">
                 สำรับไพ่คุณภาพงานพิมพ์สะสม · จัดส่งฟรีทั่วประเทศพร้อม Ebook และสิทธิ์เรียนส่วนตัว Online
               </p>
-              <h2 className="mt-2 text-2xl font-bold text-[#241442] sm:text-3xl">
+              <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
                 ร้านค้าไพ่จิตเดิมแท้
               </h2>
-              <p className="mt-2 text-base text-[#59487A]">
+              <p className="mt-2 text-base text-[#4B4376]">
                 เลือกชุดไพ่จริงพร้อม Ebook ครบชุดและคอร์สสอนส่วนตัวผ่าน LINE Call เสียง 3–4 ครั้ง (นัดหมายทาง @jitdermtae)
               </p>
             </div>
@@ -376,10 +376,10 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
                         <button
                           type="button"
                           onClick={() => onAddToCart(deck)}
-                          className={`inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                          className={`inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
                             isFlagship
-                              ? 'bg-[#F5C542] text-[#241442] hover:bg-[#EAB62B]'
-                              : 'bg-[#4C1D95] text-white hover:bg-[#3B1578]'
+                              ? 'prism-gradient-btn text-white shadow-sm'
+                              : 'border border-[#2E98A6] bg-[#E8F8FA] text-[#185B68] hover:bg-[#D5F2F6]'
                           }`}
                         >
                           <ShoppingBag className="h-4 w-4" />
