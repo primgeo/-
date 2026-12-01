@@ -174,6 +174,12 @@ const VALID_EBOOK_IDS = [
   'ebook-vol-3',
   'ebook-vol-4',
   'ebook-bundle-4',
+  'ebook-gypsy-1',
+  'ebook-gypsy-2',
+  'ebook-gypsy-3',
+  'ebook-jitdermtae-1',
+  'ebook-jitdermtae-2',
+  'ebook-jitdermtae-3',
 ] as const;
 
 const EBOOK_TITLES: Record<string, string> = {
@@ -182,6 +188,26 @@ const EBOOK_TITLES: Record<string, string> = {
   'ebook-vol-3': 'Ebook เล่ม 3 โอบกอดทุกความรู้สึก…ด้วยความเมตตา',
   'ebook-vol-4': 'Ebook เล่ม 4 ก้าวไปข้างหน้า…สร้างชีวิตที่ปรารถนา',
   'ebook-bundle-4': 'Ebook รวมเล่ม 24 วิธีแก้ปมปัญหาในใจ',
+  'ebook-gypsy-1': 'Ebook ไพ่ยิปซี เล่ม 1 ชุดหลัก (Major Arcana)',
+  'ebook-gypsy-2': 'Ebook ไพ่ยิปซี เล่ม 2 ชุดรอง (Minor Arcana)',
+  'ebook-gypsy-3': 'Ebook ไพ่ยิปซี เล่ม 3 ไพ่บุคคล (Court Cards)',
+  'ebook-jitdermtae-1': 'Ebook ไพ่จิตเดิมแท้ “ชุดพื้นฐานเริ่มต้น”',
+  'ebook-jitdermtae-2': 'Ebook ไพ่จิตเดิมแท้ “ชุดเสริม 56 ใบ”',
+  'ebook-jitdermtae-3': 'Ebook ไพ่จิตเดิมแท้ รวม 99 ใบ',
+};
+
+const DEFAULT_EBOOK_LINKS: Record<string, string> = {
+  'ebook-vol-1': 'https://heyzine.com/flip-book/e5c35fc6c7.html',
+  'ebook-vol-2': 'https://heyzine.com/flip-book/4cc0c63173.html',
+  'ebook-vol-3': 'https://heyzine.com/flip-book/3254b53c63.html',
+  'ebook-vol-4': 'https://heyzine.com/flip-book/801030946f.html',
+  'ebook-bundle-4': '',
+  'ebook-gypsy-1': 'https://anyflip.com/zpsiz/nrtp/',
+  'ebook-gypsy-2': 'https://anyflip.com/zpsiz/ukib/',
+  'ebook-gypsy-3': 'https://anyflip.com/zpsiz/sbbo/',
+  'ebook-jitdermtae-1': 'https://online.anyflip.com/zpsiz/pqur/mobile/index.html',
+  'ebook-jitdermtae-2': 'https://online.anyflip.com/zpsiz/wrnh/mobile/index.html',
+  'ebook-jitdermtae-3': 'https://online.anyflip.com/zpsiz/wdqg/mobile/index.html',
 };
 
 // Server-authoritative membership pricing
@@ -321,7 +347,7 @@ function loadStore(): ServerStoreData {
     }
     if (!fs.existsSync(STORE_FILE)) {
       const initial: ServerStoreData = {
-        ebookLinks: {},
+        ebookLinks: { ...DEFAULT_EBOOK_LINKS },
         orders: [],
         bookings: [],
         members: [],
@@ -335,9 +361,17 @@ function loadStore(): ServerStoreData {
     }
     const raw = fs.readFileSync(STORE_FILE, 'utf8');
     const parsed = JSON.parse(raw) as Partial<ServerStoreData>;
+    const savedLinks =
+      parsed.ebookLinks && typeof parsed.ebookLinks === 'object' ? parsed.ebookLinks : {};
+    const mergedEbookLinks: Record<string, string> = { ...DEFAULT_EBOOK_LINKS };
+    for (const id of VALID_EBOOK_IDS) {
+      if (typeof savedLinks[id] === 'string' && savedLinks[id].trim().length > 0) {
+        mergedEbookLinks[id] = savedLinks[id].trim();
+      }
+    }
     return {
       adminAuthHash: parsed.adminAuthHash,
-      ebookLinks: parsed.ebookLinks && typeof parsed.ebookLinks === 'object' ? parsed.ebookLinks : {},
+      ebookLinks: mergedEbookLinks,
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       members: Array.isArray(parsed.members) ? parsed.members : [],
@@ -352,7 +386,7 @@ function loadStore(): ServerStoreData {
     };
   } catch {
     return {
-      ebookLinks: {},
+      ebookLinks: { ...DEFAULT_EBOOK_LINKS },
       orders: [],
       bookings: [],
       members: [],
@@ -925,7 +959,6 @@ function resolveDownloadsForOrder(
   const includedIds = new Set<string>();
 
   for (const item of order.items) {
-    if (item.category !== 'ebook') continue;
     if (item.productId === 'ebook-bundle-4') {
       if (ebookLinks['ebook-bundle-4']) {
         includedIds.add('ebook-bundle-4');
@@ -934,6 +967,14 @@ function resolveDownloadsForOrder(
       includedIds.add('ebook-vol-2');
       includedIds.add('ebook-vol-3');
       includedIds.add('ebook-vol-4');
+    } else if (item.productId === 'deck-gypsy-78') {
+      includedIds.add('ebook-gypsy-1');
+      includedIds.add('ebook-gypsy-2');
+      includedIds.add('ebook-gypsy-3');
+    } else if (item.productId === 'deck-jitdermtae-99') {
+      includedIds.add('ebook-jitdermtae-1');
+      includedIds.add('ebook-jitdermtae-2');
+      includedIds.add('ebook-jitdermtae-3');
     } else if ((VALID_EBOOK_IDS as readonly string[]).includes(item.productId)) {
       includedIds.add(item.productId);
     }
@@ -1317,7 +1358,12 @@ async function startServer() {
       Math.min(subtotal - vipDiscount, Math.floor(pointsUsed / 100)),
     );
     const finalTotal = Math.max(0, subtotal - vipDiscount - pointsDiscount);
-    const hasEbook = items.some((i) => i.category === 'ebook');
+    const hasEbook = items.some(
+      (i) =>
+        i.category === 'ebook' ||
+        i.productId === 'deck-gypsy-78' ||
+        i.productId === 'deck-jitdermtae-99',
+    );
 
     const now = new Date().toISOString();
     const orderCode = `JDT-ORD-${crypto.randomInt(100000, 999999)}`;

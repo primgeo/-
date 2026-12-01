@@ -1817,49 +1817,73 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                 </div>
 
                 {toolsSubTab === 'ebook-links' && (
-                  <div className="space-y-4">
+                  <div className="space-y-5">
                     <div>
                       <h3 className="text-base font-bold text-[#241442]">
-                        ตั้งค่าลิงก์ไฟล์ดาวน์โหลด Ebook (Google Drive / PDF)
+                        ตั้งค่าลิงก์ไฟล์อ่าน / ดาวน์โหลด Ebook ทั้งหมด (Flipbook / Google Drive / PDF)
                       </h3>
                       <p className="mt-1 text-xs text-[#645382]">
-                        ลิงก์จะถูกซ่อนไว้บนเซิร์ฟเวอร์และแสดงให้เฉพาะคำสั่งซื้อที่อาจารย์กดอนุมัติแล้วเท่านั้น
+                        ลิงก์จะถูกซ่อนไว้บนเซิร์ฟเวอร์และแสดงให้เฉพาะคำสั่งซื้อที่อาจารย์กดอนุมัติแล้วเท่านั้น (รวมถึง Ebook คู่มือที่แถมพร้อมชุดไพ่ยิปซี 78 ใบ และชุดไพ่จิตเดิมแท้ 99 ใบ)
                       </p>
                     </div>
-                    <div className="space-y-3">
-                      {EBOOK_PRODUCTS.map((book) => (
-                        <div
-                          key={book.id}
-                          className="rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] p-4"
-                        >
-                          <label className="block text-xs font-bold text-[#241442]">
-                            {book.title}
-                          </label>
-                          <div className="mt-2 flex items-center gap-2">
-                            <input
-                              type="url"
-                              value={ebookLinks[book.id] ?? ''}
-                              onChange={(e) =>
-                                setEbookLinks((prev) => ({ ...prev, [book.id]: e.target.value }))
-                              }
-                              placeholder="https://drive.google.com/file/d/..."
-                              className="h-10 flex-1 rounded-xl border border-[#DDD2F4] bg-white px-3 text-xs text-[#241442] focus:border-[#5B21B6] focus:outline-none"
-                            />
-                            {/^https?:\/\//i.test((ebookLinks[book.id] ?? '').trim()) && (
-                              <a
-                                href={(ebookLinks[book.id] ?? '').trim()}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#DDD2F4] bg-white px-3 text-xs font-medium text-[#4C1D95] hover:bg-[#F3EEFC]"
-                              >
-                                <ExternalLink className="h-3.5 w-3.5" />
-                                <span>ทดสอบ</span>
-                              </a>
-                            )}
+                    {[
+                      {
+                        groupTitle: '1. Ebook 24 วิธีแก้ปมปัญหาในใจ (4 เล่ม + ชุดรวมเล่ม)',
+                        items: EBOOK_PRODUCTS.map((book) => ({ id: book.id, title: book.title })),
+                      },
+                      {
+                        groupTitle: '2. Ebook ความหมายไพ่ยิปซี (3 เล่ม — ส่งพร้อมชุดไพ่ยิปซี 78 ใบ)',
+                        items: [
+                          { id: 'ebook-gypsy-1', title: 'เล่ม 1 ไพ่ยิปซี ชุดหลัก (Major Arcana)' },
+                          { id: 'ebook-gypsy-2', title: 'เล่ม 2 ไพ่ยิปซี ชุดรอง (Minor Arcana)' },
+                          { id: 'ebook-gypsy-3', title: 'เล่ม 3 ไพ่บุคคล (Court Cards)' },
+                        ],
+                      },
+                      {
+                        groupTitle: '3. Ebook ความหมายไพ่จิตเดิมแท้ (3 เล่ม — ส่งพร้อมชุดไพ่จิตเดิมแท้ 99 ใบ)',
+                        items: [
+                          { id: 'ebook-jitdermtae-1', title: '1. Ebook ไพ่จิตเดิมแท้ “ชุดพื้นฐานเริ่มต้น”' },
+                          { id: 'ebook-jitdermtae-2', title: '2. Ebook ไพ่จิตเดิมแท้ “ชุดเสริม 56 ใบ”' },
+                          { id: 'ebook-jitdermtae-3', title: '3. Ebook ไพ่จิตเดิมแท้ รวม 99 ใบ' },
+                        ],
+                      },
+                    ].map((group) => (
+                      <div key={group.groupTitle} className="space-y-3">
+                        <h4 className="text-xs font-bold text-[#4C1D95]">{group.groupTitle}</h4>
+                        {group.items.map((book) => (
+                          <div
+                            key={book.id}
+                            className="rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] p-4"
+                          >
+                            <label className="block text-xs font-bold text-[#241442]">
+                              {book.title}
+                            </label>
+                            <div className="mt-2 flex items-center gap-2">
+                              <input
+                                type="url"
+                                value={ebookLinks[book.id] ?? ''}
+                                onChange={(e) =>
+                                  setEbookLinks((prev) => ({ ...prev, [book.id]: e.target.value }))
+                                }
+                                placeholder="https://heyzine.com/... หรือ https://anyflip.com/..."
+                                className="h-10 flex-1 rounded-xl border border-[#DDD2F4] bg-white px-3 text-xs text-[#241442] focus:border-[#5B21B6] focus:outline-none"
+                              />
+                              {/^https?:\/\//i.test((ebookLinks[book.id] ?? '').trim()) && (
+                                <a
+                                  href={(ebookLinks[book.id] ?? '').trim()}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#DDD2F4] bg-white px-3 text-xs font-medium text-[#4C1D95] hover:bg-[#F3EEFC]"
+                                >
+                                  <ExternalLink className="h-3.5 w-3.5" />
+                                  <span>ทดสอบ</span>
+                                </a>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        ))}
+                      </div>
+                    ))}
                     <div className="flex justify-end">
                       <button
                         type="button"
