@@ -751,11 +751,20 @@ function saveStore(data: ServerStoreData): void {
   fs.renameSync(tmpFile, STORE_FILE);
 }
 
-// Session signing secret (process.env with ephemeral cryptographic fallback)
-const SESSION_SECRET =
-  process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
-    ? process.env.SESSION_SECRET.trim()
-    : crypto.randomBytes(32).toString('hex');
+// Session signing secret (process.env.SESSION_SECRET -> HMAC of process.env.ADMIN_PASSCODE -> ephemeral cryptographic fallback)
+// Purely in-memory; deterministic across Cloud Run instances when ADMIN_PASSCODE is configured in Secrets.
+const SESSION_SECRET = (() => {
+  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16) {
+    return process.env.SESSION_SECRET.trim();
+  }
+  if (process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0) {
+    return crypto
+      .createHmac('sha256', 'jitdermtae-admin-session-key-v1')
+      .update(process.env.ADMIN_PASSCODE.trim(), 'utf8')
+      .digest('hex');
+  }
+  return crypto.randomBytes(32).toString('hex');
+})();
 
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
 const revokedTokenIds = new Set<string>();
@@ -1392,7 +1401,8 @@ async function startServer() {
       return;
     }
 
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
+    const password = rawPassword.trim();
     if (password.length < 8 || password.length > 128) {
       res.status(400).json({ error: 'รหัสผ่านต้องมีความยาว 8–128 ตัวอักษร' });
       return;
@@ -1417,8 +1427,9 @@ async function startServer() {
       return;
     }
 
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    if (!password) {
+    const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
+    const trimmedPassword = rawPassword.trim();
+    if (!trimmedPassword) {
       res.status(400).json({ error: 'กรุณากรอกรหัสผ่าน' });
       return;
     }
@@ -1427,23 +1438,35 @@ async function startServer() {
     let authenticated = false;
 
     if (envPass) {
-      authenticated = timingSafeCompareStrings(password, envPass);
+      authenticated =
+        timingSafeCompareStrings(rawPassword, envPass) ||
+        (trimmedPassword !== rawPassword && timingSafeCompareStrings(trimmedPassword, envPass));
     } else {
       const store = loadStore();
       if (!store.adminAuthHash) {
         res.status(400).json({ error: 'ยังไม่ได้ตั้งรหัสผ่านหลังบ้านครั้งแรก' });
         return;
       }
-      authenticated = verifyPasswordScrypt(
-        password,
-        store.adminAuthHash.salt,
-        store.adminAuthHash.hash,
-      );
+      authenticated =
+        verifyPasswordScrypt(
+          rawPassword,
+          store.adminAuthHash.salt,
+          store.adminAuthHash.hash,
+        ) ||
+        (trimmedPassword !== rawPassword &&
+          verifyPasswordScrypt(
+            trimmedPassword,
+            store.adminAuthHash.salt,
+            store.adminAuthHash.hash,
+          ));
     }
 
     if (!authenticated) {
       recordFailedLogin(ip);
-      res.status(401).json({ error: 'รหัสผ่านไม่ถูกต้อง' });
+      res.status(401).json({
+        error:
+          'รหัสผ่านไม่ถูกต้อง กรุณากดรูปตาเพื่อตรวจสอบตัวพิมพ์ใหญ่-เล็ก ภาษาแป้นพิมพ์ หรือตั้งค่า ADMIN_PASSCODE ใน Settings → Secrets ค่ะ',
+      });
       return;
     }
 

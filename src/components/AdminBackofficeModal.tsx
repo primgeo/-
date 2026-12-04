@@ -92,6 +92,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   // Auth inputs
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
 
@@ -155,15 +156,20 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
     setAuthError('');
     try {
       const res = await fetch('/api/admin/status');
-      const data = (await res.json()) as {
-        configured: boolean;
-        source: 'env' | 'claimed' | 'unconfigured';
-      };
-      setAuthSource(data.source);
+      const data = (await res.json().catch(() => null)) as {
+        configured?: boolean;
+        source?: 'env' | 'claimed' | 'unconfigured';
+      } | null;
+      if (!res.ok || !data || typeof data.configured !== 'boolean') {
+        setAuthMode('login');
+        setAuthError('เซิร์ฟเวอร์ยังไม่พร้อมตอบกลับ กรุณารอสักครู่แล้วลองใหม่อีกครั้ง');
+        return;
+      }
+      setAuthSource(data.source ?? 'unconfigured');
       setAuthMode(data.configured ? 'login' : 'setup');
     } catch {
       setAuthMode('login');
-      setAuthError('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์หลังบ้านได้');
+      setAuthError('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์หลังบ้านได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่');
     }
   }, []);
 
@@ -264,11 +270,13 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const handleFirstRunSetup = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    if (passwordInput.length < 8) {
+    const trimmed = passwordInput.trim();
+    const trimmedConfirm = confirmPasswordInput.trim();
+    if (trimmed.length < 8) {
       setAuthError('กรุณาตั้งรหัสผ่านอย่างน้อย 8 ตัวอักษร');
       return;
     }
-    if (passwordInput !== confirmPasswordInput) {
+    if (trimmed !== trimmedConfirm) {
       setAuthError('รหัสผ่านทั้งสองช่องไม่ตรงกัน');
       return;
     }
@@ -277,20 +285,21 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
       const res = await fetch('/api/admin/setup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: passwordInput }),
+        body: JSON.stringify({ password: trimmed }),
       });
-      const data = (await res.json()) as { token?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
       if (!res.ok || !data.token) {
-        setAuthError(data.error || 'ไม่สามารถตั้งค่ารหัสผ่านได้');
+        setAuthError(data.error || 'ไม่สามารถตั้งค่ารหัสผ่านได้ กรุณาลองใหม่อีกครั้ง');
         return;
       }
       setPasswordInput('');
       setConfirmPasswordInput('');
+      setShowPassword(false);
       setAdminToken(data.token);
       setAuthSource('claimed');
       setStatusMsg('ตั้งค่ารหัสผ่านหลังบ้านและเข้าสู่ระบบเรียบร้อยแล้ว');
     } catch {
-      setAuthError('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+      setAuthError('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้ง');
     } finally {
       setAuthBusy(false);
     }
@@ -299,7 +308,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    if (!passwordInput) {
+    if (!passwordInput.trim()) {
       setAuthError('กรุณากรอกรหัสผ่านอาจารย์');
       return;
     }
@@ -310,16 +319,20 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: passwordInput }),
       });
-      const data = (await res.json()) as { token?: string; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
       if (!res.ok || !data.token) {
-        setAuthError(data.error || 'รหัสผ่านไม่ถูกต้อง');
+        setAuthError(
+          data.error ||
+            'รหัสผ่านไม่ถูกต้อง กรุณากดปุ่มรูปตาเพื่อตรวจสอบตัวอักษร หรือตั้งค่า ADMIN_PASSCODE ใน Settings → Secrets',
+        );
         return;
       }
       setPasswordInput('');
+      setShowPassword(false);
       setAdminToken(data.token);
       setStatusMsg('');
     } catch {
-      setAuthError('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์');
+      setAuthError('เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์ กรุณาลองใหม่อีกครั้ง');
     } finally {
       setAuthBusy(false);
     }
@@ -335,6 +348,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
     setAdminToken(null);
     setPasswordInput('');
     setConfirmPasswordInput('');
+    setShowPassword(false);
     setStatusMsg('');
     setErrorMsg('');
     onClose();
@@ -840,27 +854,55 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                   <label className="block text-xs font-semibold text-[#3B1F6B]">
                     รหัสผ่านที่ต้องการตั้ง (อย่างน้อย 8 ตัวอักษร)
                   </label>
-                  <input
-                    type="password"
-                    autoFocus
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    placeholder="กรอกรหัสผ่านของอาจารย์"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
-                  />
+                  <div className="relative mt-1.5">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      autoFocus
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      autoComplete="new-password"
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      placeholder="กรอกรหัสผ่านของอาจารย์"
+                      className="h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] pl-3.5 pr-11 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                      className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#6A578F] hover:bg-[#EFE7FC] hover:text-[#3B1F6B]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-[#3B1F6B]">
                     ยืนยันรหัสผ่านอีกครั้ง
                   </label>
-                  <input
-                    type="password"
-                    value={confirmPasswordInput}
-                    onChange={(e) => setConfirmPasswordInput(e.target.value)}
-                    placeholder="กรอกรหัสผ่านเดิมซ้ำอีกครั้ง"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
-                  />
+                  <div className="relative mt-1.5">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      autoComplete="new-password"
+                      value={confirmPasswordInput}
+                      onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                      placeholder="กรอกรหัสผ่านเดิมซ้ำอีกครั้ง"
+                      className="h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] pl-3.5 pr-11 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                      className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#6A578F] hover:bg-[#EFE7FC] hover:text-[#3B1F6B]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
                 </div>
 
                 {authError && (
@@ -884,18 +926,35 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                   <label className="block text-xs font-semibold text-[#3B1F6B]">
                     กรอกรหัสผ่านอาจารย์เพื่อเข้าสู่หลังบ้าน
                   </label>
-                  <input
-                    type="password"
-                    autoFocus
-                    value={passwordInput}
-                    onChange={(e) => setPasswordInput(e.target.value)}
-                    placeholder="••••••••••••"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
-                  />
+                  <div className="relative mt-1.5">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      autoFocus
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      autoComplete="current-password"
+                      value={passwordInput}
+                      onChange={(e) => setPasswordInput(e.target.value)}
+                      placeholder="กรอกรหัสผ่านอาจารย์"
+                      className="h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] pl-3.5 pr-11 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+                      className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#6A578F] hover:bg-[#EFE7FC] hover:text-[#3B1F6B]"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-[#6B5A8E]">
+                    แตะไอคอนรูปตาด้านขวาเพื่อตรวจสอบภาษาและตัวพิมพ์ใหญ่-เล็กบนมือถือ
+                  </p>
                 </div>
 
                 {authError && (
-                  <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+                  <p role="alert" className="text-xs font-medium leading-relaxed text-[#B91C1C]">
                     {authError}
                   </p>
                 )}
@@ -908,6 +967,26 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                   <ShieldCheck className="h-4 w-4" />
                   <span>{authBusy ? 'กำลังตรวจสอบ...' : 'เข้าสู่ระบบหลังบ้าน'}</span>
                 </button>
+
+                <div className="rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] p-3 text-[11px] leading-relaxed text-[#59487A]">
+                  {authSource === 'env' ? (
+                    <p>
+                      ระบบกำลังใช้รหัสผ่านถาวรจาก{' '}
+                      <strong className="font-semibold text-[#3B1F6B]">ADMIN_PASSCODE</strong>{' '}
+                      (Settings → Secrets) สามารถใช้เข้าสู่ระบบได้ทั้งคอมพิวเตอร์และมือถือค่ะ
+                    </p>
+                  ) : (
+                    <p>
+                      <strong className="font-semibold text-[#3B1F6B]">
+                        เคล็ดลับสำหรับเว็บที่เผยแพร่แล้ว:
+                      </strong>{' '}
+                      หากเข้าไม่ได้หรือจำรหัสเดิมไม่ได้ ให้ตั้งค่า{' '}
+                      <strong className="font-semibold text-[#3B1F6B]">ADMIN_PASSCODE</strong> ใน AI
+                      Studio → <strong>Settings → Secrets</strong> แล้วกดอัปเดตเผยแพร่เว็บอีกครั้ง
+                      ระบบจะใช้รหัสผ่านนั้นอย่างถาวรทั้งบนคอมพิวเตอร์และมือถือค่ะ
+                    </p>
+                  )}
+                </div>
               </form>
             )}
           </div>
