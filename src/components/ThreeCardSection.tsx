@@ -11,10 +11,12 @@ import {
   Heart,
   HeartPulse,
   Lock,
+  MessageSquareHeart,
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
+import { playCardFlipReveal, playCardShuffleRiffle } from '../services/soundEffects';
 import { MembershipTier, OracleCard, ThreeCardCategory } from '../types/jitdermtae';
 import { DeckPhase, FlippingOracleCard, OracleDeckStage } from './OracleDeckStage';
 
@@ -32,6 +34,7 @@ interface ThreeCardSectionProps {
   onThreeCardsCompleted?: (category: ThreeCardCategory, drawn: OracleCard[]) => void;
   onSpendPointsForThreeCards?: () => boolean;
   onUpgradeClick?: () => void;
+  onRequestReview?: (readingType: string) => void;
 }
 
 interface SubTopicMeta {
@@ -178,6 +181,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
   onThreeCardsCompleted,
   onSpendPointsForThreeCards,
   onUpgradeClick,
+  onRequestReview,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<ThreeCardCategory | null>('work');
   const [selectedSubTopicId, setSelectedSubTopicId] = useState<string>('work-problem');
@@ -327,6 +331,8 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
     setDrawnCardIds([]);
     setQuotaAlert(null);
     setDeckPhase('shuffling');
+    playCardShuffleRiffle();
+    window.setTimeout(() => playCardShuffleRiffle(), 260);
     window.setTimeout(() => {
       const freshIds = shuffleCardIds(cards);
       const trioIds = freshIds.slice(0, 3);
@@ -336,6 +342,9 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
       setShuffledIds(freshIds);
       setDrawnCardIds(trioIds);
       setDeckPhase('spread');
+      playCardFlipReveal(0);
+      window.setTimeout(() => playCardFlipReveal(1), 180);
+      window.setTimeout(() => playCardFlipReveal(2), 360);
       finishThreeCardSession(selectedCategory, trioCards);
     }, 650);
   };
@@ -845,6 +854,32 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                     </li>
                   </ul>
                 </div>
+
+                {onRequestReview && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DFB8E8] bg-gradient-to-r from-[#FDF6FE] via-white to-[#EEF9FB] px-4 py-3.5">
+                    <div className="flex items-start gap-2.5">
+                      <div className="prism-dark-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#FCE8A6]">
+                        <MessageSquareHeart className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-[#1F1947]">
+                          คำทำนายไพ่ 3 ใบช่วยให้คุณเห็นภาพชัดขึ้นไหมคะ?
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#554D80]">
+                          ร่วมเขียนรีวิวแบ่งปันประสบการณ์ในชุมชนจิตเดิมแท้ · รับ <strong>+30 แต้มสะสม</strong>
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRequestReview('ไพ่จิตเดิมแท้ 3 ใบ')}
+                      className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+                    >
+                      <MessageSquareHeart className="h-3.5 w-3.5" />
+                      <span>เขียนรีวิวรับ +30 แต้ม</span>
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

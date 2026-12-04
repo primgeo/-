@@ -202,6 +202,20 @@
   animation: spreadCardPop 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Mobile-stable Wheel Disc GPU Isolation (prevents page/viewport shake on phones) */
+.wheel-stage-lock {
+  contain: layout paint style;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+.wheel-disc-gpu {
+  will-change: transform;
+  transform-origin: center center;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
 /* Subtle horizontal scrollbar for card fan & shortcut strip */
 .fan-scroll::-webkit-scrollbar {
   height: 5px;
@@ -229,6 +243,67 @@
   scrollbar-width: none;
 }
 
+/* Subtle Ambient Twinkling Stars Across App (GPU-only, zero layout shift) */
+@keyframes ambientStarTwinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.45) rotate(0deg);
+  }
+  18% {
+    opacity: 0.14;
+    transform: scale(0.72) rotate(12deg);
+  }
+  42% {
+    opacity: 0.78;
+    transform: scale(1.06) rotate(28deg);
+  }
+  56% {
+    opacity: 0.3;
+    transform: scale(0.84) rotate(36deg);
+  }
+  74% {
+    opacity: 0;
+    transform: scale(0.45) rotate(45deg);
+  }
+}
+
+@keyframes ambientDotTwinkle {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  35% {
+    opacity: 0.62;
+    transform: scale(1.1);
+  }
+  65% {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+.ambient-star-sparkle {
+  position: absolute;
+  display: block;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: ambientStarTwinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
+.ambient-star-dot {
+  position: absolute;
+  display: block;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: ambientDotTwinkle;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -238,7 +313,10 @@
   .animate-shuffle-lr-delayed,
   .animate-shuffle-rl-delayed,
   .animate-shuffle-center,
-  .animate-spread-pop {
+  .animate-spread-pop,
+  .ambient-star-sparkle,
+  .ambient-star-dot {
     animation: none;
+    opacity: 0;
   }
 }

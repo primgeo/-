@@ -3,6 +3,7 @@ import {
   Building2,
   Check,
   Copy,
+  ExternalLink,
   Gift,
   LogOut,
   RefreshCw,
@@ -10,6 +11,7 @@ import {
   User,
   X,
 } from 'lucide-react';
+import { buildReferralShareUrl, copyTextReliably } from '../services/shareLink';
 import { MemberProfile } from '../types/jitdermtae';
 
 interface AuthModalProps {
@@ -167,18 +169,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleCopy = (type: 'code' | 'link', text: string) => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).catch(() => undefined);
+  const handleCopy = async (type: 'code' | 'link', text: string) => {
+    const ok = await copyTextReliably(text);
+    if (ok) {
+      setCopiedType(type);
+      window.setTimeout(() => setCopiedType((c) => (c === type ? null : c)), 2000);
     }
-    setCopiedType(type);
-    window.setTimeout(() => setCopiedType((c) => (c === type ? null : c)), 2000);
   };
 
-  const shareUrl =
-    member?.referralCode && typeof window !== 'undefined'
-      ? `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(member.referralCode)}`
-      : '';
+  const shareUrl = member?.referralCode ? buildReferralShareUrl(member.referralCode) : '';
 
   const progressPct = member
     ? Math.min(100, Math.round((member.unpaidCommission / 500) * 100))
@@ -285,10 +284,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#F5C542] px-2.5 text-xs font-semibold text-[#241442] hover:bg-[#EAB62B]"
                     >
                       <Share2 className="h-3.5 w-3.5" />
-                      <span>{copiedType === 'link' ? 'คัดลอกลิงก์แล้ว' : 'แชร์ลิงก์'}</span>
+                      <span>{copiedType === 'link' ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกลิงก์'}</span>
                     </button>
                   </div>
                 </div>
+
+                {shareUrl && (
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      readOnly
+                      value={shareUrl}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onClick={(e) => e.currentTarget.select()}
+                      className="h-9 min-w-0 flex-1 rounded-lg border border-[#DDD2F4] bg-[#FAF8FF] px-2.5 text-[11px] text-[#3B2E8A] select-all"
+                    />
+                    <a
+                      href={shareUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg border border-[#DDD2F4] bg-white px-2.5 text-[11px] font-semibold text-[#4C1D95] hover:bg-[#F3EEFC]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                      <span>เปิดลิงก์</span>
+                    </a>
+                  </div>
+                )}
               </div>
             )}
 

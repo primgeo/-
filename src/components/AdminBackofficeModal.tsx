@@ -9,17 +9,22 @@ import {
   Crown,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Gift,
   Image as ImageIcon,
   KeyRound,
   Link2,
   Lock,
   LogOut,
+  MessageSquare,
   Receipt,
   RefreshCw,
   Save,
   ShieldCheck,
   SlidersHorizontal,
+  Star,
+  Trash2,
   Upload,
   Users,
   X,
@@ -28,14 +33,19 @@ import {
 import { PAYMENT_ACCOUNT_INFO } from '../data/assets';
 import { EBOOK_PRODUCTS } from '../data/catalogData';
 import { readFileAsDataUrl } from '../services/imageStore';
+import { setConfiguredPublicAppUrl } from '../services/shareLink';
 import {
   AdminDashboardStats,
+  BookingScheduleConfig,
   EbookOrderRecord,
   MemberProfile,
   MembershipTier,
   OrderStatus,
   PrivateBookingRecord,
+  ReviewItem,
+  ReviewModerationStatus,
 } from '../types/jitdermtae';
+import { AdminBookingScheduleTab } from './AdminBookingScheduleTab';
 
 interface AdminBackofficeModalProps {
   isOpen: boolean;
@@ -43,7 +53,15 @@ interface AdminBackofficeModalProps {
   onOpenSiteEditor: () => void;
 }
 
-type AdminTab = 'overview' | 'orders' | 'members' | 'referrals' | 'accounting' | 'tools';
+type AdminTab =
+  | 'overview'
+  | 'schedule'
+  | 'orders'
+  | 'members'
+  | 'referrals'
+  | 'reviews'
+  | 'accounting'
+  | 'tools';
 type ToolsSubTab = 'ebook-links' | 'bookings' | 'site-editor';
 
 const TIER_LABELS: Record<MembershipTier['id'], string> = {
@@ -84,6 +102,25 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const [orders, setOrders] = useState<EbookOrderRecord[]>([]);
   const [bookings, setBookings] = useState<PrivateBookingRecord[]>([]);
   const [ebookLinks, setEbookLinks] = useState<Record<string, string>>({});
+  const [adminReviews, setAdminReviews] = useState<ReviewItem[]>([]);
+  const [bookingSchedule, setBookingSchedule] = useState<BookingScheduleConfig>({
+    bookingMode: 'open-by-default',
+    defaultSlots: [
+      '10:00 – 11:30 น.',
+      '13:30 – 15:00 น.',
+      '16:00 – 17:30 น.',
+      '19:30 – 21:00 น.',
+    ],
+    closedWeekdays: [],
+    dateOverrides: {},
+  });
+  const [scheduleTodayKey, setScheduleTodayKey] = useState(() => {
+    const bkk = new Date(Date.now() + 7 * 60 * 60 * 1000);
+    return bkk.toISOString().slice(0, 10);
+  });
+  const [scheduleSaving, setScheduleSaving] = useState(false);
+  const [publicAppUrlInput, setPublicAppUrlInput] = useState('');
+  const [publicAppUrlSaving, setPublicAppUrlSaving] = useState(false);
 
   // Drafts & filters
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
@@ -91,6 +128,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const [memberNoteDrafts, setMemberNoteDrafts] = useState<Record<string, string>>({});
   const [orderFilter, setOrderFilter] = useState<'all' | OrderStatus>('all');
   const [memberTierFilter, setMemberTierFilter] = useState<'all' | MembershipTier['id']>('all');
+  const [reviewFilter, setReviewFilter] = useState<'all' | ReviewModerationStatus>('all');
 
   // Payout modal state (with automatic 3% WHT & month-end cutoff cycle)
   const [payoutTarget, setPayoutTarget] = useState<MemberProfile | null>(null);
@@ -150,18 +188,25 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
       setErrorMsg('');
       try {
         const headers = { Authorization: `Bearer ${token}` };
-        const [statsRes, ordersRes, linksRes, bookingsRes] = await Promise.all([
-          fetch('/api/admin/dashboard-stats', { headers }),
-          fetch('/api/admin/orders', { headers }),
-          fetch('/api/admin/ebook-links', { headers }),
-          fetch('/api/admin/bookings', { headers }),
-        ]);
+        const [statsRes, ordersRes, linksRes, bookingsRes, reviewsRes, scheduleRes, configRes] =
+          await Promise.all([
+            fetch('/api/admin/dashboard-stats', { headers }),
+            fetch('/api/admin/orders', { headers }),
+            fetch('/api/admin/ebook-links', { headers }),
+            fetch('/api/admin/bookings', { headers }),
+            fetch('/api/admin/reviews', { headers }),
+            fetch('/api/admin/booking-schedule', { headers }),
+            fetch('/api/admin/public-config', { headers }),
+          ]);
 
         if (
           statsRes.status === 401 ||
           ordersRes.status === 401 ||
           linksRes.status === 401 ||
-          bookingsRes.status === 401
+          bookingsRes.status === 401 ||
+          reviewsRes.status === 401 ||
+          scheduleRes.status === 401 ||
+          configRes.status === 401
         ) {
           setAdminToken(null);
           setAuthError('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
@@ -172,6 +217,12 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
         const ordersJson = (await ordersRes.json()) as { orders?: EbookOrderRecord[] };
         const linksJson = (await linksRes.json()) as { ebookLinks?: Record<string, string> };
         const bookingsJson = (await bookingsRes.json()) as { bookings?: PrivateBookingRecord[] };
+        const reviewsJson = (await reviewsRes.json()) as { reviews?: ReviewItem[] };
+        const scheduleJson = (await scheduleRes.json()) as {
+          schedule?: BookingScheduleConfig;
+          todayDateKey?: string;
+        };
+        const configJson = (await configRes.json()) as { publicAppUrl?: string };
 
         syncDraftsFromStats(statsJson);
 
@@ -179,6 +230,11 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
         setOrders(fetchedOrders);
         setEbookLinks(linksJson.ebookLinks ?? {});
         setBookings(bookingsJson.bookings ?? []);
+        setAdminReviews(reviewsJson.reviews ?? []);
+        if (scheduleJson.schedule) setBookingSchedule(scheduleJson.schedule);
+        if (scheduleJson.todayDateKey) setScheduleTodayKey(scheduleJson.todayDateKey);
+        setPublicAppUrlInput(configJson.publicAppUrl ?? '');
+        setConfiguredPublicAppUrl(configJson.publicAppUrl ?? '');
 
         const nextNotes: Record<string, string> = {};
         for (const ord of fetchedOrders) {
@@ -587,9 +643,138 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
     }
   };
 
+  const handleSaveBookingSchedule = async (nextSchedule: BookingScheduleConfig) => {
+    if (!adminToken) return;
+    setScheduleSaving(true);
+    setStatusMsg('');
+    setErrorMsg('');
+    // Optimistically update UI so mobile taps feel instantaneous
+    setBookingSchedule(nextSchedule);
+    try {
+      const res = await fetch('/api/admin/booking-schedule', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ schedule: nextSchedule }),
+      });
+      const data = (await res.json()) as {
+        schedule?: BookingScheduleConfig;
+        todayDateKey?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.schedule) {
+        setErrorMsg(data.error || 'ไม่สามารถบันทึกตารางเวลาได้');
+        return;
+      }
+      setBookingSchedule(data.schedule);
+      if (data.todayDateKey) setScheduleTodayKey(data.todayDateKey);
+      setStatusMsg('บันทึกตารางวัน-เวลาเรียบร้อยแล้ว! หน้าจองคิวของลูกค้าอัปเดตทันทีค่ะ');
+    } catch {
+      setErrorMsg('ไม่สามารถเชื่อมต่อเพื่อบันทึกตารางเวลาได้');
+    } finally {
+      setScheduleSaving(false);
+    }
+  };
+
+  const handleSavePublicAppUrl = async () => {
+    if (!adminToken) return;
+    setPublicAppUrlSaving(true);
+    setStatusMsg('');
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/admin/public-config', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ publicAppUrl: publicAppUrlInput.trim() }),
+      });
+      const data = (await res.json()) as { publicAppUrl?: string; error?: string };
+      if (!res.ok) {
+        setErrorMsg(data.error || 'ไม่สามารถบันทึกลิงก์แอปสาธารณะได้');
+        return;
+      }
+      const saved = data.publicAppUrl ?? '';
+      setPublicAppUrlInput(saved);
+      setConfiguredPublicAppUrl(saved);
+      setStatusMsg(
+        saved
+          ? 'บันทึกลิงก์แอปสาธารณะเรียบร้อยแล้ว! ปุ่มแชร์ข้อคิดและชวนเพื่อนจะใช้ลิงก์นี้ทันทีค่ะ'
+          : 'ล้างลิงก์กำหนดเองแล้ว ระบบจะใช้ลิงก์อัตโนมัติของแอปค่ะ',
+      );
+    } catch {
+      setErrorMsg('ไม่สามารถบันทึกลิงก์แอปสาธารณะได้');
+    } finally {
+      setPublicAppUrlSaving(false);
+    }
+  };
+
+  const handleUpdateReviewStatus = async (reviewId: string, status: ReviewModerationStatus) => {
+    if (!adminToken) return;
+    setStatusMsg('');
+    setErrorMsg('');
+    try {
+      const res = await fetch(`/api/admin/reviews/${encodeURIComponent(reviewId)}/status`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status }),
+      });
+      const data = (await res.json()) as {
+        review?: ReviewItem;
+        newlyRewardedPoints?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.review) {
+        setErrorMsg(data.error || 'ไม่สามารถอัปเดตสถานะรีวิวได้');
+        return;
+      }
+      setAdminReviews((prev) => prev.map((r) => (r.id === reviewId ? data.review! : r)));
+      if (status === 'approved') {
+        const bonusNote =
+          data.newlyRewardedPoints && data.newlyRewardedPoints > 0
+            ? ` และเพิ่ม +${data.newlyRewardedPoints} แต้มให้ผู้เขียนแล้ว`
+            : '';
+        setStatusMsg(`อนุมัติเปิดรีวิวขึ้นกระดานสาธารณะเรียบร้อยแล้ว${bonusNote}`);
+      } else if (status === 'hidden') {
+        setStatusMsg('ปิดซ่อนรีวิวจากหน้าสาธารณะเรียบร้อยแล้ว');
+      } else {
+        setStatusMsg('ย้ายรีวิวกลับเป็นสถานะรออนุมัติเรียบร้อยแล้ว');
+      }
+    } catch {
+      setErrorMsg('ไม่สามารถอัปเดตสถานะรีวิวได้');
+    }
+  };
+
+  const handleDeleteReview = async (reviewId: string) => {
+    if (!adminToken) return;
+    setStatusMsg('');
+    setErrorMsg('');
+    try {
+      const res = await fetch(`/api/admin/reviews/${encodeURIComponent(reviewId)}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      if (!res.ok) {
+        setErrorMsg('ไม่สามารถลบรีวิวได้');
+        return;
+      }
+      setAdminReviews((prev) => prev.filter((r) => r.id !== reviewId));
+      setStatusMsg('ลบรีวิวออกจากระบบเรียบร้อยแล้ว');
+    } catch {
+      setErrorMsg('ไม่สามารถลบรีวิวได้');
+    }
+  };
+
   const pendingVipCount =
     stats?.membershipPayments.filter((p) => p.status === 'pending').length ?? 0;
   const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
+  const pendingReviewsCount = adminReviews.filter((r) => r.status === 'pending').length;
   const eligibleAlertsCount = stats?.eligiblePayoutAlerts.length ?? 0;
 
   const filteredOrders =
@@ -600,6 +785,10 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
       : memberTierFilter === 'all'
         ? stats.members
         : stats.members.filter((m) => m.tierId === memberTierFilter);
+  const filteredReviews =
+    reviewFilter === 'all'
+      ? adminReviews
+      : adminReviews.filter((r) => (r.status ?? 'approved') === reviewFilter);
 
   const activeReferrers = (stats?.members ?? []).filter(
     (m) => m.referralCode || m.totalEarnedCommission > 0 || m.referredCount > 0,
@@ -801,6 +990,11 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                   icon: Crown,
                 },
                 {
+                  id: 'schedule',
+                  label: `ตารางคิว & เปิด-ปิดเวลา (${bookings.filter((b) => b.status === 'pending').length > 0 ? `ใหม่ ${bookings.filter((b) => b.status === 'pending').length}` : bookings.length})`,
+                  icon: Calendar,
+                },
+                {
                   id: 'orders',
                   label: `คำสั่งซื้อ Ebook${pendingOrdersCount > 0 ? ` (${pendingOrdersCount})` : ''}`,
                   icon: BookOpen,
@@ -814,6 +1008,11 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                   id: 'referrals',
                   label: `ค่าแนะนำ 10%${eligibleAlertsCount > 0 ? ` (ครบ 500 บ.: ${eligibleAlertsCount})` : ''}`,
                   icon: Gift,
+                },
+                {
+                  id: 'reviews',
+                  label: `รีวิวชุมชน${pendingReviewsCount > 0 ? ` (รออนุมัติ ${pendingReviewsCount})` : ` (${adminReviews.length})`}`,
+                  icon: MessageSquare,
                 },
                 {
                   id: 'accounting',
@@ -1818,6 +2017,36 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
 
                 {toolsSubTab === 'ebook-links' && (
                   <div className="space-y-5">
+                    {/* Public Share URL Setting */}
+                    <div className="rounded-2xl border border-[#BCE5CB] bg-[#F2FCF5] p-4 space-y-2.5">
+                      <div>
+                        <h3 className="text-sm font-bold text-[#14532D]">
+                          ลิงก์แอปสาธารณะ (สำหรับปุ่มแชร์ข้อคิด &amp; ชวนเพื่อน)
+                        </h3>
+                        <p className="mt-0.5 text-xs leading-relaxed text-[#166534]">
+                          หากอาจารย์เผยแพร่แอปแล้ว (กด Share / Deploy) หรือมีโดเมนของตัวเอง สามารถนำลิงก์ที่เปิดใช้งานได้จริงมาวางไว้ที่นี่ เพื่อให้ลิงก์แชร์ข้อคิดและลิงก์แนะนำเพื่อนเปิดได้ 100% บนมือถือทุกเครื่อง (ถ้าเว้นว่างระบบจะใช้ลิงก์อัตโนมัติค่ะ)
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <input
+                          type="url"
+                          value={publicAppUrlInput}
+                          onChange={(e) => setPublicAppUrlInput(e.target.value)}
+                          placeholder="เช่น https://ais-pre-xxxx.asia-east1.run.app หรือ https://jitdermtae.com"
+                          className="h-10 min-w-[220px] flex-1 rounded-xl border border-[#A7DFBA] bg-white px-3 text-xs text-[#14532D]"
+                        />
+                        <button
+                          type="button"
+                          disabled={publicAppUrlSaving}
+                          onClick={handleSavePublicAppUrl}
+                          className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#166534] px-4 text-xs font-semibold text-white hover:bg-[#14532D] disabled:opacity-60"
+                        >
+                          <Save className="h-3.5 w-3.5" />
+                          <span>{publicAppUrlSaving ? 'กำลังบันทึก...' : 'บันทึกลิงก์แชร์'}</span>
+                        </button>
+                      </div>
+                    </div>
+
                     <div>
                       <h3 className="text-base font-bold text-[#241442]">
                         ตั้งค่าลิงก์ไฟล์อ่าน / ดาวน์โหลด Ebook ทั้งหมด (Flipbook / Google Drive / PDF)
@@ -1931,12 +2160,18 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                               </div>
                               <div className="text-right">
                                 <p className="font-display text-lg font-bold tabular-nums text-[#241442]">
-                                  ฿{bk.finalPrice.toLocaleString('th-TH')}
+                                  {bk.usedFreeQuota ? 'ฟรี (สิทธิ์ VIP)' : `฿${bk.finalPrice.toLocaleString('th-TH')}`}
                                 </p>
-                                {(bk.vipDiscount > 0 || bk.pointsUsed > 0) && (
-                                  <p className="text-[11px] text-[#59487A]">
-                                    จากราคาปกติ ฿{bk.originalPrice.toLocaleString('th-TH')}
+                                {bk.usedFreeQuota ? (
+                                  <p className="text-[11px] font-semibold text-[#166534]">
+                                    ใช้สิทธิ์ดูดวงส่วนตัวฟรี VIP · ราคาปกติ ฿{bk.originalPrice.toLocaleString('th-TH')}
                                   </p>
+                                ) : (
+                                  (bk.vipDiscount > 0 || bk.pointsUsed > 0) && (
+                                    <p className="text-[11px] text-[#59487A]">
+                                      จากราคาปกติ ฿{bk.originalPrice.toLocaleString('th-TH')}
+                                    </p>
+                                  )
                                 )}
                               </div>
                             </div>
@@ -1991,6 +2226,178 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                       <SlidersHorizontal className="h-4 w-4" />
                       <span>เปิดเครื่องมือแก้ไขเนื้อหาเว็บ</span>
                     </button>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ================= TAB: BOOKING SCHEDULE & LIVE QUEUE ================= */}
+            {activeTab === 'schedule' && (
+              <AdminBookingScheduleTab
+                schedule={bookingSchedule}
+                todayDateKey={scheduleTodayKey}
+                bookings={bookings}
+                saving={scheduleSaving}
+                onSaveSchedule={handleSaveBookingSchedule}
+                onUpdateBookingStatus={handleUpdateBookingStatus}
+                onPreviewSlip={(title, dataUrl) => setPreviewSlip({ title, dataUrl })}
+              />
+            )}
+
+            {/* ================= TAB: COMMUNITY REVIEWS MODERATION ================= */}
+            {activeTab === 'reviews' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-bold text-[#241442]">
+                      จัดการรีวิวจากผู้ใช้งานจริง (เปิด / ปิดสาธารณะ)
+                    </h3>
+                    <p className="mt-0.5 text-xs text-[#645382]">
+                      เมื่ออาจารย์กด <strong>“อนุมัติเปิดสาธารณะ”</strong> รีวิวจะแสดงบนหน้าแอปทันที และระบบจะเพิ่ม <strong>+30 แต้ม (VIP +60 แต้ม)</strong> ให้ผู้เขียนอัตโนมัติค่ะ
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {(
+                      [
+                        ['all', `ทั้งหมด (${adminReviews.length})`],
+                        ['pending', `รออนุมัติ (${pendingReviewsCount})`],
+                        [
+                          'approved',
+                          `เปิดสาธารณะ (${adminReviews.filter((r) => (r.status ?? 'approved') === 'approved').length})`,
+                        ],
+                        [
+                          'hidden',
+                          `ปิดซ่อน (${adminReviews.filter((r) => r.status === 'hidden').length})`,
+                        ],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setReviewFilter(key)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          reviewFilter === key
+                            ? 'bg-[#4C1D95] text-white'
+                            : 'border border-[#DDD2F4] bg-white text-[#473866] hover:bg-[#F3EEFC]'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {filteredReviews.length === 0 ? (
+                  <div className="rounded-2xl border border-[#EAE2F8] bg-[#FAF8FF] p-10 text-center text-sm text-[#645382]">
+                    ไม่มีรายการรีวิวในหมวดนี้
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {filteredReviews.map((rev) => {
+                      const status = rev.status ?? 'approved';
+                      return (
+                        <div
+                          key={rev.id}
+                          className={`rounded-2xl border p-5 ${
+                            status === 'pending'
+                              ? 'border-[#F3D999] bg-[#FFFDF5]'
+                              : status === 'hidden'
+                                ? 'border-[#E5DDF5] bg-[#F7F5FB] opacity-85'
+                                : 'border-[#CBE7D5] bg-[#F6FCF8]'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h4 className="font-display text-sm font-bold text-[#241442]">
+                                  {rev.authorName}
+                                </h4>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                    status === 'approved'
+                                      ? 'bg-[#DCFCE7] text-[#166534]'
+                                      : status === 'pending'
+                                        ? 'bg-[#FEF3C7] text-[#92400E]'
+                                        : 'bg-[#E5E7EB] text-[#374151]'
+                                  }`}
+                                >
+                                  {status === 'approved'
+                                    ? 'เปิดสาธารณะแล้ว'
+                                    : status === 'pending'
+                                      ? 'รออาจารย์อนุมัติ'
+                                      : 'ปิดซ่อนอยู่'}
+                                </span>
+                                {rev.pointsRewarded && (
+                                  <span className="rounded-full bg-[#EDE9FE] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B21B6]">
+                                    ให้รางวัลแล้ว +{rev.rewardPoints ?? 30} แต้ม
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 text-xs text-[#645382]">
+                                {rev.roleOrContext} · {rev.readingType} · {rev.dateLabel}
+                                {rev.memberEmail ? ` · ${rev.memberEmail}` : ''}
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-0.5">
+                              {[1, 2, 3, 4, 5].map((idx) => (
+                                <Star
+                                  key={idx}
+                                  className={`h-4 w-4 ${
+                                    idx <= rev.rating
+                                      ? 'fill-[#F5C542] text-[#D99B00]'
+                                      : 'text-[#DED5F2]'
+                                  }`}
+                                />
+                              ))}
+                            </div>
+                          </div>
+
+                          <p className="mt-3 rounded-xl border border-[#EAE2F8] bg-white p-3.5 text-sm leading-relaxed text-[#241442]">
+                            “{rev.comment}”
+                          </p>
+
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE2F8] pt-3">
+                            <div className="flex flex-wrap gap-2">
+                              {status !== 'approved' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateReviewStatus(rev.id, 'approved')}
+                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#166534] px-3.5 text-xs font-semibold text-white hover:bg-[#14532D]"
+                                >
+                                  <Eye className="h-3.5 w-3.5" />
+                                  <span>
+                                    {rev.pointsRewarded
+                                      ? 'เปิดแสดงสาธารณะอีกครั้ง'
+                                      : 'อนุมัติเปิดสาธารณะ (+30 แต้ม)'}
+                                  </span>
+                                </button>
+                              )}
+                              {status !== 'hidden' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleUpdateReviewStatus(rev.id, 'hidden')}
+                                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#D4C8F3] bg-white px-3.5 text-xs font-semibold text-[#473866] hover:bg-[#F3EEFC]"
+                                >
+                                  <EyeOff className="h-3.5 w-3.5" />
+                                  <span>ปิดซ่อนรีวิว</span>
+                                </button>
+                              )}
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteReview(rev.id)}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 text-xs font-semibold text-[#B91C1C] hover:bg-[#FEE2E2]"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>ลบรีวิว</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

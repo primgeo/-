@@ -23,8 +23,8 @@ export const DEFAULT_SITE_CUSTOMIZATION: SiteCustomization = {
   primaryCtaLabel: 'เริ่มทำนาย',
   secondaryCtaLabel: 'ติดต่ออาจารย์',
   contactLineLabel: '@jitdermtae',
-  contactLineUrl: '',
-  contactEmail: 'hello@jitdermtae.com',
+  contactLineUrl: 'https://lin.ee/5DMZK1r',
+  contactEmail: 'jitdermtae.official@gmail.com',
   contactHours: 'ตอบกลับทุกวัน 09:00 – 21:00 น.',
   visibleSections: {
     wheel: true,
@@ -70,16 +70,16 @@ export const DEFAULT_SITE_CUSTOMIZATION: SiteCustomization = {
   socialLinks: [
     {
       id: 'social-line',
-      label: 'LINE Official',
+      label: 'LINE Official (@jitdermtae)',
       subtitle: '@jitdermtae',
-      url: 'https://line.me',
+      url: 'https://lin.ee/5DMZK1r',
       icon: 'message',
     },
     {
       id: 'social-facebook',
       label: 'เพจจิตเดิมแท้',
       subtitle: 'ติดตามบทความและข้อคิดประจำวัน',
-      url: 'https://facebook.com',
+      url: 'https://www.facebook.com/share/198aRLjdU4/?mibextid=wwXIfr',
       icon: 'globe',
     },
   ],
@@ -114,9 +114,51 @@ export function loadSiteCustomization(): SiteCustomization {
     const raw = localStorage.getItem(SITE_CUSTOMIZATION_KEY);
     if (!raw) return DEFAULT_SITE_CUSTOMIZATION;
     const parsed = JSON.parse(raw) as Partial<SiteCustomization>;
+
+    const resolvedLineUrl =
+      !parsed.contactLineUrl ||
+      parsed.contactLineUrl === 'https://line.me' ||
+      parsed.contactLineUrl === 'https://line.me/'
+        ? DEFAULT_SITE_CUSTOMIZATION.contactLineUrl
+        : parsed.contactLineUrl;
+
+    const resolvedEmail =
+      !parsed.contactEmail || parsed.contactEmail === 'hello@jitdermtae.com'
+        ? DEFAULT_SITE_CUSTOMIZATION.contactEmail
+        : parsed.contactEmail;
+
+    const resolvedSocialLinks = Array.isArray(parsed.socialLinks)
+      ? parsed.socialLinks.map((link) => {
+          if (
+            link.id === 'social-line' &&
+            (!link.url || link.url === 'https://line.me' || link.url === 'https://line.me/')
+          ) {
+            return {
+              ...link,
+              label: link.label === 'LINE Official' ? 'LINE Official (@jitdermtae)' : link.label,
+              url: 'https://lin.ee/5DMZK1r',
+            };
+          }
+          if (
+            link.id === 'social-facebook' &&
+            (!link.url ||
+              link.url === 'https://facebook.com' ||
+              link.url === 'https://facebook.com/')
+          ) {
+            return {
+              ...link,
+              url: 'https://www.facebook.com/share/198aRLjdU4/?mibextid=wwXIfr',
+            };
+          }
+          return link;
+        })
+      : DEFAULT_SITE_CUSTOMIZATION.socialLinks;
+
     return {
       ...DEFAULT_SITE_CUSTOMIZATION,
       ...parsed,
+      contactLineUrl: resolvedLineUrl,
+      contactEmail: resolvedEmail,
       visibleSections: {
         ...DEFAULT_SITE_CUSTOMIZATION.visibleSections,
         ...(parsed.visibleSections ?? {}),
@@ -128,9 +170,7 @@ export function loadSiteCustomization(): SiteCustomization {
       shortcutLinks: Array.isArray(parsed.shortcutLinks)
         ? parsed.shortcutLinks
         : DEFAULT_SITE_CUSTOMIZATION.shortcutLinks,
-      socialLinks: Array.isArray(parsed.socialLinks)
-        ? parsed.socialLinks
-        : DEFAULT_SITE_CUSTOMIZATION.socialLinks,
+      socialLinks: resolvedSocialLinks,
     };
   } catch {
     return DEFAULT_SITE_CUSTOMIZATION;

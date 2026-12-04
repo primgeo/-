@@ -5,6 +5,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { AdminBackofficeModal } from './components/AdminBackofficeModal';
+import { AmbientTwinkleStars } from './components/AmbientTwinkleStars';
 import { AuthModal } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
 import { ContactFooter } from './components/ContactFooter';
@@ -15,10 +16,17 @@ import { NumerologyWheelSection } from './components/NumerologyWheelSection';
 import { PointsHistoryModal } from './components/PointsHistoryModal';
 import { PointsMissionsSection } from './components/PointsMissionsSection';
 import { PrivateBookingSection } from './components/PrivateBookingSection';
+import { ShareQuoteModal } from './components/ShareQuoteModal';
+import { ShareReferralModal } from './components/ShareReferralModal';
 import { ShopAndEbooksSection } from './components/ShopAndEbooksSection';
 import { SingleCardSection } from './components/SingleCardSection';
 import { SiteEditorModal } from './components/SiteEditorModal';
 import { ThreeCardSection } from './components/ThreeCardSection';
+import {
+  buildReferralShareUrl,
+  copyTextReliably,
+  setConfiguredPublicAppUrl,
+} from './services/shareLink';
 import {
   INITIAL_MISSIONS,
   INITIAL_REVIEWS,
@@ -97,7 +105,7 @@ const SECTION_LABELS: Record<string, string> = {
   contact: 'ติดต่ออาจารย์',
 };
 
-const POINTS_STORAGE_KEY = 'jitdermtae_points_ledger_v1';
+const POINTS_STORAGE_KEY = 'jitdermtae_points_ledger_v2';
 const RECENT_ORDERS_KEY = 'jitdermtae_recent_orders_v1';
 const MEMBER_EMAIL_KEY = 'jitdermtae_member_email_v1';
 const REF_CODE_KEY = 'jitdermtae_ref_code_v1';
@@ -106,6 +114,9 @@ const DAILY_QUOTA_KEY = 'jitdermtae_daily_quota_v1';
 const FREE_TRIAL_START_KEY = 'jitdermtae_free_trial_start_v1';
 const BASIC_3CARD_TRIAL_START_KEY = 'jitdermtae_basic_3card_trial_start_v1';
 const SYNCED_REF_POINTS_KEY = 'jitdermtae_synced_ref_points_v1';
+const SYNCED_TIER_BONUS_KEY = 'jitdermtae_synced_tier_bonus_v1';
+const SYNCED_REVIEW_REWARDS_KEY = 'jitdermtae_synced_review_rewards_v1';
+const CLIENT_TOKEN_KEY = 'jitdermtae_client_token_v1';
 
 function getThailandDateKey(date = new Date()): string {
   const bkkMs = date.getTime() + 7 * 60 * 60 * 1000;
@@ -168,9 +179,9 @@ function loadOrInitTrialStart(storageKey: string, todayKey: string): string {
   }
 }
 
-function loadSyncedReferralPointsMap(): Record<string, number> {
+function loadSyncedNumberMap(storageKey: string): Record<string, number> {
   try {
-    const raw = localStorage.getItem(SYNCED_REF_POINTS_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as unknown;
     if (parsed && typeof parsed === 'object') {
@@ -182,22 +193,45 @@ function loadSyncedReferralPointsMap(): Record<string, number> {
   return {};
 }
 
+function loadSyncedStringList(storageKey: string): string[] {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadOrCreateClientToken(): string {
+  try {
+    const existing = localStorage.getItem(CLIENT_TOKEN_KEY);
+    if (existing && existing.length >= 12) return existing;
+    const fresh = `cli-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(CLIENT_TOKEN_KEY, fresh);
+    return fresh;
+  } catch {
+    return `cli-${Date.now().toString(36)}`;
+  }
+}
+
 const INITIAL_POINTS_TRANSACTIONS: PointsTransaction[] = [
   {
     id: 'tx-init-1',
     type: 'earn',
-    amount: 1090,
-    balanceAfter: 1090,
-    title: 'แต้มสะสมตั้งต้นสมาชิกจิตเดิมแท้',
-    detail: 'สะสมไว้ใช้เป็นส่วนลดดูดวงส่วนตัวหรือซื้อสินค้า (100 แต้ม = 1 บาท)',
-    timestampLabel: 'ยอดยกมาปัจจุบัน',
+    amount: 300,
+    balanceAfter: 300,
+    title: 'โบนัสโหลดติดตั้งครั้งแรก — สมาชิกฟรี 300 แต้ม',
+    detail: 'แต้มสะสมตั้งต้นสำหรับใช้แลกส่วนลดดูดวงส่วนตัว ซื้อสินค้า หรือเปิดไพ่เพิ่ม (100 แต้ม = 1 บาท)',
+    timestampLabel: 'ติดตั้งครั้งแรก',
   },
 ];
 
 function loadInitialPointsState(): { points: number; history: PointsTransaction[] } {
   try {
     const raw = localStorage.getItem(POINTS_STORAGE_KEY);
-    if (!raw) return { points: 1090, history: INITIAL_POINTS_TRANSACTIONS };
+    if (!raw) return { points: 300, history: INITIAL_POINTS_TRANSACTIONS };
     const parsed = JSON.parse(raw) as { points?: number; history?: PointsTransaction[] };
     if (typeof parsed.points === 'number' && Array.isArray(parsed.history)) {
       return { points: Math.max(0, Math.floor(parsed.points)), history: parsed.history };
@@ -205,7 +239,7 @@ function loadInitialPointsState(): { points: number; history: PointsTransaction[
   } catch {
     // Fallback safely
   }
-  return { points: 1090, history: INITIAL_POINTS_TRANSACTIONS };
+  return { points: 300, history: INITIAL_POINTS_TRANSACTIONS };
 }
 
 function loadRecentOrderCodes(): string[] {
@@ -297,13 +331,10 @@ export default function App() {
     );
   });
 
-  // Free: 3 wheel spins/day, 3 single-cards/day for 7 days
-  // Basic: unlimited wheel, 1 single-card/day, 3 three-card spreads/day for 7 days
+  // Free: 3 wheel spins/day, 1 single-card/day for 7 days
+  // Basic: unlimited wheel, 1 single-card/day every day, 3 three-card spreads/day for 7 days
   const freeSpinsLeft = Math.max(0, 3 - dailyQuota.spinsUsed);
-  const freeCardsLeft =
-    membershipTierId === 'free'
-      ? Math.max(0, 3 - dailyQuota.cardsUsed)
-      : Math.max(0, 1 - dailyQuota.cardsUsed);
+  const freeCardsLeft = Math.max(0, 1 - dailyQuota.cardsUsed);
   const basicThreeCardsLeft = Math.max(0, 3 - dailyQuota.threeCardsUsed);
   const freeTrialDaysUsed = daysBetweenDateKeys(freeTrialStartKey, todayDateKey) + 1;
   const isFreeTrialExpired = membershipTierId === 'free' && freeTrialDaysUsed > 7;
@@ -313,16 +344,24 @@ export default function App() {
     membershipTierId === 'basic' && basicThreeCardTrialDaysUsed > 7;
 
   // Commerce, Orders, Reviews & UI State
+  const [clientToken] = useState<string>(() => loadOrCreateClientToken());
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [recentOrderCodes, setRecentOrderCodes] = useState<string[]>(() => loadRecentOrderCodes());
   const [reviews, setReviews] = useState<ReviewItem[]>(INITIAL_REVIEWS);
+  const [myReviews, setMyReviews] = useState<ReviewItem[]>([]);
+  const [preselectedReadingType, setPreselectedReadingType] = useState<string | undefined>(
+    undefined,
+  );
   const [activeSection, setActiveSection] = useState<string>('home');
   const [navHistory, setNavHistory] = useState<string[]>(['home']);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
+  const [isShareQuoteOpen, setIsShareQuoteOpen] = useState(false);
   const [isPointsHistoryOpen, setIsPointsHistoryOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [bookingRefreshKey, setBookingRefreshKey] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
@@ -369,27 +408,116 @@ export default function App() {
     });
   };
 
-  const syncServerReferralBonusPoints = (profile: MemberProfile) => {
-    const serverTotal = Math.max(0, Math.floor(Number(profile.referralBonusPoints) || 0));
-    if (serverTotal <= 0) return;
-    const syncedMap = loadSyncedReferralPointsMap();
+  const syncServerMemberBonuses = (profile: MemberProfile) => {
     const key = profile.email.toLowerCase();
-    const prevSynced = Math.max(0, Math.floor(Number(syncedMap[key]) || 0));
-    const delta = serverTotal - prevSynced;
-    if (delta > 0) {
-      syncedMap[key] = serverTotal;
-      try {
-        localStorage.setItem(SYNCED_REF_POINTS_KEY, JSON.stringify(syncedMap));
-      } catch {
-        // Ignore storage errors
+
+    // 1) Sync +100 referral invite bonuses
+    const serverRefTotal = Math.max(0, Math.floor(Number(profile.referralBonusPoints) || 0));
+    if (serverRefTotal > 0) {
+      const syncedMap = loadSyncedNumberMap(SYNCED_REF_POINTS_KEY);
+      const prevSynced = Math.max(0, Math.floor(Number(syncedMap[key]) || 0));
+      const delta = serverRefTotal - prevSynced;
+      if (delta > 0) {
+        syncedMap[key] = serverRefTotal;
+        try {
+          localStorage.setItem(SYNCED_REF_POINTS_KEY, JSON.stringify(syncedMap));
+        } catch {
+          // Ignore storage errors
+        }
+        recordPointsChange(
+          'earn',
+          delta,
+          'โบนัสชวนเพื่อนติดตั้งแอป & ลงทะเบียน',
+          `เพื่อนลงทะเบียนผ่านรหัสของคุณ (${profile.referralPointRewardsCount ?? Math.round(serverRefTotal / 100)} คน) · รับเพิ่ม +${delta.toLocaleString('th-TH')} แต้ม`,
+        );
+        showToast(`เพื่อนลงทะเบียนผ่านลิงก์คุณ! รับโบนัส +${delta.toLocaleString('th-TH')} แต้มแล้ว`);
       }
-      recordPointsChange(
-        'earn',
-        delta,
-        'โบนัสชวนเพื่อนติดตั้งแอป & ลงทะเบียน',
-        `เพื่อนลงทะเบียนผ่านรหัสของคุณ (${profile.referralPointRewardsCount ?? Math.round(serverTotal / 100)} คน) · รับเพิ่ม +${delta.toLocaleString('th-TH')} แต้ม`,
-      );
-      showToast(`เพื่อนลงทะเบียนผ่านลิงก์คุณ! รับโบนัส +${delta.toLocaleString('th-TH')} แต้มแล้ว`);
+    }
+
+    // 2) Sync one-time tier welcome bonus points (Basic +1,000 / VIP Monthly +2,000 / VIP Yearly +5,000)
+    const serverTierTotal = Math.max(0, Math.floor(Number(profile.tierWelcomeBonusPoints) || 0));
+    if (serverTierTotal > 0) {
+      const syncedTierMap = loadSyncedNumberMap(SYNCED_TIER_BONUS_KEY);
+      const prevTierSynced = Math.max(0, Math.floor(Number(syncedTierMap[key]) || 0));
+      const tierDelta = serverTierTotal - prevTierSynced;
+      if (tierDelta > 0) {
+        syncedTierMap[key] = serverTierTotal;
+        try {
+          localStorage.setItem(SYNCED_TIER_BONUS_KEY, JSON.stringify(syncedTierMap));
+        } catch {
+          // Ignore storage errors
+        }
+        const tierObj = MEMBERSHIP_TIERS.find((t) => t.id === profile.tierId);
+        recordPointsChange(
+          'earn',
+          tierDelta,
+          `โบนัสต้อนรับการสมัคร${tierObj?.name ?? 'สมาชิก'}`,
+          `อาจารย์อนุมัติสมาชิกแล้ว · รับแต้มสะสมแรกเข้า +${tierDelta.toLocaleString('th-TH')} แต้ม`,
+        );
+        showToast(
+          `ยินดีด้วย! สิทธิ์${tierObj?.name ?? 'สมาชิก'}เปิดใช้งานแล้ว พร้อมรับโบนัส +${tierDelta.toLocaleString('th-TH')} แต้ม`,
+        );
+      }
+    }
+  };
+
+  const fetchPublicAndMyReviews = async (emailOverride?: string) => {
+    try {
+      const params = new URLSearchParams();
+      if (clientToken) params.set('clientToken', clientToken);
+      const emailToUse = emailOverride ?? member?.email;
+      if (emailToUse) params.set('email', emailToUse);
+
+      const res = await fetch(`/api/reviews?${params.toString()}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        reviews?: ReviewItem[];
+        myReviews?: ReviewItem[];
+      };
+      if (Array.isArray(data.reviews) && data.reviews.length > 0) {
+        setReviews(data.reviews);
+      } else if (Array.isArray(data.reviews)) {
+        setReviews([]);
+      }
+      if (Array.isArray(data.myReviews)) {
+        setMyReviews(data.myReviews);
+
+        // Credit approved review mission rewards idempotently once teacher publishes them
+        const syncedIds = new Set(loadSyncedStringList(SYNCED_REVIEW_REWARDS_KEY));
+        let newlyCreditedPoints = 0;
+        for (const rev of data.myReviews) {
+          if (rev.status === 'approved' && rev.pointsRewarded && !syncedIds.has(rev.id)) {
+            const rewardPts = Math.max(1, Math.floor(Number(rev.rewardPoints) || 30));
+            syncedIds.add(rev.id);
+            newlyCreditedPoints += rewardPts;
+            recordPointsChange(
+              'earn',
+              rewardPts,
+              'ภารกิจ: เขียนรีวิวชุมชนจิตเดิมแท้',
+              `ขอบคุณสำหรับรีวิว “${rev.readingType}” ของคุณ · รับเพิ่ม +${rewardPts} แต้ม`,
+            );
+          }
+        }
+        if (newlyCreditedPoints > 0) {
+          try {
+            localStorage.setItem(SYNCED_REVIEW_REWARDS_KEY, JSON.stringify(Array.from(syncedIds)));
+          } catch {
+            // Ignore storage errors
+          }
+          setMissions((prev) =>
+            prev.map((m) => (m.id === 'review' ? { ...m, completed: true } : m)),
+          );
+          showToast(
+            `ขอบคุณสำหรับรีวิวค่ะ! ระบบเพิ่ม +${newlyCreditedPoints} แต้มสะสมเข้าบัญชีให้แล้วค่ะ`,
+          );
+        } else if (data.myReviews.some((r) => r.status === 'approved' && r.pointsRewarded)) {
+          setMissions((prev) =>
+            prev.map((m) => (m.id === 'review' ? { ...m, completed: true } : m)),
+          );
+        }
+      }
+    } catch {
+      // Keep current reviews gracefully
     }
   };
 
@@ -405,30 +533,42 @@ export default function App() {
       if (data.member) {
         setMember(data.member);
         setMembershipTierId(data.member.tierId);
-        syncServerReferralBonusPoints(data.member);
+        syncServerMemberBonuses(data.member);
       }
     } catch {
       // Non-blocking refresh
     }
   };
 
-  // Restore saved member profile on startup (syncs approved VIP/Basic tier, referral code & +100 invite points)
+  // Restore saved member profile & load public/moderated reviews on startup
   useEffect(() => {
+    let savedEmail: string | null = null;
     try {
-      const savedEmail = localStorage.getItem(MEMBER_EMAIL_KEY);
+      savedEmail = localStorage.getItem(MEMBER_EMAIL_KEY);
       if (savedEmail) {
         refreshMemberProfile(savedEmail);
       }
     } catch {
       // Ignore storage access errors
     }
+    void fetchPublicAndMyReviews(savedEmail ?? undefined);
+    fetch('/api/public-config')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { publicAppUrl?: string } | null) => {
+        if (data?.publicAppUrl) {
+          setConfiguredPublicAppUrl(data.publicAppUrl);
+        }
+      })
+      .catch(() => undefined);
   }, []);
 
-  // Poll member profile every 2 minutes while signed in so +100 invite points arrive within 3–5 minutes automatically
+  // Poll member profile & review approvals every 2 minutes so invite (+100), tier welcome & review (+30) points arrive automatically
   useEffect(() => {
-    if (!member?.email) return;
     const intervalId = window.setInterval(() => {
-      refreshMemberProfile(member.email);
+      if (member?.email) {
+        void refreshMemberProfile(member.email);
+      }
+      void fetchPublicAndMyReviews(member?.email);
     }, 120_000);
     return () => window.clearInterval(intervalId);
   }, [member?.email]);
@@ -507,43 +647,16 @@ export default function App() {
   const previousSectionLabel = previousSectionId ? (SECTION_LABELS[previousSectionId] ?? 'หน้าหลัก') : null;
 
   const handleShareReferralLink = async () => {
-    const baseUrl = `${window.location.origin}${window.location.pathname}`;
-    const shareUrl = member?.referralCode
-      ? `${baseUrl}?ref=${encodeURIComponent(member.referralCode)}`
-      : baseUrl;
-    const shareText = member?.referralCode
-      ? `${siteConfig.brandThai} — ชวนเพื่อนมาดูดวงไพ่จิตเดิมแท้ 99 ใบ และวงล้อเลขศาสตร์ 0–99,00 ใช้รหัสแนะนำ ${member.referralCode} เพื่อรับสิทธิพิเศษไปด้วยกัน`
-      : `${siteConfig.brandThai} — ชวนเพื่อนมาเปิดไพ่จิตเดิมแท้ 99 ใบ และวงล้อเลขศาสตร์ 0–99,00`;
-
-    // Always copy the share link to clipboard so it's immediately ready to paste
-    if (navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(shareUrl).catch(() => undefined);
+    const shareUrl = buildReferralShareUrl(member?.referralCode);
+    setIsShareModalOpen(true);
+    const copied = await copyTextReliably(shareUrl);
+    if (copied) {
+      showToast(
+        member?.referralCode
+          ? `คัดลอกลิงก์แชร์ (${member.referralCode}) แล้ว — พร้อมเปิดและส่งต่อให้เพื่อนได้เลยค่ะ`
+          : 'คัดลอกลิงก์แชร์แอปแล้ว — พร้อมส่งต่อให้เพื่อนได้เลยค่ะ',
+      );
     }
-
-    // Trigger native share sheet on supported mobile devices if permitted
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share({
-          title: siteConfig.brandThai,
-          text: shareText,
-          url: shareUrl,
-        });
-        showToast(
-          member?.referralCode
-            ? `แชร์ลิงก์แนะนำ (${member.referralCode}) เรียบร้อยแล้วค่ะ`
-            : 'แชร์ลิงก์แอปจิตเดิมแท้เรียบร้อยแล้วค่ะ',
-        );
-        return;
-      } catch {
-        // User cancelled or iframe blocked navigator.share -> fallback to clipboard confirmation below
-      }
-    }
-
-    showToast(
-      member?.referralCode
-        ? `คัดลอกลิงก์แชร์ (${member.referralCode}) แล้ว: ${shareUrl}`
-        : `คัดลอกลิงก์แชร์แอปแล้ว! (เข้าสู่ระบบเพื่อรับรหัสแนะนำส่วนตัว +100 แต้ม/คน): ${shareUrl}`,
-    );
   };
 
   const currentTier =
@@ -624,12 +737,11 @@ export default function App() {
         showToast('สมัครหรือเข้าสู่ระบบเพื่อรับรหัสชวนเพื่อนส่วนตัว (+100 แต้มเมื่อเพื่อนลงทะเบียน)');
         return;
       }
-      const shareUrl = `${window.location.origin}${window.location.pathname}?ref=${encodeURIComponent(member.referralCode)}`;
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(shareUrl).catch(() => undefined);
-      }
+      const shareUrl = buildReferralShareUrl(member.referralCode);
+      setIsShareModalOpen(true);
+      void copyTextReliably(shareUrl);
       showToast(
-        `คัดลอกลิงก์ชวนเพื่อน (${member.referralCode}) แล้ว! เมื่อเพื่อนติดตั้งแอปและลงทะเบียน (แม้สมัครฟรี) คุณจะได้รับ +100 แต้มภายใน 3–5 นาที`,
+        `เปิดลิงก์ชวนเพื่อน (${member.referralCode}) แล้ว! เมื่อเพื่อนเปิดลิงก์และลงทะเบียน คุณจะได้รับ +100 แต้มภายใน 3–5 นาที`,
       );
       return;
     }
@@ -670,13 +782,12 @@ export default function App() {
       return;
     }
 
-    if (target.completed) return;
-
-    if (missionId === 'share' && navigator.clipboard) {
-      navigator.clipboard
-        .writeText(`${siteConfig.brandThai} — ${siteConfig.slogan} "${siteConfig.heroQuote}"`)
-        .catch(() => undefined);
+    if (missionId === 'share') {
+      setIsShareQuoteOpen(true);
+      return;
     }
+
+    if (target.completed) return;
 
     const earned = isVip ? target.points * 2 : target.points;
     recordPointsChange(
@@ -688,10 +799,32 @@ export default function App() {
     setMissions((prev) =>
       prev.map((m) => (m.id === missionId ? { ...m, completed: true } : m)),
     );
+  };
 
-    if (missionId === 'share') {
-      showToast(`คัดลอกข้อความแชร์แล้ว! รับเพิ่ม +${earned} แต้ม`);
+  const handleShareQuoteRewarded = (channelLabel: string) => {
+    const shareMission = missions.find((m) => m.id === 'share');
+    if (!shareMission || shareMission.completed) {
+      showToast(`ส่งต่อข้อคิดพลังบวกผ่าน ${channelLabel} เรียบร้อยแล้วค่ะ`);
+      return;
     }
+    const earned = isVip ? shareMission.points * 2 : shareMission.points;
+    recordPointsChange(
+      'earn',
+      earned,
+      `ภารกิจ: แชร์ข้อคิดพลังบวก (${channelLabel})`,
+      isVip
+        ? 'แชร์ข้อคิดจากจิตเดิมแท้ · รับแต้มสะสม x2 สำหรับสมาชิก VIP'
+        : 'แชร์ข้อคิดพลังบวกจากแอปจิตเดิมแท้เรียบร้อยแล้ว',
+    );
+    setMissions((prev) =>
+      prev.map((m) => (m.id === 'share' ? { ...m, completed: true } : m)),
+    );
+    showToast(`แชร์ข้อคิดผ่าน ${channelLabel} สำเร็จ! รับเพิ่ม +${earned} แต้มค่ะ`);
+  };
+
+  const handleRequestReview = (readingType: string) => {
+    setPreselectedReadingType(readingType);
+    scrollToSection('reviews');
   };
 
   // Cart handlers
@@ -792,29 +925,35 @@ export default function App() {
     );
   };
 
-  const handleSubmitReview = (payload: Omit<ReviewItem, 'id' | 'dateLabel'>) => {
-    const newReview: ReviewItem = {
-      ...payload,
-      id: `rev-${Date.now()}`,
-      dateLabel: 'เมื่อสักครู่',
-    };
-    setReviews((prev) => [newReview, ...prev]);
+  const handleSubmitReview = async (
+    payload: Omit<ReviewItem, 'id' | 'dateLabel'>,
+  ): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await fetch('/api/reviews', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          authorName: payload.authorName,
+          roleOrContext: payload.roleOrContext,
+          rating: payload.rating,
+          comment: payload.comment,
+          readingType: payload.readingType,
+          memberEmail: member?.email,
+          clientToken,
+        }),
+      });
+      const data = (await res.json()) as { review?: ReviewItem; error?: string };
+      if (!res.ok || !data.review) {
+        return { ok: false, error: data.error || 'ไม่สามารถส่งรีวิวได้ในขณะนี้' };
+      }
 
-    const reviewMission = missions.find((m) => m.id === 'review');
-    if (reviewMission && !reviewMission.completed) {
-      const earned = isVip ? reviewMission.points * 2 : reviewMission.points;
-      recordPointsChange(
-        'earn',
-        earned,
-        'ภารกิจ: เขียนรีวิวประสบการณ์',
-        'ขอบคุณที่แบ่งปันประสบการณ์กับชุมชนจิตเดิมแท้',
+      await fetchPublicAndMyReviews(member?.email);
+      showToast(
+        'ขอบคุณสำหรับรีวิวค่ะ! ระบบได้รับรีวิวของคุณเรียบร้อยแล้วค่ะ',
       );
-      setMissions((prev) =>
-        prev.map((m) => (m.id === 'review' ? { ...m, completed: true } : m)),
-      );
-      showToast(`ส่งรีวิวสำเร็จ! รับแต้มภารกิจเพิ่ม +${earned} แต้ม`);
-    } else {
-      showToast('ขอบคุณสำหรับรีวิวของคุณในชุมชนจิตเดิมแท้');
+      return { ok: true };
+    } catch {
+      return { ok: false, error: 'ไม่สามารถเชื่อมต่อระบบเพื่อส่งรีวิวได้ กรุณาลองใหม่อีกครั้ง' };
     }
   };
 
@@ -822,20 +961,15 @@ export default function App() {
     const isFirstLogin = member === null && isNewLogin;
     setMember(nextMember);
     setMembershipTierId(nextMember.tierId);
-    syncServerReferralBonusPoints(nextMember);
+    syncServerMemberBonuses(nextMember);
+    void fetchPublicAndMyReviews(nextMember.email);
     try {
       localStorage.setItem(MEMBER_EMAIL_KEY, nextMember.email);
     } catch {
       // Ignore
     }
     if (isFirstLogin) {
-      recordPointsChange(
-        'earn',
-        100,
-        'โบนัสต้อนรับเข้าสู่ระบบ',
-        `ยินดีต้อนรับคุณ${nextMember.name} สู่ชุมชนจิตเดิมแท้`,
-      );
-      showToast(`ยินดีต้อนรับ ${nextMember.name} (+100 แต้มต้อนรับสมาชิก)`);
+      showToast(`ยินดีต้อนรับคุณ${nextMember.name} เข้าสู่ชุมชนจิตเดิมแท้ค่ะ`);
     } else if (isNewLogin) {
       showToast(`เข้าสู่ระบบในชื่อ ${nextMember.name} เรียบร้อยแล้ว`);
     }
@@ -976,7 +1110,8 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F3FC] text-[#1F1947]">
+    <div className="relative min-h-screen bg-[#F5F3FC] text-[#1F1947]">
+      <AmbientTwinkleStars />
       <Navbar
         siteConfig={siteConfig}
         logoUrl={siteImages.logo}
@@ -1030,6 +1165,7 @@ export default function App() {
             }}
             onSpendPointsForSpin={handleSpendPointsForSpin}
             onUpgradeClick={() => scrollToSection('membership')}
+            onRequestReview={handleRequestReview}
           />
         )}
 
@@ -1054,6 +1190,7 @@ export default function App() {
             }}
             onSpendPointsForCard={handleSpendPointsForCard}
             onUpgradeClick={() => scrollToSection('membership')}
+            onRequestReview={handleRequestReview}
           />
         )}
 
@@ -1078,6 +1215,7 @@ export default function App() {
             }}
             onSpendPointsForThreeCards={handleSpendPointsForThreeCards}
             onUpgradeClick={() => scrollToSection('membership')}
+            onRequestReview={handleRequestReview}
           />
         )}
 
@@ -1115,6 +1253,9 @@ export default function App() {
           <PrivateBookingSection
             availablePoints={points}
             membershipTierId={membershipTierId}
+            member={member}
+            refreshTrigger={bookingRefreshKey}
+            onRefreshMemberProfile={refreshMemberProfile}
             onBookingConfirmed={handleBookingConfirmed}
           />
         )}
@@ -1125,6 +1266,8 @@ export default function App() {
             member={member}
             capturedRefCode={capturedRefCode}
             reviews={reviews}
+            myPendingReviews={myReviews.filter((r) => r.status === 'pending')}
+            preselectedReadingType={preselectedReadingType}
             showMembership={siteConfig.visibleSections.membership}
             showReviews={siteConfig.visibleSections.reviews}
             onSelectMembership={handleSelectMembership}
@@ -1161,6 +1304,27 @@ export default function App() {
         onClose={() => setIsPointsHistoryOpen(false)}
       />
 
+      <ShareReferralModal
+        isOpen={isShareModalOpen}
+        brandThai={siteConfig.brandThai}
+        referralCode={member?.referralCode}
+        isVip={isVip}
+        onClose={() => setIsShareModalOpen(false)}
+        onOpenAuth={() => setIsAuthOpen(true)}
+      />
+
+      <ShareQuoteModal
+        isOpen={isShareQuoteOpen}
+        brandThai={siteConfig.brandThai}
+        cards={oracleCards}
+        customImages={customImages}
+        referralCode={member?.referralCode}
+        missionPoints={isVip ? 40 : 20}
+        alreadyRewarded={Boolean(missions.find((m) => m.id === 'share')?.completed)}
+        onClose={() => setIsShareQuoteOpen(false)}
+        onShareRewardTriggered={(channelLabel) => handleShareQuoteRewarded(channelLabel)}
+      />
+
       <AuthModal
         isOpen={isAuthOpen}
         member={member}
@@ -1186,9 +1350,11 @@ export default function App() {
         isOpen={isAdminOpen}
         onClose={() => {
           setIsAdminOpen(false);
+          setBookingRefreshKey((k) => k + 1);
           if (member?.email) {
-            refreshMemberProfile(member.email);
+            void refreshMemberProfile(member.email);
           }
+          void fetchPublicAndMyReviews(member?.email);
         }}
         onOpenSiteEditor={() => setIsEditorOpen(true)}
       />

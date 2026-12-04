@@ -14,11 +14,18 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 // Persistent server-side store confined strictly inside /data
 const DATA_DIR = path.resolve(__dirname, 'data');
 const STORE_FILE = path.resolve(DATA_DIR, 'jitdermtae-store.json');
+const SHARE_CARDS_DIR = path.resolve(DATA_DIR, 'share-cards');
 
 type TierId = 'free' | 'basic' | 'vip-monthly' | 'vip-yearly' | 'vip-lifetime';
 
 function isVipTierId(tierId: TierId): boolean {
   return tierId === 'vip-monthly' || tierId === 'vip-yearly' || tierId === 'vip-lifetime';
+}
+
+function getFreePrivateQuotaForTier(tierId: TierId): number {
+  if (tierId === 'vip-lifetime') return 3;
+  if (tierId === 'vip-yearly') return 1;
+  return 0;
 }
 
 interface StoredOrderItem {
@@ -61,13 +68,33 @@ interface StoredBooking {
   preferredDate: string;
   preferredSlot: string;
   topic: string;
+  paymentNote?: string;
+  slipImageDataUrl?: string;
   originalPrice: number;
   vipDiscount: number;
   pointsUsed: number;
   pointsDiscount: number;
   finalPrice: number;
+  memberEmail?: string;
+  usedFreeQuota?: boolean;
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
   createdAt: string;
+}
+
+interface StoredDayScheduleOverride {
+  closed?: boolean;
+  opened?: boolean;
+  blockedSlots?: string[];
+  customSlots?: string[];
+  note?: string;
+}
+
+interface StoredBookingSchedule {
+  bookingMode: 'open-by-default' | 'open-only';
+  defaultSlots: string[];
+  closedWeekdays: number[];
+  dateOverrides: Record<string, StoredDayScheduleOverride>;
+  updatedAt?: string;
 }
 
 interface StoredMember {
@@ -152,13 +179,40 @@ interface StoredReferralPointReward {
   createdAt: string;
 }
 
+interface StoredTierWelcomeReward {
+  id: string;
+  memberId: string;
+  tierId: TierId;
+  points: number;
+  createdAt: string;
+}
+
+interface StoredReview {
+  id: string;
+  authorName: string;
+  roleOrContext: string;
+  rating: number;
+  comment: string;
+  dateLabel: string;
+  readingType: string;
+  status: 'pending' | 'approved' | 'hidden';
+  memberEmail?: string;
+  clientToken?: string;
+  pointsRewarded: boolean;
+  rewardPoints: number;
+  createdAt: string;
+  approvedAt?: string;
+}
+
 interface ServerStoreData {
   adminAuthHash?: {
     salt: string;
     hash: string;
     claimedAt: string;
   };
+  publicAppUrl?: string;
   ebookLinks: Record<string, string>;
+  bookingSchedule: StoredBookingSchedule;
   orders: StoredOrder[];
   bookings: StoredBooking[];
   members: StoredMember[];
@@ -166,6 +220,91 @@ interface ServerStoreData {
   referralCommissions: StoredReferralCommission[];
   referralPayouts: StoredReferralPayout[];
   referralPointRewards: StoredReferralPointReward[];
+  tierWelcomeRewards: StoredTierWelcomeReward[];
+  reviews: StoredReview[];
+}
+
+const DEFAULT_BOOKING_SLOTS: string[] = [
+  '10:00 – 11:30 น.',
+  '13:30 – 15:00 น.',
+  '16:00 – 17:30 น.',
+  '19:30 – 21:00 น.',
+];
+
+function createDefaultBookingSchedule(): StoredBookingSchedule {
+  return {
+    bookingMode: 'open-by-default',
+    defaultSlots: [...DEFAULT_BOOKING_SLOTS],
+    closedWeekdays: [],
+    dateOverrides: {},
+  };
+}
+
+function normalizeBookingSchedule(raw: unknown): StoredBookingSchedule {
+  const fallback = createDefaultBookingSchedule();
+  if (!raw || typeof raw !== 'object') return fallback;
+  const obj = raw as Partial<StoredBookingSchedule>;
+  const bookingMode = obj.bookingMode === 'open-only' ? 'open-only' : 'open-by-default';
+  const defaultSlots =
+    Array.isArray(obj.defaultSlots) && obj.defaultSlots.length > 0
+      ? Array.from(
+          new Set(
+            obj.defaultSlots
+              .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+              .map((s) => s.trim().slice(0, 60)),
+          ),
+        ).slice(0, 12)
+      : [...DEFAULT_BOOKING_SLOTS];
+  const closedWeekdays = Array.isArray(obj.closedWeekdays)
+    ? Array.from(
+        new Set(
+          obj.closedWeekdays
+            .map((d) => Number(d))
+            .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6),
+        ),
+      )
+    : [];
+  const dateOverrides: Record<string, StoredDayScheduleOverride> = {};
+  if (obj.dateOverrides && typeof obj.dateOverrides === 'object') {
+    for (const [key, val] of Object.entries(obj.dateOverrides)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !val || typeof val !== 'object') continue;
+      const v = val as StoredDayScheduleOverride;
+      const cleanOverride: StoredDayScheduleOverride = {};
+      if (v.closed === true) cleanOverride.closed = true;
+      if (v.opened === true) cleanOverride.opened = true;
+      if (Array.isArray(v.blockedSlots) && v.blockedSlots.length > 0) {
+        cleanOverride.blockedSlots = Array.from(
+          new Set(
+            v.blockedSlots
+              .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+              .map((s) => s.trim().slice(0, 60)),
+          ),
+        ).slice(0, 12);
+      }
+      if (Array.isArray(v.customSlots) && v.customSlots.length > 0) {
+        cleanOverride.customSlots = Array.from(
+          new Set(
+            v.customSlots
+              .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
+              .map((s) => s.trim().slice(0, 60)),
+          ),
+        ).slice(0, 12);
+      }
+      if (typeof v.note === 'string' && v.note.trim().length > 0) {
+        cleanOverride.note = v.note.trim().slice(0, 120);
+      }
+      if (Object.keys(cleanOverride).length > 0) {
+        dateOverrides[key] = cleanOverride;
+      }
+    }
+  }
+  return {
+    bookingMode,
+    defaultSlots: defaultSlots.length > 0 ? defaultSlots : [...DEFAULT_BOOKING_SLOTS],
+    closedWeekdays,
+    dateOverrides,
+    updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : undefined,
+  };
 }
 
 const VALID_EBOOK_IDS = [
@@ -220,6 +359,62 @@ const MEMBERSHIP_PLAN_PRICES: Record<TierId, { name: string; price: number }> = 
 };
 
 const INVITE_SIGNUP_BONUS_POINTS = 100;
+
+const TIER_WELCOME_BONUS_POINTS: Record<TierId, number> = {
+  free: 300,
+  basic: 1000,
+  'vip-monthly': 2000,
+  'vip-yearly': 5000,
+  'vip-lifetime': 5000,
+};
+
+const SEED_REVIEWS: StoredReview[] = [
+  {
+    id: 'rev-seed-1',
+    authorName: 'คุณพิมพ์ชนก ว.',
+    roleOrContext: 'พนักงานบริษัท · กรุงเทพฯ',
+    rating: 5,
+    comment:
+      'ชอบคำทำนายของไพ่จิตเดิมแท้มากค่ะ อ่านแล้วไม่ได้รู้สึกกลัวหรือกังวล แต่เหมือนได้คุยกับเพื่อนที่เข้าใจและช่วยให้เรากลับมาทบทวนตัวเองได้อย่างสงบจริง ๆ',
+    dateLabel: '2 วันที่แล้ว',
+    readingType: 'ไพ่จิตเดิมแท้ 3 ใบ',
+    status: 'approved',
+    pointsRewarded: true,
+    rewardPoints: 30,
+    createdAt: '2026-01-10T08:00:00.000Z',
+    approvedAt: '2026-01-10T08:05:00.000Z',
+  },
+  {
+    id: 'rev-seed-2',
+    authorName: 'คุณธนากร ร.',
+    roleOrContext: 'เจ้าของธุรกิจส่วนตัว · เชียงใหม่',
+    rating: 5,
+    comment:
+      'เปิดวงล้อเลขศาสตร์ตอนเช้าก่อนเริ่มงานเกือบทุกวันครับ ข้อคิดเรื่องการงานและการเงินตรงจังหวะชีวิตมาก ช่วยเตือนสติก่อนตัดสินใจเรื่องสำคัญได้ดีเลย',
+    dateLabel: '5 วันที่แล้ว',
+    readingType: 'วงล้อเลขศาสตร์ 0–99,00',
+    status: 'approved',
+    pointsRewarded: true,
+    rewardPoints: 30,
+    createdAt: '2026-01-08T08:00:00.000Z',
+    approvedAt: '2026-01-08T08:05:00.000Z',
+  },
+  {
+    id: 'rev-seed-3',
+    authorName: 'คุณณัฐณิชา ส.',
+    roleOrContext: 'นักออกแบบอิสระ · นนทบุรี',
+    rating: 5,
+    comment:
+      'อ่าน Ebook เล่ม 1–2 แล้วน้ำตาซึมเลยค่ะ ภาษาของอาจารย์อบอุ่น อ่านเข้าใจง่าย และมีแบบฝึกหัดที่ช่วยให้วางเรื่องค้างใจที่แบกมานานลงได้จริง ๆ',
+    dateLabel: '1 สัปดาห์ที่แล้ว',
+    readingType: 'Ebook 24 วิธีแก้ปมในใจ',
+    status: 'approved',
+    pointsRewarded: true,
+    rewardPoints: 30,
+    createdAt: '2026-01-05T08:00:00.000Z',
+    approvedAt: '2026-01-05T08:05:00.000Z',
+  },
+];
 
 const PAYOUT_THRESHOLD_BAHT = 500;
 const REFERRAL_RATE = 0.1;
@@ -347,7 +542,9 @@ function loadStore(): ServerStoreData {
     }
     if (!fs.existsSync(STORE_FILE)) {
       const initial: ServerStoreData = {
+        publicAppUrl: '',
         ebookLinks: { ...DEFAULT_EBOOK_LINKS },
+        bookingSchedule: createDefaultBookingSchedule(),
         orders: [],
         bookings: [],
         members: [],
@@ -355,6 +552,8 @@ function loadStore(): ServerStoreData {
         referralCommissions: [],
         referralPayouts: [],
         referralPointRewards: [],
+        tierWelcomeRewards: [],
+        reviews: [...SEED_REVIEWS],
       };
       fs.writeFileSync(STORE_FILE, JSON.stringify(initial, null, 2), 'utf8');
       return initial;
@@ -371,7 +570,9 @@ function loadStore(): ServerStoreData {
     }
     return {
       adminAuthHash: parsed.adminAuthHash,
+      publicAppUrl: typeof parsed.publicAppUrl === 'string' ? parsed.publicAppUrl : '',
       ebookLinks: mergedEbookLinks,
+      bookingSchedule: normalizeBookingSchedule(parsed.bookingSchedule),
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       members: Array.isArray(parsed.members) ? parsed.members : [],
@@ -383,10 +584,14 @@ function loadStore(): ServerStoreData {
       referralPointRewards: Array.isArray(parsed.referralPointRewards)
         ? parsed.referralPointRewards
         : [],
+      tierWelcomeRewards: Array.isArray(parsed.tierWelcomeRewards) ? parsed.tierWelcomeRewards : [],
+      reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [...SEED_REVIEWS],
     };
   } catch {
     return {
+      publicAppUrl: '',
       ebookLinks: { ...DEFAULT_EBOOK_LINKS },
+      bookingSchedule: createDefaultBookingSchedule(),
       orders: [],
       bookings: [],
       members: [],
@@ -394,8 +599,145 @@ function loadStore(): ServerStoreData {
       referralCommissions: [],
       referralPayouts: [],
       referralPointRewards: [],
+      tierWelcomeRewards: [],
+      reviews: [...SEED_REVIEWS],
     };
   }
+}
+
+function getThailandTodayDateKey(now = new Date()): string {
+  const { year, month, day } = getThailandDateParts(now);
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function getWeekdayFromDateKey(dateKey: string): number {
+  const parts = dateKey.split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return 0;
+  return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2])).getUTCDay();
+}
+
+function computeDayAvailability(
+  dateKey: string,
+  schedule: StoredBookingSchedule,
+  bookings: StoredBooking[],
+  todayKey: string,
+) {
+  const isPast = dateKey < todayKey;
+  const override = schedule.dateOverrides[dateKey];
+  const weekday = getWeekdayFromDateKey(dateKey);
+
+  let isDayOpen: boolean;
+  if (override?.closed) {
+    isDayOpen = false;
+  } else if (override?.opened) {
+    isDayOpen = true;
+  } else if (schedule.bookingMode === 'open-only') {
+    isDayOpen = false;
+  } else {
+    isDayOpen = !schedule.closedWeekdays.includes(weekday);
+  }
+
+  const slotList =
+    override?.customSlots && override.customSlots.length > 0
+      ? override.customSlots
+      : schedule.defaultSlots;
+  const blockedSet = new Set(override?.blockedSlots ?? []);
+
+  const activeBookingsForDay = bookings.filter(
+    (b) => b.preferredDate === dateKey && b.status !== 'cancelled',
+  );
+
+  const slots = slotList.map((slot) => {
+    const matchedBooking = activeBookingsForDay.find((b) => b.preferredSlot === slot);
+    if (matchedBooking) {
+      const isConfirmed =
+        matchedBooking.status === 'confirmed' || matchedBooking.status === 'completed';
+      return {
+        slot,
+        status: (isConfirmed ? 'booked' : 'pending_booked') as
+          | 'available'
+          | 'booked'
+          | 'pending_booked'
+          | 'closed',
+        label: isConfirmed ? 'มีผู้จองแล้ว (ยืนยันคิวแล้ว)' : 'มีผู้จองแล้ว (รอตรวจสอบสลิป)',
+      };
+    }
+
+    if (isPast || !isDayOpen || blockedSet.has(slot)) {
+      return {
+        slot,
+        status: 'closed' as const,
+        label: isPast ? 'เลยเวลาแล้ว' : override?.note ? `ปิดรับจอง (${override.note})` : 'อาจารย์ปิดเวลานี้',
+      };
+    }
+
+    return {
+      slot,
+      status: 'available' as const,
+      label: 'ว่าง · จองได้',
+    };
+  });
+
+  const availableCount = slots.filter((s) => s.status === 'available').length;
+  const bookedCount = slots.filter(
+    (s) => s.status === 'booked' || s.status === 'pending_booked',
+  ).length;
+
+  const defaultClosedNote =
+    !isDayOpen && !override?.note
+      ? schedule.bookingMode === 'open-only'
+        ? 'ยังไม่เปิดรับจองวันนี้'
+        : 'อาจารย์ปิดรับจองวันนี้'
+      : '';
+
+  return {
+    dateKey,
+    isDayOpen: !isPast && isDayOpen,
+    isPast,
+    note: override?.note || defaultClosedNote,
+    availableCount,
+    bookedCount,
+    totalSlots: slots.length,
+    slots,
+  };
+}
+
+function buildBookingAvailabilityPayload(store: ServerStoreData, monthParam?: string) {
+  const todayDateKey = getThailandTodayDateKey();
+  const schedule = store.bookingSchedule;
+  const targetMonths = new Set<string>();
+
+  if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) {
+    targetMonths.add(monthParam);
+  }
+  const todayMonth = todayDateKey.slice(0, 7);
+  targetMonths.add(todayMonth);
+
+  // Also include next month so rolling dates always work smoothly
+  const [ty, tm] = todayMonth.split('-').map(Number);
+  const nextMonthY = tm === 12 ? ty + 1 : ty;
+  const nextMonthM = tm === 12 ? 1 : tm + 1;
+  targetMonths.add(`${nextMonthY}-${String(nextMonthM).padStart(2, '0')}`);
+
+  const days: Record<string, ReturnType<typeof computeDayAvailability>> = {};
+  for (const ym of targetMonths) {
+    const [y, m] = ym.split('-').map(Number);
+    if (!y || !m || m < 1 || m > 12) continue;
+    const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      days[dateKey] = computeDayAvailability(dateKey, schedule, store.bookings, todayDateKey);
+    }
+  }
+
+  return {
+    todayDateKey,
+    bookingMode: schedule.bookingMode,
+    defaultSlots: schedule.defaultSlots,
+    closedWeekdays: schedule.closedWeekdays,
+    updatedAt: schedule.updatedAt,
+    days,
+  };
 }
 
 function saveStore(data: ServerStoreData): void {
@@ -631,6 +973,32 @@ function computeMemberProfile(member: StoredMember, store: ServerStoreData) {
   );
   const referralBonusPoints = memberPointRewards.reduce((sum, r) => sum + r.points, 0);
 
+  const tierWelcomeBonusPoints = store.tierWelcomeRewards
+    .filter((r) => r.memberId === member.memberId)
+    .reduce((sum, r) => sum + r.points, 0);
+
+  const reviewBonusPoints = store.reviews
+    .filter(
+      (rev) =>
+        rev.memberEmail &&
+        rev.memberEmail.toLowerCase() === member.email.toLowerCase() &&
+        rev.pointsRewarded,
+    )
+    .reduce((sum, rev) => sum + (rev.rewardPoints || 30), 0);
+
+  const freePrivateReadingTotal = getFreePrivateQuotaForTier(member.tierId);
+  const freePrivateReadingUsed = store.bookings.filter(
+    (bk) =>
+      bk.usedFreeQuota &&
+      bk.status !== 'cancelled' &&
+      bk.memberEmail &&
+      bk.memberEmail.toLowerCase() === member.email.toLowerCase(),
+  ).length;
+  const freePrivateReadingRemaining = Math.max(
+    0,
+    freePrivateReadingTotal - freePrivateReadingUsed,
+  );
+
   return {
     ...member,
     taxId: member.taxId || '',
@@ -647,6 +1015,11 @@ function computeMemberProfile(member: StoredMember, store: ServerStoreData) {
     estimatedNetTransfer,
     referralBonusPoints,
     referralPointRewardsCount: memberPointRewards.length,
+    tierWelcomeBonusPoints,
+    reviewBonusPoints,
+    freePrivateReadingTotal,
+    freePrivateReadingUsed,
+    freePrivateReadingRemaining,
   };
 }
 
@@ -824,7 +1197,7 @@ function buildAdminDashboardStats(store: ServerStoreData) {
       grossAmount: bk.finalPrice,
       whtAmount: 0,
       netAmount: bk.finalPrice,
-      hasSlip: false,
+      hasSlip: Boolean(bk.slipImageDataUrl),
       note: `${bk.packageTitle} (นัด ${bk.preferredDate})`,
     });
   }
@@ -1234,6 +1607,17 @@ async function startServer() {
       return;
     }
 
+    if (
+      isVipTierId(tierId) &&
+      (!payoutBankName || !payoutAccountName || !payoutAccountNumber)
+    ) {
+      res.status(400).json({
+        error:
+          'สำหรับสมาชิก VIP กรุณากรอกข้อมูลบัญชีธนาคารรับค่าแนะนำ 10% (ชื่อธนาคาร ชื่อบัญชี และเลขที่บัญชี) ให้ครบถ้วนค่ะ',
+      });
+      return;
+    }
+
     const store = loadStore();
     let member = store.members.find((m) => m.email === memberEmail);
 
@@ -1434,7 +1818,19 @@ async function startServer() {
     });
   });
 
-  // --- Public Private Reading Booking Submission ---
+  // --- Public Config & Live Private Booking Availability ---
+  app.get('/api/public-config', (_req, res) => {
+    const store = loadStore();
+    res.json({ publicAppUrl: store.publicAppUrl || 'https://jitdermtae.ai.studio' });
+  });
+
+  app.get('/api/booking-availability', (req, res) => {
+    const month = cleanText(req.query.month, 10);
+    const store = loadStore();
+    res.json(buildBookingAvailabilityPayload(store, month || undefined));
+  });
+
+  // --- Public Private Reading Booking Submission (with live slot conflict check & slip upload) ---
   app.post('/api/bookings', (req, res) => {
     const packageId = cleanText(req.body?.packageId, 60);
     const packageTitle = cleanText(req.body?.packageTitle, 160);
@@ -1444,20 +1840,108 @@ async function startServer() {
     const preferredDate = cleanText(req.body?.preferredDate, 30);
     const preferredSlot = cleanText(req.body?.preferredSlot, 60);
     const topic = cleanText(req.body?.topic, 500);
+    const paymentNote = cleanText(req.body?.paymentNote, 300);
+    const slipImageDataUrl = sanitizeImageDataUrl(req.body?.slipImageDataUrl);
     const originalPrice = Math.max(0, Math.round(Number(req.body?.originalPrice) || 0));
-    const vipDiscount = Math.max(
+    let vipDiscount = Math.max(
       0,
       Math.min(originalPrice, Math.round(Number(req.body?.vipDiscount) || 0)),
     );
-    const pointsUsed = Math.max(0, Math.floor(Number(req.body?.pointsUsed) || 0));
-    const pointsDiscount = Math.max(
+    let pointsUsed = Math.max(0, Math.floor(Number(req.body?.pointsUsed) || 0));
+    let pointsDiscount = Math.max(
       0,
       Math.min(originalPrice - vipDiscount, Math.floor(pointsUsed / 100)),
     );
-    const finalPrice = Math.max(0, originalPrice - vipDiscount - pointsDiscount);
+    let finalPrice = Math.max(0, originalPrice - vipDiscount - pointsDiscount);
+    const memberEmail = normalizeEmail(req.body?.memberEmail);
+    const requestedFreeQuota = Boolean(req.body?.useFreeQuota);
 
-    if (!packageId || !packageTitle || !customerName || !customerContact || !preferredDate) {
-      res.status(400).json({ error: 'กรุณากรอกข้อมูลการจองให้ครบถ้วน' });
+    if (
+      !packageId ||
+      !packageTitle ||
+      !customerName ||
+      !customerContact ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(preferredDate) ||
+      !preferredSlot
+    ) {
+      res.status(400).json({ error: 'กรุณากรอกข้อมูลการจอง เลือกวันที่ และช่วงเวลาให้ครบถ้วน' });
+      return;
+    }
+
+    const store = loadStore();
+    const todayKey = getThailandTodayDateKey();
+    if (preferredDate < todayKey) {
+      res.status(400).json({ error: 'ไม่สามารถจองวันย้อนหลังได้ กรุณาเลือกวันปัจจุบันหรือวันถัดไปค่ะ' });
+      return;
+    }
+
+    let usedFreeQuota = false;
+    let updatedFreeQuota: { total: number; used: number; remaining: number } | undefined;
+
+    if (requestedFreeQuota) {
+      if (!memberEmail || !memberEmail.includes('@')) {
+        res.status(400).json({
+          error: 'กรุณาเข้าสู่ระบบสมาชิก VIP ก่อนใช้สิทธิ์ดูดวงส่วนตัวฟรีค่ะ',
+        });
+        return;
+      }
+      const matchedMember = store.members.find((m) => m.email === memberEmail);
+      if (!matchedMember) {
+        res.status(400).json({ error: 'ไม่พบบัญชีสมาชิกสำหรับใช้สิทธิ์ดูดวงส่วนตัวฟรีค่ะ' });
+        return;
+      }
+      const totalQuota = getFreePrivateQuotaForTier(matchedMember.tierId);
+      const usedCount = store.bookings.filter(
+        (bk) =>
+          bk.usedFreeQuota &&
+          bk.status !== 'cancelled' &&
+          bk.memberEmail &&
+          bk.memberEmail.toLowerCase() === matchedMember.email.toLowerCase(),
+      ).length;
+      if (totalQuota <= 0 || usedCount >= totalQuota) {
+        res.status(400).json({
+          error:
+            totalQuota <= 0
+              ? 'แพ็กเกจสมาชิกปัจจุบันยังไม่มีสิทธิ์ดูดวงส่วนตัวฟรีค่ะ (สิทธิ์ฟรีสำหรับ VIP รายปี 1 ครั้ง และ VIP ตลอดชีพ 3 ครั้ง)'
+              : `คุณใช้สิทธิ์ดูดวงส่วนตัวฟรีครบ ${totalQuota}/${totalQuota} ครั้งแล้วค่ะ`,
+        });
+        return;
+      }
+      usedFreeQuota = true;
+      vipDiscount = originalPrice;
+      pointsUsed = 0;
+      pointsDiscount = 0;
+      finalPrice = 0;
+      updatedFreeQuota = {
+        total: totalQuota,
+        used: usedCount + 1,
+        remaining: Math.max(0, totalQuota - (usedCount + 1)),
+      };
+    }
+
+    const dayInfo = computeDayAvailability(
+      preferredDate,
+      store.bookingSchedule,
+      store.bookings,
+      todayKey,
+    );
+    const targetSlot = dayInfo.slots.find((s) => s.slot === preferredSlot);
+    if (!targetSlot) {
+      res.status(409).json({ error: 'ไม่พบช่วงเวลานี้ในตารางเปิดรับจอง กรุณาเลือกเวลาใหม่ค่ะ' });
+      return;
+    }
+    if (targetSlot.status === 'booked' || targetSlot.status === 'pending_booked') {
+      res.status(409).json({
+        error: `ช่วงเวลา ${preferredSlot} ของวันที่ ${preferredDate} มีผู้จองแล้วค่ะ กรุณาเลือกช่วงเวลาอื่น`,
+      });
+      return;
+    }
+    if (targetSlot.status !== 'available') {
+      res.status(409).json({
+        error: dayInfo.note
+          ? `วันหรือเวลานี้ปิดรับจอง (${dayInfo.note}) กรุณาเลือกวันหรือช่วงเวลาอื่นค่ะ`
+          : 'วันหรือช่วงเวลานี้อาจารย์ปิดรับจองค่ะ กรุณาเลือกวันหรือช่วงเวลาอื่น',
+      });
       return;
     }
 
@@ -1472,20 +1956,34 @@ async function startServer() {
       preferredDate,
       preferredSlot,
       topic,
+      paymentNote: usedFreeQuota
+        ? paymentNote || 'ใช้สิทธิ์ดูดวงส่วนตัวฟรีสำหรับสมาชิก VIP'
+        : paymentNote || undefined,
+      slipImageDataUrl,
       originalPrice,
       vipDiscount,
       pointsUsed,
       pointsDiscount,
       finalPrice,
+      memberEmail: memberEmail || undefined,
+      usedFreeQuota,
       status: 'pending',
       createdAt: new Date().toISOString(),
     };
 
-    const store = loadStore();
     store.bookings.unshift(record);
     saveStore(store);
 
-    res.status(201).json({ bookingRef: record.bookingRef, finalPrice: record.finalPrice });
+    res.status(201).json({
+      bookingRef: record.bookingRef,
+      finalPrice: record.finalPrice,
+      preferredDate: record.preferredDate,
+      preferredSlot: record.preferredSlot,
+      usedFreeQuota: Boolean(record.usedFreeQuota),
+      freePrivateReadingTotal: updatedFreeQuota?.total,
+      freePrivateReadingUsed: updatedFreeQuota?.used,
+      freePrivateReadingRemaining: updatedFreeQuota?.remaining,
+    });
   });
 
   // --- Protected Teacher Back-Office Endpoints ---
@@ -1536,6 +2034,23 @@ async function startServer() {
         member.tierId = payment.tierId;
         if (!member.referralCode) {
           member.referralCode = generateUniqueReferralCode(store);
+        }
+        // Grant one-time tier welcome bonus points (Basic 1000, VIP Mo 2000, VIP Yr 5000, VIP Lifetime 5000)
+        const welcomePts = TIER_WELCOME_BONUS_POINTS[payment.tierId] || 0;
+        if (
+          welcomePts > 0 &&
+          payment.tierId !== 'free' &&
+          !store.tierWelcomeRewards.some(
+            (r) => r.memberId === member.memberId && r.tierId === payment.tierId,
+          )
+        ) {
+          store.tierWelcomeRewards.unshift({
+            id: `TWB-${crypto.randomInt(100000, 999999)}`,
+            memberId: member.memberId,
+            tierId: payment.tierId,
+            points: welcomePts,
+            createdAt: now,
+          });
         }
         creditReferralCommissionIfEligible(store, {
           referredByCode: payment.referredByCode || member.referredByCode,
@@ -1864,6 +2379,61 @@ async function startServer() {
     res.json({ bookings: store.bookings });
   });
 
+  app.get('/api/admin/booking-schedule', requireAdmin, (_req, res) => {
+    const store = loadStore();
+    res.json({
+      schedule: store.bookingSchedule,
+      todayDateKey: getThailandTodayDateKey(),
+    });
+  });
+
+  app.put('/api/admin/booking-schedule', requireAdmin, (req, res) => {
+    const rawSchedule = req.body?.schedule;
+    if (!rawSchedule || typeof rawSchedule !== 'object') {
+      res.status(400).json({ error: 'ข้อมูลตารางเวลาไม่ถูกต้อง' });
+      return;
+    }
+
+    const normalized = normalizeBookingSchedule(rawSchedule);
+    normalized.updatedAt = new Date().toISOString();
+
+    const store = loadStore();
+    store.bookingSchedule = normalized;
+    saveStore(store);
+
+    res.json({
+      schedule: store.bookingSchedule,
+      todayDateKey: getThailandTodayDateKey(),
+    });
+  });
+
+  app.get('/api/admin/public-config', requireAdmin, (_req, res) => {
+    const store = loadStore();
+    res.json({ publicAppUrl: store.publicAppUrl || '' });
+  });
+
+  app.put('/api/admin/public-config', requireAdmin, (req, res) => {
+    const rawUrl = req.body?.publicAppUrl;
+    if (rawUrl === undefined || rawUrl === null || String(rawUrl).trim() === '') {
+      const store = loadStore();
+      store.publicAppUrl = '';
+      saveStore(store);
+      res.json({ publicAppUrl: '' });
+      return;
+    }
+
+    const cleanUrl = sanitizeHttpUrl(rawUrl);
+    if (!cleanUrl) {
+      res.status(400).json({ error: 'ลิงก์แอปสาธารณะต้องขึ้นต้นด้วย https:// หรือ http:// เท่านั้น' });
+      return;
+    }
+
+    const store = loadStore();
+    store.publicAppUrl = cleanUrl.replace(/\/+$/, '');
+    saveStore(store);
+    res.json({ publicAppUrl: store.publicAppUrl });
+  });
+
   app.patch('/api/admin/bookings/:bookingRef/status', requireAdmin, (req, res) => {
     const bookingRef = cleanText(req.params.bookingRef, 40).toUpperCase();
     const status = req.body?.status;
@@ -1887,6 +2457,432 @@ async function startServer() {
     target.status = status;
     saveStore(store);
     res.json({ booking: target });
+  });
+
+  // --- Public & Teacher-Moderated Community Reviews ---
+  app.get('/api/reviews', (req, res) => {
+    const clientToken = cleanText(req.query.clientToken, 80);
+    const email = normalizeEmail(req.query.email);
+    const store = loadStore();
+
+    const publicReviews = store.reviews
+      .filter((r) => r.status === 'approved')
+      .map((r) => ({
+        id: r.id,
+        authorName: r.authorName,
+        roleOrContext: r.roleOrContext,
+        rating: r.rating,
+        comment: r.comment,
+        dateLabel: r.dateLabel,
+        readingType: r.readingType,
+        status: r.status,
+        createdAt: r.createdAt,
+        approvedAt: r.approvedAt,
+      }));
+
+    const myReviews =
+      clientToken || email
+        ? store.reviews
+            .filter(
+              (r) =>
+                (clientToken && r.clientToken === clientToken) ||
+                (email && r.memberEmail && r.memberEmail.toLowerCase() === email),
+            )
+            .map((r) => ({
+              id: r.id,
+              authorName: r.authorName,
+              readingType: r.readingType,
+              status: r.status,
+              pointsRewarded: r.pointsRewarded,
+              rewardPoints: r.rewardPoints,
+              dateLabel: r.dateLabel,
+              comment: r.comment,
+              rating: r.rating,
+              roleOrContext: r.roleOrContext,
+            }))
+        : [];
+
+    res.json({ reviews: publicReviews, myReviews });
+  });
+
+  app.post('/api/reviews', (req, res) => {
+    const authorName = cleanText(req.body?.authorName, 100);
+    const roleOrContext = cleanText(req.body?.roleOrContext, 120) || 'สมาชิกชุมชนจิตเดิมแท้';
+    const readingType = cleanText(req.body?.readingType, 80) || 'ไพ่จิตเดิมแท้ 99 ใบ';
+    const comment = cleanText(req.body?.comment, 1000);
+    const rating = Math.max(1, Math.min(5, Math.round(Number(req.body?.rating) || 5)));
+    const memberEmail = normalizeEmail(req.body?.memberEmail);
+    const clientToken = cleanText(req.body?.clientToken, 80);
+
+    if (!authorName || comment.length < 10) {
+      res.status(400).json({ error: 'กรุณากรอกชื่อและเล่าประสบการณ์อย่างน้อย 10 ตัวอักษร' });
+      return;
+    }
+
+    const store = loadStore();
+    const matchedMember = memberEmail
+      ? store.members.find((m) => m.email === memberEmail)
+      : undefined;
+    const isVipMember = matchedMember ? isVipTierId(matchedMember.tierId) : false;
+
+    const now = new Date();
+    const dateLabel = now.toLocaleDateString('th-TH', {
+      day: 'numeric',
+      month: 'short',
+      year: '2-digit',
+    });
+
+    const newReview: StoredReview = {
+      id: `REV-${crypto.randomInt(100000, 999999)}`,
+      authorName,
+      roleOrContext,
+      rating,
+      comment,
+      dateLabel,
+      readingType,
+      status: 'pending',
+      memberEmail: memberEmail || undefined,
+      clientToken: clientToken || undefined,
+      pointsRewarded: false,
+      rewardPoints: isVipMember ? 60 : 30,
+      createdAt: now.toISOString(),
+    };
+
+    store.reviews.unshift(newReview);
+    saveStore(store);
+
+    res.status(201).json({
+      review: {
+        id: newReview.id,
+        authorName: newReview.authorName,
+        roleOrContext: newReview.roleOrContext,
+        rating: newReview.rating,
+        comment: newReview.comment,
+        dateLabel: newReview.dateLabel,
+        readingType: newReview.readingType,
+        status: newReview.status,
+        pointsRewarded: newReview.pointsRewarded,
+        rewardPoints: newReview.rewardPoints,
+        createdAt: newReview.createdAt,
+      },
+    });
+  });
+
+  app.get('/api/admin/reviews', requireAdmin, (_req, res) => {
+    const store = loadStore();
+    res.json({ reviews: store.reviews });
+  });
+
+  app.patch('/api/admin/reviews/:reviewId/status', requireAdmin, (req, res) => {
+    const reviewId = cleanText(req.params.reviewId, 40);
+    const status = req.body?.status;
+    if (status !== 'pending' && status !== 'approved' && status !== 'hidden') {
+      res.status(400).json({ error: 'สถานะรีวิวไม่ถูกต้อง' });
+      return;
+    }
+
+    const store = loadStore();
+    const target = store.reviews.find((r) => r.id === reviewId);
+    if (!target) {
+      res.status(404).json({ error: 'ไม่พบรีวิวนี้ในระบบ' });
+      return;
+    }
+
+    target.status = status;
+    if (status === 'approved') {
+      target.approvedAt = new Date().toISOString();
+      if (!target.pointsRewarded) {
+        // Check if author is currently VIP to honor x2 points
+        const authorMember = target.memberEmail
+          ? store.members.find((m) => m.email === target.memberEmail)
+          : undefined;
+        target.rewardPoints = authorMember && isVipTierId(authorMember.tierId) ? 60 : 30;
+        target.pointsRewarded = true;
+      }
+    }
+
+    saveStore(store);
+    res.json({ review: target });
+  });
+
+  app.delete('/api/admin/reviews/:reviewId', requireAdmin, (req, res) => {
+    const reviewId = cleanText(req.params.reviewId, 40);
+    const store = loadStore();
+    const before = store.reviews.length;
+    store.reviews = store.reviews.filter((r) => r.id !== reviewId);
+    if (store.reviews.length === before) {
+      res.status(404).json({ error: 'ไม่พบรีวิวนี้ในระบบ' });
+      return;
+    }
+    saveStore(store);
+    res.json({ ok: true });
+  });
+
+  // --- Share Card Image Snapshot & Rich Open Graph Card Preview Routes ---
+  const escapeHtml = (input: string): string =>
+    input
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const findPublicOracleCardImage = (cardId: number): string | null => {
+    if (!Number.isInteger(cardId) || cardId < 1 || cardId > 99) return null;
+    const prefix = `${String(cardId).padStart(2, '0')}.jpg_`;
+    const candidateDirs = [
+      path.resolve(__dirname, 'public', 'assets', 'aistudio'),
+      path.resolve(__dirname, 'dist', 'assets', 'aistudio'),
+    ];
+    for (const dir of candidateDirs) {
+      if (!fs.existsSync(dir)) continue;
+      try {
+        const match = fs.readdirSync(dir).find((name) => name.startsWith(prefix));
+        if (match) {
+          const full = path.resolve(dir, match);
+          if (full.startsWith(dir + path.sep)) return full;
+        }
+      } catch {
+        // Ignore directory read errors
+      }
+    }
+    return null;
+  };
+
+  const resolvePublicOriginForReq = (req: Request): string => {
+    const store = loadStore();
+    if (store.publicAppUrl && /^https?:\/\//i.test(store.publicAppUrl)) {
+      return store.publicAppUrl.replace(/\/+$/, '');
+    }
+    const protoHeader = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim();
+    const proto = protoHeader || req.protocol || 'https';
+    const host = (req.headers['x-forwarded-host'] as string | undefined)?.split(',')[0]?.trim() || req.get('host') || '';
+    if (!host) return '';
+    return `${proto}://${host}`;
+  };
+
+  app.post('/api/share-card-snapshot', (req, res) => {
+    const cardId = Math.floor(Number(req.body?.cardId));
+    const cardTitle = cleanText(req.body?.cardTitle, 140);
+    const quote = cleanText(req.body?.quote, 360);
+    const refCode = cleanText(req.body?.refCode, 32).toUpperCase();
+    const imageDataUrl = typeof req.body?.imageDataUrl === 'string' ? req.body.imageDataUrl.trim() : '';
+
+    if (!Number.isInteger(cardId) || cardId < 1 || cardId > 99) {
+      res.status(400).json({ error: 'หมายเลขไพ่ไม่ถูกต้อง' });
+      return;
+    }
+
+    const match = /^data:image\/(jpeg|jpg|png);base64,([A-Za-z0-9+/=]+)$/.exec(imageDataUrl);
+    if (!match) {
+      res.status(400).json({ error: 'รูปแบบไฟล์ภาพไม่ถูกต้อง' });
+      return;
+    }
+
+    const imageBuffer = Buffer.from(match[2], 'base64');
+    if (imageBuffer.length < 1000 || imageBuffer.length > 1_500_000) {
+      res.status(400).json({ error: 'ขนาดไฟล์ภาพเกินกำหนด' });
+      return;
+    }
+
+    try {
+      if (!fs.existsSync(SHARE_CARDS_DIR)) {
+        fs.mkdirSync(SHARE_CARDS_DIR, { recursive: true });
+      }
+
+      const token = crypto
+        .createHash('sha256')
+        .update(`${cardId}|${cardTitle}|${quote}|${refCode}`)
+        .update(imageBuffer.subarray(0, Math.min(4096, imageBuffer.length)))
+        .digest('hex')
+        .slice(0, 12);
+
+      const imgPath = path.resolve(SHARE_CARDS_DIR, `${token}.jpg`);
+      const metaPath = path.resolve(SHARE_CARDS_DIR, `${token}.json`);
+      if (!imgPath.startsWith(SHARE_CARDS_DIR + path.sep) || !metaPath.startsWith(SHARE_CARDS_DIR + path.sep)) {
+        res.status(400).json({ error: 'Invalid path' });
+        return;
+      }
+
+      fs.writeFileSync(imgPath, imageBuffer);
+      fs.writeFileSync(
+        metaPath,
+        JSON.stringify({
+          token,
+          cardId,
+          cardTitle: cardTitle || `ไพ่จิตเดิมแท้ ใบที่ ${cardId}`,
+          quote: quote || 'ความสงบและความสุขที่แท้จริงเริ่มต้นได้จากใจเราเอง',
+          refCode: refCode || '',
+          createdAt: new Date().toISOString(),
+        }),
+        'utf-8',
+      );
+
+      // Prune oldest snapshots if directory exceeds 260 pairs
+      const jsonFiles = fs
+        .readdirSync(SHARE_CARDS_DIR)
+        .filter((f) => f.endsWith('.json'))
+        .map((f) => {
+          const full = path.resolve(SHARE_CARDS_DIR, f);
+          const stat = fs.statSync(full);
+          return { name: f, mtimeMs: stat.mtimeMs };
+        })
+        .sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+      if (jsonFiles.length > 260) {
+        for (const old of jsonFiles.slice(240)) {
+          const oldToken = old.name.replace(/\.json$/, '');
+          try {
+            fs.unlinkSync(path.resolve(SHARE_CARDS_DIR, `${oldToken}.json`));
+            fs.unlinkSync(path.resolve(SHARE_CARDS_DIR, `${oldToken}.jpg`));
+          } catch {
+            // Ignore cleanup errors
+          }
+        }
+      }
+
+      res.json({
+        token,
+        sharePath: `/share/card/${token}`,
+        imagePath: `/api/share-card-image/${token}.jpg`,
+      });
+    } catch {
+      res.status(500).json({ error: 'ไม่สามารถบันทึกภาพสำหรับแชร์ได้' });
+    }
+  });
+
+  app.get('/api/share-card-image/:tokenFile', (req, res) => {
+    const raw = String(req.params.tokenFile || '');
+    const cleanToken = raw.replace(/\.(jpg|jpeg|png)$/i, '');
+
+    const cardMatch = /^card-(\d{1,2})$/.exec(cleanToken);
+    if (cardMatch) {
+      const cardId = Number(cardMatch[1]);
+      const publicImg = findPublicOracleCardImage(cardId);
+      if (!publicImg) {
+        res.status(404).end();
+        return;
+      }
+      res.setHeader('Content-Type', 'image/jpeg');
+      res.setHeader('Cache-Control', 'public, max-age=604800');
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      res.sendFile(publicImg);
+      return;
+    }
+
+    if (!/^[a-f0-9]{12}$/.test(cleanToken)) {
+      res.status(400).end();
+      return;
+    }
+
+    const imgPath = path.resolve(SHARE_CARDS_DIR, `${cleanToken}.jpg`);
+    if (!imgPath.startsWith(SHARE_CARDS_DIR + path.sep) || !fs.existsSync(imgPath)) {
+      res.status(404).end();
+      return;
+    }
+
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.sendFile(imgPath);
+  });
+
+  app.get('/share/card/:token', (req, res) => {
+    const rawToken = String(req.params.token || '').trim();
+    const refParam = cleanText(req.query.ref, 32).toUpperCase();
+    const origin = resolvePublicOriginForReq(req);
+
+    let cardId = 1;
+    let cardTitle = 'ไพ่จิตเดิมแท้ (JITDERMTAE)';
+    let quote = 'ข้อคิดพลังบวกจากไพ่จิตเดิมแท้ 99 ใบ · www.jitdermtae.com #ไพ่จิตเดิมแท้ #อาจารย์วนีย์ณัท';
+    let imageUrl = '';
+    let effectiveRef = refParam;
+
+    const cardMatch = /^card-(\d{1,2})$/.exec(rawToken);
+    if (cardMatch) {
+      cardId = Number(cardMatch[1]);
+      cardTitle = `ไพ่จิตเดิมแท้ ใบที่ ${cardId} — จิตเดิมแท้ (JITDERMTAE)`;
+      imageUrl = `${origin}/api/share-card-image/card-${cardId}.jpg`;
+    } else if (/^[a-f0-9]{12}$/.test(rawToken)) {
+      const metaPath = path.resolve(SHARE_CARDS_DIR, `${rawToken}.json`);
+      if (metaPath.startsWith(SHARE_CARDS_DIR + path.sep) && fs.existsSync(metaPath)) {
+        try {
+          const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8')) as {
+            cardId?: number;
+            cardTitle?: string;
+            quote?: string;
+            refCode?: string;
+          };
+          cardId = Number(meta.cardId) || 1;
+          cardTitle = meta.cardTitle || cardTitle;
+          quote = meta.quote || quote;
+          if (!effectiveRef && meta.refCode) effectiveRef = meta.refCode;
+          imageUrl = `${origin}/api/share-card-image/${rawToken}.jpg`;
+        } catch {
+          imageUrl = `${origin}/api/share-card-image/card-1.jpg`;
+        }
+      } else {
+        imageUrl = `${origin}/api/share-card-image/card-1.jpg`;
+      }
+    } else {
+      res.redirect(302, '/');
+      return;
+    }
+
+    const appTargetUrl = effectiveRef
+      ? `/?ref=${encodeURIComponent(effectiveRef)}#single-card`
+      : '/#single-card';
+    const canonicalUrl = `${origin}/share/card/${encodeURIComponent(rawToken)}${effectiveRef ? `?ref=${encodeURIComponent(effectiveRef)}` : ''}`;
+    const safeTitle = escapeHtml(cardTitle);
+    const safeDesc = escapeHtml(`“${quote}” · www.jitdermtae.com #ไพ่จิตเดิมแท้ #อาจารย์วนีย์ณัท`);
+    const safeImageUrl = escapeHtml(imageUrl);
+    const safeCanonical = escapeHtml(canonicalUrl);
+    const safeAppTarget = escapeHtml(appTargetUrl);
+
+    const ua = String(req.headers['user-agent'] || '');
+    const isSocialCrawler =
+      /facebookexternalhit|Facebot|Line|Linespider|Twitterbot|Discordbot|Slackbot|WhatsApp|TelegramBot|LinkedInBot|Googlebot|Bingbot/i.test(
+        ua,
+      );
+
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.send(`<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${safeTitle}</title>
+  <meta name="description" content="${safeDesc}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="จิตเดิมแท้ (JITDERMTAE)" />
+  <meta property="og:title" content="${safeTitle}" />
+  <meta property="og:description" content="${safeDesc}" />
+  <meta property="og:url" content="${safeCanonical}" />
+  <meta property="og:image" content="${safeImageUrl}" />
+  <meta property="og:image:secure_url" content="${safeImageUrl}" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1080" />
+  <meta property="og:image:height" content="1350" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="${safeTitle}" />
+  <meta name="twitter:description" content="${safeDesc}" />
+  <meta name="twitter:image" content="${safeImageUrl}" />
+  <style>
+    body { margin: 0; font-family: "Noto Sans Thai", system-ui, sans-serif; background: linear-gradient(135deg, #4b2482, #323c9c, #1f7d8f); color: #fff; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .card { max-width: 420px; width: 100%; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.28); border-radius: 24px; padding: 20px; text-align: center; backdrop-filter: blur(8px); }
+    img { width: 100%; border-radius: 16px; display: block; box-shadow: 0 12px 30px rgba(0,0,0,0.35); }
+    .btn { display: inline-block; margin-top: 16px; background: linear-gradient(105deg, #b041bd, #5846b4, #2c96a6); color: #fff; text-decoration: none; font-weight: 700; padding: 12px 24px; border-radius: 14px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="${safeImageUrl}" alt="${safeTitle}" />
+    <a class="btn" href="${safeAppTarget}">เปิดแอปจิตเดิมแท้เพื่อเปิดไพ่ของคุณ ✨</a>
+  </div>
+  ${isSocialCrawler ? '' : `<script>window.setTimeout(function(){ window.location.replace(${JSON.stringify(appTargetUrl)}); }, 900);</script>`}
+</body>
+</html>`);
   });
 
   // --- Vite Dev Middleware or Production Static Files ---

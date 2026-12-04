@@ -283,10 +283,26 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
 
                     <div className="mt-5">
                       {isCheckinDone ? (
-                        <div className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#A7DCE3] bg-[#E8F8FA] text-sm font-semibold text-[#186A76]">
-                          <Check className="h-4 w-4" />
-                          <span>{mission.id === 'checkin' ? 'เช็คอินวันนี้แล้ว (อัปเดตสีแล้ว)' : 'รับแต้มแล้ว'}</span>
-                        </div>
+                        mission.id === 'share' ? (
+                          <div className="space-y-2">
+                            <div className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-[#A7DCE3] bg-[#E8F8FA] text-xs font-semibold text-[#186A76]">
+                              <Check className="h-4 w-4" />
+                              <span>รับแต้มภารกิจแชร์แล้ว</span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onCompleteMission('share')}
+                              className="inline-flex h-9 w-full items-center justify-center rounded-xl border border-[#D4C8F3] bg-white px-3 text-xs font-semibold text-[#3948B3] transition-colors hover:bg-[#F3EEFC]"
+                            >
+                              เปิดข้อคิดพลังบวกแชร์เพิ่ม
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#A7DCE3] bg-[#E8F8FA] text-sm font-semibold text-[#186A76]">
+                            <Check className="h-4 w-4" />
+                            <span>{mission.id === 'checkin' ? 'เช็คอินวันนี้แล้ว (อัปเดตสีแล้ว)' : 'รับแต้มแล้ว'}</span>
+                          </div>
+                        )
                       ) : (
                         <button
                           type="button"
@@ -294,7 +310,7 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                           className="prism-gradient-btn inline-flex h-10 w-full items-center justify-center rounded-xl px-4 text-sm font-semibold text-white transition-transform hover:scale-[1.01]"
                         >
                           {mission.id === 'checkin' && `เช็คอินวันนี้ +${mission.points}`}
-                          {mission.id === 'share' && `แชร์ +${mission.points}`}
+                          {mission.id === 'share' && `แชร์ข้อคิดพลังบวก +${mission.points}`}
                           {mission.id === 'review' && `ไปเขียนรีวิว +${mission.points}`}
                           {mission.id === 'invite' && `คัดลอกลิงก์ชวนเพื่อน (+${mission.points})`}
                         </button>

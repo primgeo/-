@@ -10,6 +10,7 @@ import {
   Heart,
   HeartPulse,
   Lock,
+  MessageSquareHeart,
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ interface SingleCardSectionProps {
   onCardDrawn?: (card: OracleCard) => void;
   onSpendPointsForCard?: () => boolean;
   onUpgradeClick?: () => void;
+  onRequestReview?: (readingType: string) => void;
 }
 
 type SingleFocusTopic = 'overview' | 'work' | 'finance' | 'love' | 'health' | 'advice';
@@ -61,13 +63,14 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
   customCardBackUrl,
   showIcons = true,
   membershipTierId = 'free',
-  freeCardsLeft = 3,
+  freeCardsLeft = 1,
   freeTrialDaysUsed = 1,
   isFreeTrialExpired = false,
   points = 0,
   onCardDrawn,
   onSpendPointsForCard,
   onUpgradeClick,
+  onRequestReview,
 }) => {
   const [shuffledIds, setShuffledIds] = useState<number[]>(() => shuffleIds(cards));
   const [deckPhase, setDeckPhase] = useState<DeckPhase>('idle');
@@ -290,9 +293,9 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
               </span>
             ) : (
               <span>
-                สมาชิกฟรี (ทดลอง 7 วัน — วันที่ <strong className="text-[#3948B3]">{freeTrialDaysUsed}/7</strong>): เปิดฟรีวันละ 3 ครั้ง (วันนี้คงเหลือ{' '}
-                <strong className="text-[#3948B3]">{freeCardsLeft} ครั้ง</strong> · หมดสิทธิ์ใช้{' '}
-                <strong>{EXTRA_CARD_POINTS_COST} แต้ม/ครั้ง</strong>)
+                สมาชิกฟรี (ทดลอง 7 วัน — วันที่ <strong className="text-[#3948B3]">{freeTrialDaysUsed}/7</strong>): เปิดฟรีวันละ 1 ครั้ง (วันนี้คงเหลือ{' '}
+                <strong className="text-[#3948B3]">{freeCardsLeft} ครั้ง</strong> · หลังจากนั้นใช้{' '}
+                <strong>{EXTRA_CARD_POINTS_COST} แต้ม/ครั้ง</strong> หรือสมัครสมาชิกอื่น)
               </span>
             )}
           </div>
@@ -565,6 +568,31 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                     </p>
                   </div>
                 </div>
+
+                {onRequestReview && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4C5F5] bg-gradient-to-r from-[#FAF4FE] via-[#F4F6FE] to-[#EEF9FA] px-4 py-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#A83BB6] shadow-2xs">
+                        <MessageSquareHeart className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-[#1F1947]">
+                          ประทับใจคำทำนายไพ่จิตเดิมแท้ใบนี้ไหมคะ?
+                        </p>
+                        <p className="text-[11px] text-[#554D80]">
+                          เขียนรีวิวแชร์ประสบการณ์ในชุมชนจิตเดิมแท้ รับ +30 แต้มสะสม
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRequestReview('ไพ่จิตเดิมแท้ 1 ใบ')}
+                      className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+                    >
+                      <span>เขียนรีวิวรับ +30 แต้ม</span>
+                    </button>
+                  </div>
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <button

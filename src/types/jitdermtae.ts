@@ -98,6 +98,8 @@ export interface ProductItem {
   coverVariant: number;
   imageUrl: string;
   tagLabel?: string;
+  copyrightNotice?: string;
+  contactCallbackNotice?: string;
 }
 
 export interface CartItem {
@@ -126,6 +128,8 @@ export interface MembershipTier {
   highlighted?: boolean;
 }
 
+export type ReviewModerationStatus = 'pending' | 'approved' | 'hidden';
+
 export interface ReviewItem {
   id: string;
   authorName: string;
@@ -134,6 +138,14 @@ export interface ReviewItem {
   comment: string;
   dateLabel: string;
   readingType: string;
+  status?: ReviewModerationStatus;
+  memberEmail?: string;
+  clientToken?: string;
+  pointsRewarded?: boolean;
+  rewardPoints?: number;
+  createdAt?: string;
+  approvedAt?: string;
+  highlights?: string[];
 }
 
 export interface MissionItem {
@@ -292,13 +304,61 @@ export interface PrivateBookingRecord {
   preferredDate: string;
   preferredSlot: string;
   topic: string;
+  paymentNote?: string;
+  slipImageDataUrl?: string;
   originalPrice: number;
   vipDiscount: number;
   pointsUsed: number;
   pointsDiscount: number;
   finalPrice: number;
+  memberEmail?: string;
+  usedFreeQuota?: boolean;
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
   createdAt: string;
+}
+
+export interface DayScheduleOverride {
+  closed?: boolean;
+  opened?: boolean;
+  blockedSlots?: string[];
+  customSlots?: string[];
+  note?: string;
+}
+
+export interface BookingScheduleConfig {
+  bookingMode: 'open-by-default' | 'open-only';
+  defaultSlots: string[];
+  closedWeekdays: number[];
+  dateOverrides: Record<string, DayScheduleOverride>;
+  updatedAt?: string;
+}
+
+export type SlotAvailabilityStatus = 'available' | 'booked' | 'pending_booked' | 'closed';
+
+export interface BookingAvailabilitySlot {
+  slot: string;
+  status: SlotAvailabilityStatus;
+  label: string;
+}
+
+export interface BookingAvailabilityDay {
+  dateKey: string;
+  isDayOpen: boolean;
+  isPast: boolean;
+  note: string;
+  availableCount: number;
+  bookedCount: number;
+  totalSlots: number;
+  slots: BookingAvailabilitySlot[];
+}
+
+export interface BookingAvailabilityResponse {
+  todayDateKey: string;
+  bookingMode: 'open-by-default' | 'open-only';
+  defaultSlots: string[];
+  closedWeekdays: number[];
+  updatedAt?: string;
+  days: Record<string, BookingAvailabilityDay>;
 }
 
 export interface MemberProfile {
@@ -336,6 +396,16 @@ export interface MemberProfile {
   referralBonusPoints?: number;
   /** Number of friends who triggered +100 invite point rewards */
   referralPointRewardsCount?: number;
+  /** Total one-time tier welcome bonus points granted upon paid tier approval (Basic 1000, VIP Mo 2000, VIP Yr 5000) */
+  tierWelcomeBonusPoints?: number;
+  /** Total review mission points granted once teacher approves member's reviews */
+  reviewBonusPoints?: number;
+  /** Free private consultation quota based on VIP tier (VIP Yearly: 1, VIP Lifetime: 3) */
+  freePrivateReadingTotal?: number;
+  /** Number of free private consultation quotas already used (non-cancelled bookings) */
+  freePrivateReadingUsed?: number;
+  /** Remaining free private consultation quotas available to book */
+  freePrivateReadingRemaining?: number;
 }
 
 export interface MembershipPaymentRecord {

@@ -58,7 +58,16 @@ export const ContactFooter: React.FC<ContactFooterProps> = ({
                   <div>
                     <p className="font-semibold text-[#241442]">LINE Official Account</p>
                     <p className="text-[#59487A]">
-                      {siteConfig.contactLineLabel} ({siteConfig.contactHours})
+                      <a
+                        href={sanitizeLinkUrl(siteConfig.contactLineUrl) || 'https://lin.ee/5DMZK1r'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold text-[#06A647] underline-offset-2 hover:underline"
+                      >
+                        <span>{siteConfig.contactLineLabel}</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>{' '}
+                      <span>({siteConfig.contactHours})</span>
                     </p>
                   </div>
                 </div>
@@ -67,7 +76,12 @@ export const ContactFooter: React.FC<ContactFooterProps> = ({
                   <Mail className="mt-0.5 h-5 w-5 shrink-0 text-[#5B21B6]" />
                   <div>
                     <p className="font-semibold text-[#241442]">อีเมลติดต่อ</p>
-                    <p className="text-[#59487A]">{siteConfig.contactEmail}</p>
+                    <a
+                      href={`mailto:${siteConfig.contactEmail}`}
+                      className="font-medium text-[#3948B3] underline-offset-2 hover:underline"
+                    >
+                      {siteConfig.contactEmail}
+                    </a>
                   </div>
                 </div>
               </div>

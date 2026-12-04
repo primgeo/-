@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Hand, RotateCcw, Shuffle, Square } from 'lucide-react';
+import { Check, Hand, RotateCcw, Shuffle, Square, Volume2, VolumeX } from 'lucide-react';
+import {
+  isSoundEnabled,
+  playCardFlipReveal,
+  playCardShuffleRiffle,
+  playCardSpreadFan,
+  subscribeSoundPreference,
+  toggleSoundEnabled,
+} from '../services/soundEffects';
 import { OracleCard } from '../types/jitdermtae';
 import { OracleCardBack, OracleCardFace } from './OracleCardFace';
 
@@ -38,6 +46,11 @@ export const OracleDeckStage: React.FC<OracleDeckStageProps> = ({
   onResetDeck,
 }) => {
   const [shufflePassCount, setShufflePassCount] = useState(0);
+  const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
+
+  useEffect(() => {
+    return subscribeSoundPreference(setSoundOn);
+  }, []);
 
   useEffect(() => {
     if (phase !== 'shuffling') {
@@ -46,15 +59,46 @@ export const OracleDeckStage: React.FC<OracleDeckStageProps> = ({
     }
     const timer = window.setInterval(() => {
       setShufflePassCount((prev) => prev + 1);
-    }, 180);
+      playCardShuffleRiffle();
+    }, 260);
     return () => window.clearInterval(timer);
   }, [phase]);
 
+  const handleStartWithSound = () => {
+    playCardShuffleRiffle();
+    onStartShuffle();
+  };
+
+  const handleStopWithSound = () => {
+    playCardSpreadFan();
+    onStopShuffle();
+  };
+
+  const handlePickWithSound = (card: OracleCard) => {
+    playCardFlipReveal(selectedCardIds.length);
+    onPickCard(card);
+  };
+
   return (
-    <div className="rounded-2xl border border-[#D8D4F0] bg-gradient-to-b from-white via-[#F9F7FE] to-[#EFF7FA] p-5 shadow-xs sm:p-8">
+    <div className="relative rounded-2xl border border-[#D8D4F0] bg-gradient-to-b from-white via-[#F9F7FE] to-[#EFF7FA] p-5 shadow-xs sm:p-8">
       {/* Phase 1 & 2: Single Stacked Deck in Center -> Continuous Left/Right Shuffle */}
       {phase !== 'spread' && (
         <div className="flex flex-col items-center py-4 text-center">
+          <div className="mb-1 flex w-full items-center justify-end">
+            <button
+              type="button"
+              onClick={() => toggleSoundEnabled()}
+              aria-label={soundOn ? 'ปิดเสียงเอฟเฟกต์สับไพ่' : 'เปิดเสียงเอฟเฟกต์สับไพ่'}
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#DCD6F2] bg-white px-2.5 text-[11px] font-semibold text-[#4B4376] transition-colors hover:border-[#2E98A6] hover:text-[#185B68]"
+            >
+              {soundOn ? (
+                <Volume2 className="h-3.5 w-3.5 text-[#248999]" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 text-[#9A92BA]" />
+              )}
+              <span>{soundOn ? 'เสียงสับไพ่: เปิด' : 'ปิดเสียง'}</span>
+            </button>
+          </div>
           <p className="text-xs font-semibold tracking-wide text-[#5846B4]">
             {phase === 'shuffling'
               ? `กำลังสับไพ่จิตเดิมแท้ทั้ง 99 ใบ สลับซ้าย–ขวาอย่างต่อเนื่อง (รอบที่ ${shufflePassCount + 1})`
@@ -150,7 +194,7 @@ export const OracleDeckStage: React.FC<OracleDeckStageProps> = ({
               <button
                 type="button"
                 disabled={disabled}
-                onClick={onStartShuffle}
+                onClick={handleStartWithSound}
                 className="prism-gradient-btn inline-flex h-12 items-center gap-2.5 rounded-xl px-7 text-sm font-semibold text-white shadow-md transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
               >
                 <Shuffle className="h-4 w-4" />
@@ -159,7 +203,7 @@ export const OracleDeckStage: React.FC<OracleDeckStageProps> = ({
             ) : (
               <button
                 type="button"
-                onClick={onStopShuffle}
+                onClick={handleStopWithSound}
                 className="inline-flex h-12 items-center gap-2.5 rounded-xl border-2 border-[#2B95A4] bg-[#E8F8FA] px-7 text-sm font-bold text-[#195663] shadow-md transition-transform duration-150 hover:scale-[1.03] hover:bg-[#D5F2F6] active:scale-[0.98] whitespace-nowrap shrink-0"
               >
                 <Square className="h-4 w-4 fill-current text-[#248392]" />
@@ -194,14 +238,29 @@ export const OracleDeckStage: React.FC<OracleDeckStageProps> = ({
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={onResetDeck}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#CFC9EC] bg-white px-3.5 text-xs font-semibold text-[#3C3473] transition-colors hover:border-[#2E98A6] hover:bg-[#EDF9FA] whitespace-nowrap shrink-0"
-            >
-              <RotateCcw className="h-3.5 w-3.5 text-[#2E98A6]" />
-              <span>รวมกองและสับใหม่</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => toggleSoundEnabled()}
+                aria-label={soundOn ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+                className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#CFC9EC] bg-white px-3 text-xs font-semibold text-[#4B4376] transition-colors hover:border-[#2E98A6] hover:text-[#185B68]"
+              >
+                {soundOn ? (
+                  <Volume2 className="h-3.5 w-3.5 text-[#248999]" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 text-[#9A92BA]" />
+                )}
+                <span>{soundOn ? 'เสียง' : 'ปิด'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onResetDeck}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#CFC9EC] bg-white px-3.5 text-xs font-semibold text-[#3C3473] transition-colors hover:border-[#2E98A6] hover:bg-[#EDF9FA] whitespace-nowrap shrink-0"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-[#2E98A6]" />
+                <span>รวมกองและสับใหม่</span>
+              </button>
+            </div>
           </div>
 
           {/* Mini Selection Progress Slots for 3-Card Mode */}
@@ -248,7 +307,7 @@ export const OracleDeckStage: React.FC<OracleDeckStageProps> = ({
                     key={card.id}
                     type="button"
                     disabled={disabled || isSelected || isDonePicking}
-                    onClick={() => onPickCard(card)}
+                    onClick={() => handlePickWithSound(card)}
                     aria-label={`เลือกไพ่แถวที่ ${Math.floor(index / 9) + 1} ใบที่ ${(index % 9) + 1}`}
                     style={{
                       animationDelay: `${Math.min(index * 4, 240)}ms`,

@@ -1,6 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Briefcase, Coins, Crown, ExternalLink, Heart, HeartPulse, RotateCw, Square } from 'lucide-react';
+import {
+  Briefcase,
+  Coins,
+  Crown,
+  ExternalLink,
+  Heart,
+  HeartPulse,
+  MessageSquareHeart,
+  RotateCw,
+  Square,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
+import {
+  isSoundEnabled,
+  playWheelPegTick,
+  playWheelStopSequence,
+  subscribeSoundPreference,
+  toggleSoundEnabled,
+} from '../services/soundEffects';
 import { MembershipTier, NumerologyEntry } from '../types/jitdermtae';
 
 interface NumerologyWheelSectionProps {
@@ -13,9 +32,11 @@ interface NumerologyWheelSectionProps {
   onCompletedSpin?: (code: string) => void;
   onSpendPointsForSpin?: () => boolean;
   onUpgradeClick?: () => void;
+  onRequestReview?: (readingType: string) => void;
 }
 
 const EXTRA_SPIN_POINTS_COST = 30;
+const SPIN_DEGREES_PER_SEC = 420;
 
 export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   entries,
@@ -26,15 +47,24 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   onCompletedSpin,
   onSpendPointsForSpin,
   onUpgradeClick,
+  onRequestReview,
 }) => {
   const [isSpinning, setIsSpinning] = useState(false);
-  const [wheelAngle, setWheelAngle] = useState(0);
   const [displayCode, setDisplayCode] = useState<string>('?');
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [showNumberPicker, setShowNumberPicker] = useState(false);
   const [quotaAlert, setQuotaAlert] = useState<string | null>(null);
-  const spinTimerRef = useRef<number | null>(null);
-  const currentIndexRef = useRef<number>(0);
+  const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
+
+  const wheelDiscRef = useRef<HTMLDivElement | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const angleRef = useRef<number>(0);
+  const lastSectorRef = useRef<number>(0);
+  const lastFrameTimeRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return subscribeSoundPreference(setSoundOn);
+  }, []);
 
   const hasUnlimitedWheel = membershipTierId !== 'free';
   const isOutOfFreeSpins = !hasUnlimitedWheel && freeSpinsLeft <= 0;
@@ -44,26 +74,52 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
     ? entries.find((item) => item.code === selectedCode) ?? null
     : null;
 
+  const stopAnimationLoop = () => {
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+    lastFrameTimeRef.current = null;
+  };
+
   useEffect(() => {
     return () => {
-      if (spinTimerRef.current !== null) {
-        window.clearInterval(spinTimerRef.current);
-      }
+      stopAnimationLoop();
     };
   }, []);
 
   const beginWheelMotion = () => {
+    stopAnimationLoop();
     setIsSpinning(true);
-    setSelectedCode(null);
     setShowNumberPicker(false);
     setQuotaAlert(null);
+    setDisplayCode('••');
 
-    spinTimerRef.current = window.setInterval(() => {
-      const nextIdx = Math.floor(Math.random() * entries.length);
-      currentIndexRef.current = nextIdx;
-      setDisplayCode(entries[nextIdx].code);
-      setWheelAngle((prev) => prev + 37);
-    }, 65);
+    if (wheelDiscRef.current) {
+      wheelDiscRef.current.style.transition = 'none';
+    }
+
+    lastSectorRef.current = Math.floor(angleRef.current / 30);
+    playWheelPegTick(1.06, 0.14);
+
+    const tick = (now: number) => {
+      if (lastFrameTimeRef.current !== null) {
+        const dt = Math.min(0.05, (now - lastFrameTimeRef.current) / 1000);
+        angleRef.current = (angleRef.current + SPIN_DEGREES_PER_SEC * dt) % 360000;
+        const currentSector = Math.floor(angleRef.current / 30);
+        if (currentSector !== lastSectorRef.current) {
+          lastSectorRef.current = currentSector;
+          playWheelPegTick(0.95 + (currentSector % 3) * 0.06, 0.11);
+        }
+        if (wheelDiscRef.current) {
+          wheelDiscRef.current.style.transform = `rotate3d(0, 0, 1, ${angleRef.current.toFixed(2)}deg)`;
+        }
+      }
+      lastFrameTimeRef.current = now;
+      rafIdRef.current = window.requestAnimationFrame(tick);
+    };
+
+    rafIdRef.current = window.requestAnimationFrame(tick);
   };
 
   const startSpin = () => {
@@ -90,17 +146,22 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
 
   const stopSpin = () => {
     if (!isSpinning || entries.length === 0) return;
-    if (spinTimerRef.current !== null) {
-      window.clearInterval(spinTimerRef.current);
-      spinTimerRef.current = null;
+    stopAnimationLoop();
+
+    const finalIdx = Math.floor(Math.random() * entries.length);
+    const chosen = entries[finalIdx] ?? entries[0];
+
+    // Smooth deceleration on the wheel disc ONLY (no layout change, no page shake)
+    angleRef.current += 135;
+    if (wheelDiscRef.current) {
+      wheelDiscRef.current.style.transition = 'transform 650ms cubic-bezier(0.16, 1, 0.3, 1)';
+      wheelDiscRef.current.style.transform = `rotate3d(0, 0, 1, ${angleRef.current.toFixed(2)}deg)`;
     }
 
-    const finalIdx = currentIndexRef.current;
-    const chosen = entries[finalIdx] ?? entries[0];
+    playWheelStopSequence(650);
     setIsSpinning(false);
     setDisplayCode(chosen.code);
     setSelectedCode(chosen.code);
-    setWheelAngle((prev) => prev + 120);
     onCompletedSpin?.(chosen.code);
   };
 
@@ -112,15 +173,17 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
       return;
     }
     if (isSpinning) {
-      if (spinTimerRef.current !== null) {
-        window.clearInterval(spinTimerRef.current);
-        spinTimerRef.current = null;
-      }
+      stopAnimationLoop();
       setIsSpinning(false);
     }
+    angleRef.current += 90;
+    if (wheelDiscRef.current) {
+      wheelDiscRef.current.style.transition = 'transform 550ms cubic-bezier(0.16, 1, 0.3, 1)';
+      wheelDiscRef.current.style.transform = `rotate3d(0, 0, 1, ${angleRef.current.toFixed(2)}deg)`;
+    }
+    playWheelStopSequence(480);
     setDisplayCode(entry.code);
     setSelectedCode(entry.code);
-    setWheelAngle((prev) => prev + 90);
     setShowNumberPicker(false);
     setQuotaAlert(null);
     onCompletedSpin?.(entry.code);
@@ -140,13 +203,13 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
             วงล้อดวงรายวัน — เลข 0–99,00
           </h2>
           <p className="mt-2 text-base text-[#4B4376]">
-            ตั้งจิตให้สงบ กดหมุนวงล้อแล้วกดหยุดในจังหวะที่คุณรู้สึกนิ่งที่สุด หรือเลือกเลข 00 และ 0–99 ด้วยตนเอง
-            คำทำนายส่วนนี้ดึงจากฐานข้อมูลเลขศาสตร์โดยเฉพาะ
+            ตั้งจิตให้สงบ กด “หมุนวงล้อ” เพื่อให้วงล้อหมุนต่อเนื่องนุ่มนวล แล้วกด “หยุดวงล้อ” ในจังหวะที่ใจนิ่งที่สุด
+            หรือเลือกเลข 00 และ 0–99 ด้วยตนเอง คำทำนายส่วนนี้ดึงจากฐานข้อมูลเลขศาสตร์โดยเฉพาะ
           </p>
         </div>
 
         <div className="mt-10 grid items-start gap-8 lg:grid-cols-12">
-          {/* Left: Interactive Fortune Wheel with "?" Center */}
+          {/* Left: Interactive Fortune Wheel (Isolated GPU Stage — Zero Mobile Shake) */}
           <div className="flex flex-col items-center rounded-2xl border border-[#D8D4F0] bg-white p-6 shadow-2xs sm:p-8 lg:col-span-5">
             {/* Daily Quota Indicator */}
             <div className="mb-4 w-full rounded-xl border border-[#DCE5F4] bg-[#F5F8FD] px-3.5 py-2 text-center text-xs text-[#3C3568]">
@@ -166,21 +229,34 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
               )}
             </div>
 
-            {/* Pointer */}
-            <div className="mb-2 flex flex-col items-center">
+            {/* Pointer & Sound Toggle */}
+            <div className="mb-2 flex w-full items-center justify-between">
+              <span className="w-20" aria-hidden="true" />
               <div className="h-0 w-0 border-x-[10px] border-t-[16px] border-x-transparent border-t-[#B041BD]" />
+              <div className="flex w-20 justify-end">
+                <button
+                  type="button"
+                  onClick={() => toggleSoundEnabled()}
+                  aria-label={soundOn ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+                  title={soundOn ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#DCD6F2] bg-[#FAF8FF] px-2.5 text-[11px] font-semibold text-[#4B4376] transition-colors hover:border-[#2E98A6] hover:text-[#185B68]"
+                >
+                  {soundOn ? (
+                    <Volume2 className="h-3.5 w-3.5 text-[#248999]" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5 text-[#9A92BA]" />
+                  )}
+                  <span>{soundOn ? 'เสียง' : 'ปิด'}</span>
+                </button>
+              </div>
             </div>
 
-            {/* Wheel Disc */}
-            <div className="relative flex h-64 w-64 items-center justify-center sm:h-72 sm:w-72">
+            {/* Strictly Isolated Fixed-Size Wheel Container */}
+            <div className="wheel-stage-lock relative flex h-64 w-64 shrink-0 items-center justify-center rounded-full sm:h-72 sm:w-72">
               <div
-                style={{
-                  transform: `rotate(${wheelAngle}deg)`,
-                  transition: isSpinning
-                    ? 'transform 65ms linear'
-                    : 'transform 650ms cubic-bezier(0.16, 1, 0.3, 1)',
-                }}
-                className="relative h-full w-full rounded-full border-4 border-[#3948B3] bg-[conic-gradient(from_0deg,#FAF0FC_0deg_30deg,#EEF2FE_30deg_60deg,#E8F8FA_60deg_90deg,#F5EEFC_90deg_120deg,#FAF0FC_120deg_150deg,#EEF2FE_150deg_180deg,#E8F8FA_180deg_210deg,#F5EEFC_210deg_240deg,#FAF0FC_240deg_270deg,#EEF2FE_270deg_300deg,#E8F8FA_300deg_330deg,#F5EEFC_330deg_360deg)] shadow-inner"
+                ref={wheelDiscRef}
+                style={{ transform: 'rotate3d(0, 0, 1, 0deg)' }}
+                className="wheel-disc-gpu relative h-full w-full rounded-full border-4 border-[#3948B3] bg-[conic-gradient(from_0deg,#FAF0FC_0deg_30deg,#EEF2FE_30deg_60deg,#E8F8FA_60deg_90deg,#F5EEFC_90deg_120deg,#FAF0FC_120deg_150deg,#EEF2FE_150deg_180deg,#E8F8FA_180deg_210deg,#F5EEFC_210deg_240deg,#FAF0FC_240deg_270deg,#EEF2FE_270deg_300deg,#E8F8FA_300deg_330deg,#F5EEFC_330deg_360deg)] shadow-inner"
               >
                 {rimLabels.map((label, idx) => {
                   const deg = idx * 30;
@@ -197,13 +273,13 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                   );
                 })}
                 {/* Inner decorative ring */}
-                <div className="absolute inset-11 rounded-full border border-[#8FD4DD]" />
+                <div className="pointer-events-none absolute inset-11 rounded-full border border-[#8FD4DD]" />
               </div>
 
               {/* Center Stationary Medallion showing "?" or Selected Number */}
-              <div className="prism-dark-surface absolute flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-[#8FD4DD] text-white shadow-lg sm:h-32 sm:w-32">
+              <div className="prism-dark-surface pointer-events-none absolute flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-[#8FD4DD] text-white shadow-lg sm:h-32 sm:w-32">
                 <span className="text-[11px] text-[#D8F3F6]">
-                  {isSpinning ? 'กำลังสุ่มเลข' : selectedEntry ? 'หมายเลขของคุณ' : 'เลขศาสตร์'}
+                  {isSpinning ? 'วงล้อกำลังหมุน' : selectedEntry ? 'หมายเลขของคุณ' : 'เลขศาสตร์'}
                 </span>
                 <span className="mt-0.5 font-display text-4xl font-bold tabular-nums text-[#FCE8A6] sm:text-5xl">
                   {displayCode}
@@ -244,10 +320,10 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                   <button
                     type="button"
                     onClick={startSpin}
-                    className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold text-white shadow-sm transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0"
+                    className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-6 text-sm font-semibold text-white shadow-sm transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0"
                   >
                     <RotateCw className="h-4 w-4" />
-                    <span>{selectedEntry ? 'หมุนใหม่อีกครั้ง' : 'หมุนวงล้อ / เขย่าเซียมซี'}</span>
+                    <span>{selectedEntry ? 'หมุนวงล้ออีกครั้ง' : 'กดหมุนวงล้อ'}</span>
                   </button>
                 )
               ) : (
@@ -257,11 +333,11 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                   className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-[#2E98A6] bg-[#E8F8FA] px-6 text-sm font-bold text-[#185B68] transition-colors hover:bg-[#D5F2F6] whitespace-nowrap shrink-0"
                 >
                   <Square className="h-4 w-4 fill-current text-[#248999]" />
-                  <span>กดหยุดเพื่อรับเลข</span>
+                  <span>กดหยุดวงล้อ</span>
                 </button>
               )}
 
-              {!isOutOfFreeSpins && (
+              {!isOutOfFreeSpins && !isSpinning && (
                 <button
                   type="button"
                   onClick={() => setShowNumberPicker((prev) => !prev)}
@@ -376,6 +452,32 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                   </div>
                 </div>
 
+                {/* Post-Reading Review Invitation Banner */}
+                {onRequestReview && (
+                  <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4C5F5] bg-gradient-to-r from-[#FAF4FE] via-[#F4F6FE] to-[#EEF9FA] px-4 py-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#A83BB6] shadow-2xs">
+                        <MessageSquareHeart className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-bold text-[#1F1947]">
+                          คำทำนายตรงใจหรือช่วยเตือนสติคุณไหมคะ?
+                        </p>
+                        <p className="text-[11px] text-[#554D80]">
+                          ร่วมเขียนรีวิวแบ่งปันประสบการณ์ในชุมชนจิตเดิมแท้ รับ +30 แต้มสะสม
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRequestReview('วงล้อเลขศาสตร์ 0–99,00')}
+                      className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+                    >
+                      <span>เขียนรีวิวรับ +30 แต้ม</span>
+                    </button>
+                  </div>
+                )}
+
                 {customSafeLink && (
                   <div className="mt-5 flex justify-end">
                     <a
@@ -399,7 +501,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                   พร้อมรับคำทำนายเลขศาสตร์ประจำวันของคุณ
                 </h3>
                 <p className="mt-2 max-w-md text-sm leading-relaxed text-[#4B4376]">
-                  หายใจเข้าออกลึก ๆ หนึ่งครั้ง แล้วกด “หมุนวงล้อ / เขย่าเซียมซี” จากนั้นกดหยุดเมื่อใจนิ่ง
+                  หายใจเข้าออกลึก ๆ หนึ่งครั้ง แล้วกด “กดหมุนวงล้อ” เพื่อให้วงล้อหมุนต่อเนื่อง จากนั้นกด “กดหยุดวงล้อ” เมื่อใจนิ่ง
                   เพื่อดูรายละเอียดครบทั้ง 4 ด้าน: ภาพรวม/การงาน, การเงิน, ความรัก และสุขภาพ
                 </p>
                 <div className="mt-6 flex flex-wrap justify-center gap-3 text-xs text-[#6E5C91]">
@@ -419,3 +521,4 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
     </section>
   );
 };
+

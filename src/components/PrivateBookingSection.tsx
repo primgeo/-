@@ -1,12 +1,36 @@
-import React, { useState } from 'react';
-import { Calendar, Check, Clock, Coins, PhoneCall, X } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Calendar,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Coins,
+  Crown,
+  Gift,
+  Lock,
+  PhoneCall,
+  RefreshCw,
+  Upload,
+  X,
+} from 'lucide-react';
 import { PRIVATE_PACKAGES } from '../data/catalogData';
-import { MembershipTier, PrivatePackage } from '../types/jitdermtae';
+import { readFileAsDataUrl } from '../services/imageStore';
+import {
+  BookingAvailabilityDay,
+  BookingAvailabilityResponse,
+  MemberProfile,
+  MembershipTier,
+  PrivatePackage,
+} from '../types/jitdermtae';
 import { PaymentInfoCard } from './PaymentInfoCard';
 
 interface PrivateBookingSectionProps {
   availablePoints: number;
   membershipTierId: MembershipTier['id'];
+  member?: MemberProfile | null;
+  refreshTrigger?: number;
+  onRefreshMemberProfile?: (email: string) => void | Promise<void>;
   onBookingConfirmed: (
     pkg: PrivatePackage,
     customerName: string,
@@ -16,24 +40,187 @@ interface PrivateBookingSectionProps {
   ) => void;
 }
 
+const THAI_MONTH_FULL = [
+  'มกราคม',
+  'กุมภาพันธ์',
+  'มีนาคม',
+  'เมษายน',
+  'พฤษภาคม',
+  'มิถุนายน',
+  'กรกฎาคม',
+  'สิงหาคม',
+  'กันยายน',
+  'ตุลาคม',
+  'พฤศจิกายน',
+  'ธันวาคม',
+];
+
+const WEEKDAY_SHORT = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+
+function getCurrentBangkokYearMonth(): { year: number; month: number; todayKey: string } {
+  const bkk = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const year = bkk.getUTCFullYear();
+  const month = bkk.getUTCMonth() + 1;
+  const day = bkk.getUTCDate();
+  return {
+    year,
+    month,
+    todayKey: `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+  };
+}
+
+function formatYearMonthKey(year: number, month: number): string {
+  return `${year}-${String(month).padStart(2, '0')}`;
+}
+
+function formatThaiDateReadable(dateKey: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return dateKey;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  return `${d} ${THAI_MONTH_FULL[(m || 1) - 1] ?? ''} ${y + 543}`;
+}
+
 export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
   availablePoints,
   membershipTierId,
+  member = null,
+  refreshTrigger = 0,
+  onRefreshMemberProfile,
   onBookingConfirmed,
 }) => {
+  const initialDate = useMemo(() => getCurrentBangkokYearMonth(), []);
+  const [viewYear, setViewYear] = useState(initialDate.year);
+  const [viewMonth, setViewMonth] = useState(initialDate.month);
+  const [availability, setAvailability] = useState<BookingAvailabilityResponse | null>(null);
+  const [loadingSchedule, setLoadingSchedule] = useState(false);
+
   const [selectedPkg, setSelectedPkg] = useState<PrivatePackage | null>(null);
   const [name, setName] = useState('');
   const [contactInfo, setContactInfo] = useState('');
-  const [preferredDate, setPreferredDate] = useState('');
-  const [preferredSlot, setPreferredSlot] = useState('10:00 – 11:30 น.');
+  const [preferredDate, setPreferredDate] = useState(initialDate.todayKey);
+  const [preferredSlot, setPreferredSlot] = useState('');
   const [topic, setTopic] = useState('');
+  const [paymentNote, setPaymentNote] = useState('');
+  const [slipImageDataUrl, setSlipImageDataUrl] = useState('');
   const [usePoints, setUsePoints] = useState(false);
+  const [useFreeQuota, setUseFreeQuota] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [confirmedInfo, setConfirmedInfo] = useState<{
     ref: string;
     finalPrice: number;
+    preferredDate: string;
+    preferredSlot: string;
+    usedFreeQuota?: boolean;
+    freeTotal?: number;
+    freeUsed?: number;
+    freeRemaining?: number;
   } | null>(null);
+
+  const defaultFreeTotal =
+    membershipTierId === 'vip-lifetime' ? 3 : membershipTierId === 'vip-yearly' ? 1 : 0;
+  const freeQuotaTotal = member?.freePrivateReadingTotal ?? defaultFreeTotal;
+  const freeQuotaUsed = member?.freePrivateReadingUsed ?? 0;
+  const freeQuotaRemaining =
+    member?.freePrivateReadingRemaining ?? Math.max(0, freeQuotaTotal - freeQuotaUsed);
+
+  useEffect(() => {
+    if (member) {
+      setName((prev) => prev || member.name);
+      setContactInfo((prev) => prev || (member.contactChannel !== '-' ? member.contactChannel : ''));
+    }
+  }, [member]);
+
+  const viewYearMonth = formatYearMonthKey(viewYear, viewMonth);
+
+  const fetchAvailability = useCallback(async (ym: string) => {
+    setLoadingSchedule(true);
+    try {
+      const res = await fetch(`/api/booking-availability?month=${encodeURIComponent(ym)}`);
+      if (!res.ok) return;
+      const data = (await res.json()) as BookingAvailabilityResponse;
+      setAvailability(data);
+    } catch {
+      // Non-blocking fallback
+    } finally {
+      setLoadingSchedule(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchAvailability(viewYearMonth);
+  }, [viewYearMonth, refreshTrigger, fetchAvailability]);
+
+  // Keep live schedule synced every 45 seconds so changes from teacher's phone appear automatically
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      void fetchAvailability(viewYearMonth);
+    }, 45_000);
+    return () => window.clearInterval(id);
+  }, [viewYearMonth, fetchAvailability]);
+
+  const todayDateKey = availability?.todayDateKey || initialDate.todayKey;
+
+  const selectedDayInfo: BookingAvailabilityDay | null = useMemo(() => {
+    if (!availability || !preferredDate) return null;
+    return availability.days[preferredDate] ?? null;
+  }, [availability, preferredDate]);
+
+  // Keep preferredSlot synced to an actually available slot when the selected date changes or refreshes
+  useEffect(() => {
+    if (!selectedDayInfo) return;
+    const stillAvailable = selectedDayInfo.slots.some(
+      (s) => s.slot === preferredSlot && s.status === 'available',
+    );
+    if (!stillAvailable) {
+      const firstAvail = selectedDayInfo.slots.find((s) => s.status === 'available');
+      setPreferredSlot(firstAvail ? firstAvail.slot : '');
+    }
+  }, [selectedDayInfo, preferredSlot]);
+
+  // Auto-select first open day with available slots if today has none on initial load
+  useEffect(() => {
+    if (!availability) return;
+    const current = availability.days[preferredDate];
+    if (current && !current.isPast && current.availableCount > 0) return;
+    const sortedKeys = Object.keys(availability.days).sort();
+    const firstOpenKey = sortedKeys.find((k) => {
+      const d = availability.days[k];
+      return d && !d.isPast && d.availableCount > 0;
+    });
+    if (firstOpenKey && (!current || current.isPast)) {
+      setPreferredDate(firstOpenKey);
+    }
+  }, [availability]);
+
+  const calendarCells = useMemo(() => {
+    const firstWeekday = new Date(Date.UTC(viewYear, viewMonth - 1, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(viewYear, viewMonth, 0)).getUTCDate();
+    const cells: Array<{ day: number | null; dateKey: string | null }> = [];
+    for (let i = 0; i < firstWeekday; i++) {
+      cells.push({ day: null, dateKey: null });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      cells.push({
+        day: d,
+        dateKey: `${viewYear}-${String(viewMonth).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
+      });
+    }
+    return cells;
+  }, [viewYear, viewMonth]);
+
+  const handleShiftMonth = (delta: number) => {
+    let nextM = viewMonth + delta;
+    let nextY = viewYear;
+    if (nextM < 1) {
+      nextM = 12;
+      nextY -= 1;
+    } else if (nextM > 12) {
+      nextM = 1;
+      nextY += 1;
+    }
+    setViewYear(nextY);
+    setViewMonth(nextM);
+  };
 
   const vipRate =
     membershipTierId === 'vip-lifetime'
@@ -49,34 +236,68 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
     setFormError('');
     setConfirmedInfo(null);
     setUsePoints(false);
+    setUseFreeQuota(
+      Boolean(member?.email && freeQuotaRemaining > 0 && pkg.id === 'private-jitdermtae-basic'),
+    );
+    setSlipImageDataUrl('');
+    setPaymentNote('');
+    void fetchAvailability(viewYearMonth);
   };
 
   const closeModal = () => {
     setSelectedPkg(null);
     setFormError('');
     setUsePoints(false);
+    setUseFreeQuota(false);
   };
 
-  const modalVipDiscount = selectedPkg ? Math.round(selectedPkg.price * vipRate) : 0;
+  const handleSlipFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2_000_000) {
+      setFormError('กรุณาเลือกไฟล์ภาพสลิปขนาดไม่เกิน 2MB');
+      e.target.value = '';
+      return;
+    }
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      setSlipImageDataUrl(dataUrl);
+      setFormError('');
+    } catch {
+      setFormError('ไม่สามารถอ่านไฟล์ภาพสลิปได้');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const canApplyFreeQuota = Boolean(member?.email && freeQuotaRemaining > 0);
+  const effectiveUseFreeQuota = canApplyFreeQuota && useFreeQuota;
+  const modalVipDiscount = selectedPkg
+    ? effectiveUseFreeQuota
+      ? selectedPkg.price
+      : Math.round(selectedPkg.price * vipRate)
+    : 0;
   const modalAfterVip = selectedPkg ? Math.max(0, selectedPkg.price - modalVipDiscount) : 0;
-  const maxRedeemablePoints = Math.min(
-    Math.floor(availablePoints / 100) * 100,
-    modalAfterVip * 100,
-  );
-  const modalPointsDiscount = usePoints ? Math.floor(maxRedeemablePoints / 100) : 0;
-  const modalFinalPrice = Math.max(0, modalAfterVip - modalPointsDiscount);
+  const maxRedeemablePoints = effectiveUseFreeQuota
+    ? 0
+    : Math.min(Math.floor(availablePoints / 100) * 100, modalAfterVip * 100);
+  const modalPointsDiscount =
+    !effectiveUseFreeQuota && usePoints ? Math.floor(maxRedeemablePoints / 100) : 0;
+  const modalFinalPrice = effectiveUseFreeQuota
+    ? 0
+    : Math.max(0, modalAfterVip - modalPointsDiscount);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPkg) return;
-    if (!name.trim() || !contactInfo.trim() || !preferredDate) {
-      setFormError('กรุณากรอกชื่อ ช่องทางติดต่อ (เบอร์โทร หรือ LINE ID) และวันที่สะดวก');
+    if (!name.trim() || !contactInfo.trim() || !preferredDate || !preferredSlot) {
+      setFormError('กรุณากรอกชื่อ ช่องทางติดต่อ และเลือกวันที่กับช่วงเวลาที่ว่างอยู่ค่ะ');
       return;
     }
 
     setSubmitting(true);
     setFormError('');
-    const pointsUsed = usePoints ? maxRedeemablePoints : 0;
+    const pointsUsed = !effectiveUseFreeQuota && usePoints ? maxRedeemablePoints : 0;
 
     try {
       const res = await fetch('/api/bookings', {
@@ -88,9 +309,13 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
           duration: selectedPkg.duration,
           customerName: name.trim(),
           customerContact: contactInfo.trim(),
+          memberEmail: member?.email,
+          useFreeQuota: effectiveUseFreeQuota,
           preferredDate,
           preferredSlot,
           topic: topic.trim(),
+          paymentNote: paymentNote.trim(),
+          slipImageDataUrl: effectiveUseFreeQuota ? undefined : slipImageDataUrl || undefined,
           originalPrice: selectedPkg.price,
           vipDiscount: modalVipDiscount,
           pointsUsed,
@@ -99,21 +324,44 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
       const data = (await res.json()) as {
         bookingRef?: string;
         finalPrice?: number;
+        preferredDate?: string;
+        preferredSlot?: string;
+        usedFreeQuota?: boolean;
+        freePrivateReadingTotal?: number;
+        freePrivateReadingUsed?: number;
+        freePrivateReadingRemaining?: number;
         error?: string;
       };
       if (!res.ok || !data.bookingRef) {
         setFormError(data.error || 'ไม่สามารถส่งคำขอจองคิวได้ กรุณาลองใหม่');
+        void fetchAvailability(viewYearMonth);
         return;
       }
 
       const finalPaid = data.finalPrice ?? modalFinalPrice;
-      setConfirmedInfo({ ref: data.bookingRef, finalPrice: finalPaid });
+      const bookedDate = data.preferredDate || preferredDate;
+      const bookedSlot = data.preferredSlot || preferredSlot;
+      setConfirmedInfo({
+        ref: data.bookingRef,
+        finalPrice: finalPaid,
+        preferredDate: bookedDate,
+        preferredSlot: bookedSlot,
+        usedFreeQuota: Boolean(data.usedFreeQuota),
+        freeTotal: data.freePrivateReadingTotal,
+        freeUsed: data.freePrivateReadingUsed,
+        freeRemaining: data.freePrivateReadingRemaining,
+      });
       onBookingConfirmed(selectedPkg, name.trim(), pointsUsed, finalPaid, data.bookingRef);
-      setName('');
-      setContactInfo('');
-      setPreferredDate('');
+      if (member?.email && onRefreshMemberProfile) {
+        void onRefreshMemberProfile(member.email);
+      }
       setTopic('');
+      setPaymentNote('');
+      setSlipImageDataUrl('');
       setUsePoints(false);
+      setUseFreeQuota(false);
+      // Immediately refresh live availability so the booked slot turns into "มีผู้จองแล้ว"
+      void fetchAvailability(viewYearMonth);
     } catch {
       setFormError('ไม่สามารถเชื่อมต่อระบบจองคิวได้ กรุณาลองใหม่อีกครั้ง');
     } finally {
@@ -121,20 +369,292 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
     }
   };
 
+  const renderLiveCalendarAndSlots = (compact?: boolean) => (
+    <div
+      className={`rounded-2xl border border-[#D8D4F0] bg-white ${
+        compact ? 'p-4' : 'p-5 sm:p-6'
+      }`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-xs font-bold text-[#3948B3]">
+            ตารางวันและเวลาที่อาจารย์เปิดรับจอง (อัปเดตสดแบบเรียลไทม์)
+          </p>
+          <p className="mt-0.5 text-[11px] text-[#5B5385]">
+            แตะเลือกวันที่ต้องการ เพื่อตรวจสอบช่วงเวลาที่ว่างและช่วงเวลาที่มีผู้จองแล้ว
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => fetchAvailability(viewYearMonth)}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D4CCF2] bg-[#FAF8FF] px-2.5 text-[11px] font-semibold text-[#3948B3] hover:bg-[#EFEAFD]"
+        >
+          <RefreshCw className={`h-3 w-3 ${loadingSchedule ? 'animate-spin' : ''}`} />
+          <span>อัปเดตล่าสุด</span>
+        </button>
+      </div>
+
+      {/* Month navigation */}
+      <div className="mt-3 flex items-center justify-between rounded-xl border border-[#ECE8F9] bg-[#F8F6FE] px-3 py-2">
+        <button
+          type="button"
+          onClick={() => handleShiftMonth(-1)}
+          aria-label="เดือนก่อนหน้า"
+          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#382F70] shadow-2xs hover:bg-[#EFEAFD]"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <span className="font-display text-sm font-bold text-[#1F1947]">
+          {THAI_MONTH_FULL[viewMonth - 1]} {viewYear + 543}
+        </span>
+        <button
+          type="button"
+          onClick={() => handleShiftMonth(1)}
+          aria-label="เดือนถัดไป"
+          className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[#382F70] shadow-2xs hover:bg-[#EFEAFD]"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
+
+      {/* Legend */}
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#554D80]">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A]" />
+          ว่างพร้อมจอง
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#D97706]" />
+          เต็มแล้ว (มีผู้จองครบ)
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2.5 w-2.5 rounded-full bg-[#CBD5E1]" />
+          ปิดรับจอง / ติดสอน
+        </span>
+      </div>
+
+      {/* Calendar Grid */}
+      <div className="mt-3 grid grid-cols-7 gap-1 text-center">
+        {WEEKDAY_SHORT.map((wd) => (
+          <div key={wd} className="pb-1 text-[11px] font-semibold text-[#6E649B]">
+            {wd}
+          </div>
+        ))}
+
+        {calendarCells.map((cell, idx) => {
+          if (cell.day === null || !cell.dateKey) {
+            return <div key={`empty-${idx}`} className="h-11 rounded-lg" />;
+          }
+          const dayData = availability?.days[cell.dateKey];
+          const isPast = cell.dateKey < todayDateKey;
+          const isSelected = preferredDate === cell.dateKey;
+          const isToday = cell.dateKey === todayDateKey;
+          const isOpen = Boolean(dayData?.isDayOpen);
+          const availCount = dayData?.availableCount ?? 0;
+          const bookedCount = dayData?.bookedCount ?? 0;
+          const isFullBooked = isOpen && availCount === 0 && bookedCount > 0;
+
+          let toneClass =
+            'border-[#E7E3F7] bg-[#F8F7FC] text-[#9A92BA]';
+          if (!isPast) {
+            if (isOpen && availCount > 0) {
+              toneClass =
+                'border-[#BCE5CB] bg-[#F2FCF5] text-[#14532D] hover:border-[#16A34A]';
+            } else if (isFullBooked) {
+              toneClass =
+                'border-[#F5D08A] bg-[#FFFBEB] text-[#92400E] hover:border-[#D97706]';
+            } else {
+              toneClass =
+                'border-[#E2E8F0] bg-[#F1F5F9] text-[#64748B] hover:border-[#CBD5E1]';
+            }
+          }
+
+          return (
+            <button
+              key={cell.dateKey}
+              type="button"
+              disabled={isPast}
+              onClick={() => setPreferredDate(cell.dateKey!)}
+              className={`relative flex h-11 flex-col items-center justify-center rounded-xl border text-xs font-semibold tabular-nums transition-all disabled:cursor-not-allowed disabled:opacity-45 ${toneClass} ${
+                isSelected ? 'ring-2 ring-[#4C1D95] ring-offset-1 shadow-xs' : ''
+              }`}
+            >
+              <span className={isToday ? 'underline decoration-[#A83BB6] underline-offset-2' : ''}>
+                {cell.day}
+              </span>
+              {!isPast && dayData && (
+                <span className="mt-0.5 text-[9px] font-bold leading-none">
+                  {isOpen && availCount > 0
+                    ? `ว่าง ${availCount}`
+                    : isFullBooked
+                      ? 'เต็ม'
+                      : 'ปิด'}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Selected Day Time Slots */}
+      <div className="mt-4 border-t border-[#ECE8F9] pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-bold text-[#1F1947]">
+            ช่วงเวลาของวันที่ {formatThaiDateReadable(preferredDate)}
+          </p>
+          {selectedDayInfo && (
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                selectedDayInfo.availableCount > 0
+                  ? 'bg-[#DCFCE7] text-[#166534]'
+                  : selectedDayInfo.bookedCount > 0 && selectedDayInfo.isDayOpen
+                    ? 'bg-[#FEF3C7] text-[#92400E]'
+                    : 'bg-[#E2E8F0] text-[#475569]'
+              }`}
+            >
+              {selectedDayInfo.availableCount > 0
+                ? `เปิดรับจอง · ว่าง ${selectedDayInfo.availableCount}/${selectedDayInfo.totalSlots} รอบ`
+                : selectedDayInfo.note || 'ไม่มีช่วงเวลาว่าง'}
+            </span>
+          )}
+        </div>
+
+        {selectedDayInfo && !selectedDayInfo.isDayOpen && selectedDayInfo.note && (
+          <div className="mt-2.5 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-medium text-[#475569]">
+            หมายเหตุจากอาจารย์: <strong>{selectedDayInfo.note}</strong> — กรุณาเลือกวันสีเขียวที่เปิดรับจองค่ะ
+          </div>
+        )}
+
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {(selectedDayInfo?.slots ?? []).map((slotObj) => {
+            const isAvailable = slotObj.status === 'available';
+            const isBooked =
+              slotObj.status === 'booked' || slotObj.status === 'pending_booked';
+            const isPicked = isAvailable && preferredSlot === slotObj.slot;
+
+            return (
+              <button
+                key={slotObj.slot}
+                type="button"
+                disabled={!isAvailable}
+                onClick={() => {
+                  if (isAvailable) setPreferredSlot(slotObj.slot);
+                }}
+                className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left transition-all ${
+                  isPicked
+                    ? 'border-[#4C1D95] bg-[#4C1D95] text-white shadow-sm'
+                    : isAvailable
+                      ? 'border-[#BCE5CB] bg-[#F3FCF6] text-[#14532D] hover:border-[#16A34A] hover:bg-[#E7F9ED]'
+                      : isBooked
+                        ? 'cursor-not-allowed border-[#F5D08A] bg-[#FFFBEB] text-[#92400E]'
+                        : 'cursor-not-allowed border-[#E2E8F0] bg-[#F1F5F9] text-[#64748B]'
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="font-display text-xs font-bold tabular-nums">{slotObj.slot}</p>
+                  <p
+                    className={`mt-0.5 text-[11px] ${
+                      isPicked
+                        ? 'text-[#FCE8A6]'
+                        : isAvailable
+                          ? 'text-[#166534]'
+                          : isBooked
+                            ? 'text-[#B45309] font-semibold'
+                            : 'text-[#64748B]'
+                    }`}
+                  >
+                    {isPicked ? 'เลือกเวลานี้แล้ว ✓' : slotObj.label}
+                  </p>
+                </div>
+
+                {isPicked ? (
+                  <Check className="h-4 w-4 shrink-0 text-[#FCE8A6]" />
+                ) : isAvailable ? (
+                  <Clock className="h-4 w-4 shrink-0 text-[#16A34A]" />
+                ) : (
+                  <Lock className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+
   return (
-    <section id="private-reading" className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16">
+    <section
+      id="private-reading"
+      className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16"
+    >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <div className="max-w-2xl">
           <p className="text-sm font-semibold text-[#3948B3]">
-            สนทนาแบบส่วนตัว 1 ต่อ 1 · เก็บความลับทุกประเด็นอย่างเคร่งครัด
+            สนทนาแบบส่วนตัว 1 ต่อ 1 · ตรวจสอบคิวว่าง-คิวจองแล้วแบบเรียลไทม์
           </p>
           <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
             ดูดวงส่วนตัว กับอาจารย์
           </h2>
           <p className="mt-2 text-base text-[#4B4376]">
-            พื้นที่ปลอดภัยสำหรับการพูดคุยเจาะลึกสถานการณ์ชีวิต พร้อมแนวทางปรับมุมมองใจให้กลับมาสงบและชัดเจน (สามารถใช้แต้มสะสม 100 แต้ม = 1 บาท เป็นส่วนลดเพิ่มเติมได้)
+            เลือกดูวันและเวลาที่อาจารย์เปิดรับจองด้านล่างได้ทันที ช่วงเวลาที่มีผู้จองและชำระเงินแล้วระบบจะล็อกแสดงว่า{' '}
+            <strong>“มีผู้จองแล้ว”</strong> อัตโนมัติ (สามารถใช้แต้มสะสม 100 แต้ม = 1 บาท เป็นส่วนลดเพิ่มเติมได้)
           </p>
         </div>
+
+        {/* VIP Free Private Consultation Quota Tracker Banner */}
+        {freeQuotaTotal > 0 && (
+          <div className="prism-dark-surface mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#8FD4DD]/40 p-5 text-white shadow-sm">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/15 text-[#FCE8A6]">
+                <Crown className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-[#9EE8F0]">
+                  สิทธิ์ดูดวงส่วนตัวไพ่จิตเดิมแท้ฟรี ·{' '}
+                  {membershipTierId === 'vip-lifetime' ? 'VIP ตลอดชีพ (ฟรี 3 ครั้ง)' : 'VIP รายปี (ฟรี 1 ครั้ง)'}
+                </p>
+                <p className="mt-1 font-display text-base font-bold text-white">
+                  ใช้สิทธิ์ไปแล้ว{' '}
+                  <span className="tabular-nums text-[#FCE8A6]">
+                    {freeQuotaUsed} / {freeQuotaTotal}
+                  </span>{' '}
+                  ครั้ง · คงเหลือสิทธิ์ฟรี{' '}
+                  <span className="tabular-nums text-[#7AE8E0]">
+                    {freeQuotaRemaining} ครั้ง
+                  </span>
+                </p>
+                <p className="mt-1 text-xs text-white/80">
+                  {freeQuotaRemaining > 0
+                    ? 'เลือกวัน-เวลาที่ว่างด้านล่าง แล้วกดจองแพ็กเกจ “ดูดวงพื้นฐานด้วยไพ่จิตเดิมแท้” เพื่อใช้สิทธิ์ฟรี 0 บาท ระบบจะบันทึกจำนวนสิทธิ์ที่เหลือให้อัตโนมัติค่ะ'
+                    : 'คุณใช้สิทธิ์ดูดวงส่วนตัวฟรีครบตามรอบสมาชิกแล้ว ยังสามารถจองเพิ่มด้วยส่วนลด VIP สูงสุดได้ตลอดค่ะ'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {Array.from({ length: freeQuotaTotal }).map((_, i) => {
+                const isUsed = i < freeQuotaUsed;
+                return (
+                  <div
+                    key={i}
+                    className={`flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
+                      isUsed
+                        ? 'border-white/20 bg-white/10 text-white/60 line-through'
+                        : 'border-[#FCE8A6]/60 bg-[#FCE8A6]/15 text-[#FCE8A6]'
+                    }`}
+                  >
+                    <Gift className="h-3.5 w-3.5" />
+                    <span>ครั้งที่ {i + 1}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Live Availability Preview Calendar right on the section */}
+        <div className="mt-7">{renderLiveCalendarAndSlots(false)}</div>
 
         <div className="mt-9 grid gap-6 lg:grid-cols-3">
           {PRIVATE_PACKAGES.map((pkg) => (
@@ -201,7 +721,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                 </ul>
               </div>
 
-              <div className="mt-7 pt-5 border-t border-current/10">
+              <div className="mt-7 border-t border-current/10 pt-5">
                 <div className="flex items-baseline justify-between">
                   <span
                     className={`text-xs ${pkg.recommended ? 'text-white/75' : 'text-[#645382]'}`}
@@ -227,7 +747,11 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   }`}
                 >
                   <Calendar className="h-4 w-4" />
-                  <span>จองคิวดูดวงส่วนตัว</span>
+                  <span>
+                    {preferredSlot
+                      ? `จองคิว (${preferredSlot})`
+                      : 'เลือกวัน-เวลาและจองคิว'}
+                  </span>
                 </button>
               </div>
             </article>
@@ -241,9 +765,9 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
           role="dialog"
           aria-modal="true"
           aria-labelledby="booking-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A0D30]/60 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#1A0D30]/60 p-3 sm:p-4 backdrop-blur-xs"
         >
-          <div className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#DFD2F7] bg-white p-6 shadow-xl sm:p-7">
+          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#DFD2F7] bg-white p-5 shadow-xl sm:p-7">
             <div className="flex items-start justify-between gap-4 border-b border-[#EFEAF9] pb-4">
               <div>
                 <p className="text-xs font-medium text-[#6D28D9]">จองคิวดูดวงส่วนตัวกับอาจารย์</p>
@@ -270,7 +794,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   <Check className="h-6 w-6" />
                 </div>
                 <h4 className="mt-4 text-lg font-bold text-[#241442]">
-                  ส่งคำขอจองคิวเรียบร้อยแล้ว
+                  ล็อกคิวและส่งคำขอจองเรียบร้อยแล้วค่ะ
                 </h4>
                 <p className="mt-1 text-sm text-[#59487A]">
                   รหัสอ้างอิงการจอง:{' '}
@@ -278,16 +802,43 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                     {confirmedInfo.ref}
                   </span>
                 </p>
-                <p className="mt-1 text-xs font-semibold tabular-nums text-[#241442]">
-                  ยอดค่าครูสุทธิ: ฿{confirmedInfo.finalPrice.toLocaleString('th-TH')}
-                </p>
-                <p className="mt-2 text-xs leading-relaxed text-[#645382]">
-                  สามารถโอนค่าครูผ่านบัญชีธนาคารไทยพาณิชย์หรือสแกน QR พร้อมเพย์ด้านล่าง แล้วแจ้งรหัสจอง{' '}
-                  <strong className="text-[#4C1D95]">{confirmedInfo.ref}</strong> ทาง LINE เพื่อให้ทีมงานยืนยันตารางเวลา
-                </p>
-                <div className="mt-4 text-left">
-                  <PaymentInfoCard amount={confirmedInfo.finalPrice} compact />
+                <div className="mx-auto mt-3 max-w-sm rounded-xl border border-[#BCE5CB] bg-[#F2FCF5] px-4 py-3 text-xs text-[#14532D]">
+                  <p className="font-bold">
+                    วันนัด: {formatThaiDateReadable(confirmedInfo.preferredDate)}
+                  </p>
+                  <p className="mt-0.5 font-semibold">
+                    เวลา: {confirmedInfo.preferredSlot} (ระบบล็อกเวลานี้ให้คุณแล้ว)
+                  </p>
+                  <p className="mt-1 tabular-nums">
+                    ยอดค่าครูสุทธิ:{' '}
+                    <strong>
+                      {confirmedInfo.usedFreeQuota
+                        ? '฿0 (ใช้สิทธิ์ดูดวงส่วนตัวฟรี VIP)'
+                        : `฿${confirmedInfo.finalPrice.toLocaleString('th-TH')}`}
+                    </strong>
+                  </p>
+                  {confirmedInfo.usedFreeQuota && typeof confirmedInfo.freeTotal === 'number' && (
+                    <p className="mt-1 font-semibold text-[#166534]">
+                      บันทึกสิทธิ์ฟรีในระบบแล้ว: ใช้ไป {confirmedInfo.freeUsed}/{confirmedInfo.freeTotal} ครั้ง · คงเหลือ {confirmedInfo.freeRemaining} ครั้ง
+                    </p>
+                  )}
                 </div>
+                {!confirmedInfo.usedFreeQuota && confirmedInfo.finalPrice > 0 ? (
+                  <>
+                    <p className="mt-3 text-xs leading-relaxed text-[#645382]">
+                      หากยังไม่ได้แนบสลิปโอนเงิน สามารถโอนผ่านบัญชีไทยพาณิชย์/QR ด้านล่างแล้วแจ้งรหัสจอง{' '}
+                      <strong className="text-[#4C1D95]">{confirmedInfo.ref}</strong> ทาง LINE เพื่อยืนยันคิวค่ะ
+                    </p>
+                    <div className="mt-4 text-left">
+                      <PaymentInfoCard amount={confirmedInfo.finalPrice} compact />
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-3 text-xs leading-relaxed text-[#59487A]">
+                    ระบบบันทึกการใช้สิทธิ์ดูดวงส่วนตัวฟรีของคุณเรียบร้อยแล้วค่ะ สามารถทักยืนยันเวลานัดเพิ่มเติมได้ที่ไลน์แอด{' '}
+                    <strong className="text-[#4C1D95]">@jitdermtae</strong>
+                  </p>
+                )}
                 <button
                   type="button"
                   onClick={closeModal}
@@ -297,59 +848,35 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-                <div>
-                  <label className="block text-xs font-medium text-[#3B1F6B]">
-                    ชื่อ-นามสกุล หรือ ชื่อเล่น *
-                  </label>
-                  <input
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="เช่น คุณพลอยใส"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-[#3B1F6B]">
-                    เบอร์โทรศัพท์ หรือ LINE ID *
-                  </label>
-                  <input
-                    type="text"
-                    value={contactInfo}
-                    onChange={(e) => setContactInfo(e.target.value)}
-                    placeholder="เช่น 08x-xxx-xxxx หรือ @lineid"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
-                  />
-                </div>
+              <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+                {/* Live Calendar & Slot Picker inside modal */}
+                {renderLiveCalendarAndSlots(true)}
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-medium text-[#3B1F6B]">
-                      วันที่สะดวก *
+                      ชื่อ-นามสกุล หรือ ชื่อเล่น *
                     </label>
                     <input
-                      type="date"
-                      value={preferredDate}
-                      onChange={(e) => setPreferredDate(e.target.value)}
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="เช่น คุณพลอยใส"
                       className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                     />
                   </div>
+
                   <div>
                     <label className="block text-xs font-medium text-[#3B1F6B]">
-                      ช่วงเวลาที่สะดวก
+                      เบอร์โทรศัพท์ หรือ LINE ID *
                     </label>
-                    <select
-                      value={preferredSlot}
-                      onChange={(e) => setPreferredSlot(e.target.value)}
+                    <input
+                      type="text"
+                      value={contactInfo}
+                      onChange={(e) => setContactInfo(e.target.value)}
+                      placeholder="เช่น 08x-xxx-xxxx หรือ @lineid"
                       className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
-                    >
-                      <option>10:00 – 11:30 น.</option>
-                      <option>13:30 – 15:00 น.</option>
-                      <option>16:00 – 17:30 น.</option>
-                      <option>19:30 – 21:00 น.</option>
-                    </select>
+                    />
                   </div>
                 </div>
 
@@ -358,17 +885,45 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                     หัวข้อที่อยากปรึกษาเพิ่มเติม (ไม่บังคับ)
                   </label>
                   <textarea
-                    rows={3}
+                    rows={2}
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
                     placeholder="เช่น การตัดสินใจเปลี่ยนงาน ความสัมพันธ์ หรือวันเดือนปีเกิดและเวลาเกิด"
-                    className="mt-1.5 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] p-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] p-3 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                   />
                 </div>
 
-                {/* Points Redemption (100 points = 1 baht) & VIP Summary */}
-                <div className="rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] p-4 space-y-2.5">
-                  {maxRedeemablePoints >= 100 && (
+                {/* Free VIP Private Reading Quota + Points Redemption & VIP Summary */}
+                <div className="space-y-2.5 rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] p-4">
+                  {canApplyFreeQuota && (
+                    <label className="flex cursor-pointer items-start justify-between gap-2 rounded-xl border border-[#8FD4DD] bg-[#EAF8FA] p-3 text-xs">
+                      <span className="flex items-start gap-2 font-semibold text-[#16515D]">
+                        <input
+                          type="checkbox"
+                          checked={useFreeQuota}
+                          onChange={(e) => {
+                            setUseFreeQuota(e.target.checked);
+                            if (e.target.checked) setUsePoints(false);
+                          }}
+                          className="mt-0.5 h-4 w-4 accent-[#248999]"
+                        />
+                        <span>
+                          <span className="inline-flex items-center gap-1">
+                            <Gift className="h-3.5 w-3.5 text-[#248999]" />
+                            ใช้สิทธิ์ดูดวงส่วนตัวฟรีสำหรับสมาชิก VIP (คงเหลือ {freeQuotaRemaining}/{freeQuotaTotal} ครั้ง)
+                          </span>
+                          <span className="mt-0.5 block font-normal text-[#2D6975]">
+                            ระบบจะบันทึกการใช้สิทธิ์ฟรีและคำนวณสิทธิ์คงเหลือให้อัตโนมัติ (ชำระ 0 บาท)
+                          </span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 font-bold tabular-nums text-[#166534]">
+                        ฟรี ฿0
+                      </span>
+                    </label>
+                  )}
+
+                  {!effectiveUseFreeQuota && maxRedeemablePoints >= 100 && (
                     <label className="flex cursor-pointer items-center justify-between gap-2 text-xs">
                       <span className="flex items-center gap-2 font-medium text-[#241442]">
                         <input
@@ -388,20 +943,45 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
 
                   <div className="space-y-1 border-t border-[#E5DDF5] pt-2 text-xs">
                     <div className="flex justify-between text-[#59487A]">
-                      <span>ค่าครูปกติ</span>
-                      <span className="tabular-nums">฿{selectedPkg.price.toLocaleString('th-TH')}</span>
+                      <span>วัน-เวลาที่เลือก</span>
+                      <span className="font-semibold text-[#1F1947]">
+                        {preferredSlot
+                          ? `${formatThaiDateReadable(preferredDate)} · ${preferredSlot}`
+                          : 'กรุณาเลือกช่วงเวลาที่ว่างด้านบน'}
+                      </span>
                     </div>
-                    {modalVipDiscount > 0 && (
-                      <div className="flex justify-between text-[#6D28D9]">
-                        <span>ส่วนลดสมาชิก VIP ({Math.round(vipRate * 100)}%)</span>
-                        <span className="tabular-nums">-฿{modalVipDiscount.toLocaleString('th-TH')}</span>
+                    <div className="flex justify-between text-[#59487A]">
+                      <span>ค่าครูปกติ</span>
+                      <span className="tabular-nums">
+                        ฿{selectedPkg.price.toLocaleString('th-TH')}
+                      </span>
+                    </div>
+                    {effectiveUseFreeQuota ? (
+                      <div className="flex justify-between font-semibold text-[#166534]">
+                        <span>ใช้สิทธิ์ดูดวงส่วนตัวฟรี VIP (ครั้งที่ {freeQuotaUsed + 1}/{freeQuotaTotal})</span>
+                        <span className="tabular-nums">
+                          -฿{selectedPkg.price.toLocaleString('th-TH')}
+                        </span>
                       </div>
-                    )}
-                    {modalPointsDiscount > 0 && (
-                      <div className="flex justify-between text-[#1E6B3C]">
-                        <span>ส่วนลดแต้มสะสม</span>
-                        <span className="tabular-nums">-฿{modalPointsDiscount.toLocaleString('th-TH')}</span>
-                      </div>
+                    ) : (
+                      <>
+                        {modalVipDiscount > 0 && (
+                          <div className="flex justify-between text-[#6D28D9]">
+                            <span>ส่วนลดสมาชิก VIP ({Math.round(vipRate * 100)}%)</span>
+                            <span className="tabular-nums">
+                              -฿{modalVipDiscount.toLocaleString('th-TH')}
+                            </span>
+                          </div>
+                        )}
+                        {modalPointsDiscount > 0 && (
+                          <div className="flex justify-between text-[#1E6B3C]">
+                            <span>ส่วนลดแต้มสะสม</span>
+                            <span className="tabular-nums">
+                              -฿{modalPointsDiscount.toLocaleString('th-TH')}
+                            </span>
+                          </div>
+                        )}
+                      </>
                     )}
                     <div className="flex justify-between pt-1 text-sm font-bold text-[#241442]">
                       <span>ยอดค่าครูสุทธิ</span>
@@ -412,8 +992,42 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   </div>
                 </div>
 
-                {/* SCB Bank & PromptPay QR Payment Info */}
-                <PaymentInfoCard amount={modalFinalPrice} compact />
+                {/* SCB Bank & PromptPay QR Payment Info + Slip Upload (hidden when using VIP free quota) */}
+                {!effectiveUseFreeQuota && (
+                  <>
+                    <PaymentInfoCard amount={modalFinalPrice} compact />
+
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-xs font-medium text-[#3B1F6B]">
+                          วัน-เวลาที่โอนค่าครู (ไม่บังคับ)
+                        </label>
+                        <input
+                          type="text"
+                          value={paymentNote}
+                          onChange={(e) => setPaymentNote(e.target.value)}
+                          placeholder="เช่น โอนแล้ว 14:20 น."
+                          className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-[#3B1F6B]">
+                          แนบสลิปโอนเงิน (เพื่อล็อกคิวทันที)
+                        </label>
+                        <label className="mt-1 flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#BFA8EC] bg-[#FAF8FF] px-3 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC]">
+                          <Upload className="h-3.5 w-3.5" />
+                          <span>{slipImageDataUrl ? 'แนบสลิปแล้ว ✓' : 'เลือกภาพสลิปโอนเงิน'}</span>
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            onChange={handleSlipFile}
+                            className="hidden"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </>
+                )}
 
                 {formError && (
                   <p className="text-xs font-medium text-[#B91C1C]" role="alert">
@@ -431,10 +1045,14 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   </button>
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="h-11 rounded-xl bg-[#F5C542] px-6 text-sm font-semibold text-[#241442] hover:bg-[#EAB62B] disabled:opacity-60"
+                    disabled={submitting || !preferredSlot}
+                    className="h-11 rounded-xl bg-[#F5C542] px-6 text-sm font-semibold text-[#241442] hover:bg-[#EAB62B] disabled:opacity-50"
                   >
-                    {submitting ? 'กำลังส่งคำขอ...' : 'ยืนยันการจองคิว'}
+                    {submitting
+                      ? 'กำลังล็อกคิว...'
+                      : effectiveUseFreeQuota
+                        ? 'ยืนยันจองคิวด้วยสิทธิ์ฟรี (0 บาท)'
+                        : 'ยืนยันการจองคิว'}
                   </button>
                 </div>
               </form>
@@ -445,4 +1063,3 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
     </section>
   );
 };
-

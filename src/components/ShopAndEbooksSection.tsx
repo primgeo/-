@@ -5,12 +5,15 @@ import {
   CheckCircle2,
   Clock,
   Download,
+  PhoneCall,
   Search,
+  ShieldCheck,
   ShoppingBag,
   XCircle,
 } from 'lucide-react';
 import { CARD_SHOP_PRODUCTS, EBOOK_PRODUCTS } from '../data/catalogData';
 import { MembershipTier, OrderLookupResult, ProductItem } from '../types/jitdermtae';
+import { YouTubeReviewCard } from './YouTubeReviewCard';
 
 interface ShopAndEbooksSectionProps {
   onAddToCart: (product: ProductItem) => void;
@@ -302,11 +305,15 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
                 สำรับไพ่คุณภาพงานพิมพ์สะสม · จัดส่งฟรีทั่วประเทศพร้อม Ebook และสิทธิ์เรียนส่วนตัว Online
               </p>
               <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
-                ร้านค้าไพ่จิตเดิมแท้
+                ร้านค้า ไพ่ยิปซี และ ไพ่จิตเดิมแท้
               </h2>
               <p className="mt-2 text-base text-[#4B4376]">
-                เลือกชุดไพ่จริงพร้อม Ebook ครบชุดและคอร์สสอนส่วนตัวผ่าน LINE Call เสียง 3–4 ครั้ง (นัดหมายทาง @jitdermtae)
+                เลือกชุดไพ่จริงพร้อม Ebook ครบชุดและคอร์สสอนส่วนตัวทาง Online แบบเสียง 3–4 ครั้ง (นัดวันเวลาที่สะดวกทางไลน์แอด @jitdermtae)
               </p>
+            </div>
+
+            <div className="mt-7">
+              <YouTubeReviewCard />
             </div>
 
             <div className="mt-9 grid gap-8 lg:grid-cols-2">
@@ -341,6 +348,12 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
                         <h3 className="mt-1 text-xl font-bold text-[#241442]">
                           {deck.title}
                         </h3>
+                        {deck.copyrightNotice && (
+                          <div className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#D4B5F4] bg-[#F5ECFE] px-3 py-1.5 text-xs font-bold text-[#7A23A8]">
+                            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                            <span>{deck.copyrightNotice}</span>
+                          </div>
+                        )}
                         <p className="mt-2 text-sm font-medium leading-relaxed text-[#3B1F6B]">
                           {deck.subtitle}
                         </p>
@@ -356,6 +369,13 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
                             </li>
                           ))}
                         </ul>
+
+                        {deck.contactCallbackNotice && (
+                          <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#F3D999] bg-[#FFFBEB] px-3.5 py-2.5 text-xs leading-relaxed text-[#78350F]">
+                            <PhoneCall className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D97706]" />
+                            <span>{deck.contactCallbackNotice}</span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-[#E5DDF5] pt-5">

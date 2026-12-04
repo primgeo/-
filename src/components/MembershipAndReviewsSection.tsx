@@ -1,15 +1,19 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Gift, Star, Upload, X } from 'lucide-react';
+import { Check, Clock, Gift, Star, Upload, X } from 'lucide-react';
 import { MEMBERSHIP_TIERS } from '../data/catalogData';
 import { readFileAsDataUrl } from '../services/imageStore';
 import { MemberProfile, MembershipTier, ReviewItem } from '../types/jitdermtae';
 import { PaymentInfoCard } from './PaymentInfoCard';
+import { VerifiedReviewsShowcase } from './VerifiedReviewsShowcase';
+import { YouTubeReviewCard } from './YouTubeReviewCard';
 
 interface MembershipAndReviewsSectionProps {
   currentTierId: MembershipTier['id'];
   member: MemberProfile | null;
   capturedRefCode: string;
   reviews: ReviewItem[];
+  myPendingReviews?: ReviewItem[];
+  preselectedReadingType?: string;
   showMembership?: boolean;
   showReviews?: boolean;
   onSelectMembership: (tier: MembershipTier) => void;
@@ -18,7 +22,9 @@ interface MembershipAndReviewsSectionProps {
     paymentCode: string,
     updatedMember: MemberProfile,
   ) => void;
-  onSubmitReview: (review: Omit<ReviewItem, 'id' | 'dateLabel'>) => void;
+  onSubmitReview: (
+    review: Omit<ReviewItem, 'id' | 'dateLabel'>,
+  ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
 }
 
 const TIER_NUMERIC_PRICES: Record<MembershipTier['id'], number> = {
@@ -34,6 +40,8 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
   member,
   capturedRefCode,
   reviews,
+  myPendingReviews = [],
+  preselectedReadingType,
   showMembership = true,
   showReviews = true,
   onSelectMembership,
@@ -46,19 +54,30 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
   const [vipEmail, setVipEmail] = useState('');
   const [vipContact, setVipContact] = useState('');
   const [vipRefCode, setVipRefCode] = useState(capturedRefCode);
-  const [vipBankInfo, setVipBankInfo] = useState('');
+  const [vipPayoutBankName, setVipPayoutBankName] = useState('');
+  const [vipPayoutAccountName, setVipPayoutAccountName] = useState('');
+  const [vipPayoutAccountNumber, setVipPayoutAccountNumber] = useState('');
   const [vipPaymentNote, setVipPaymentNote] = useState('');
   const [vipSlipDataUrl, setVipSlipDataUrl] = useState('');
   const [vipError, setVipError] = useState('');
   const [vipBusy, setVipBusy] = useState(false);
   const [vipSubmittedCode, setVipSubmittedCode] = useState<string | null>(null);
 
+  const isPayingVipTier =
+    payingTier?.id === 'vip-monthly' ||
+    payingTier?.id === 'vip-yearly' ||
+    payingTier?.id === 'vip-lifetime';
+
   useEffect(() => {
     if (member) {
       setVipName((prev) => prev || member.name);
       setVipEmail((prev) => prev || member.email);
       setVipContact((prev) => prev || (member.contactChannel !== '-' ? member.contactChannel : ''));
+      setVipPayoutBankName((prev) => prev || member.payoutBankName || '');
+      setVipPayoutAccountName((prev) => prev || member.payoutAccountName || '');
+      setVipPayoutAccountNumber((prev) => prev || member.payoutAccountNumber || '');
       if (member.referredByCode) setVipRefCode(member.referredByCode);
+      setAuthorName((prev) => prev || member.name);
     }
   }, [member]);
 
@@ -70,11 +89,18 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
 
   const [authorName, setAuthorName] = useState('');
   const [roleOrContext, setRoleOrContext] = useState('');
-  const [readingType, setReadingType] = useState('ไพ่จิตเดิมแท้ 99 ใบ');
+  const [readingType, setReadingType] = useState('ไพ่จิตเดิมแท้ 1 ใบ');
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
   const [submittedNotice, setSubmittedNotice] = useState(false);
+
+  useEffect(() => {
+    if (preselectedReadingType) {
+      setReadingType(preselectedReadingType);
+    }
+  }, [preselectedReadingType]);
 
   const handleTierButtonClick = (tier: MembershipTier) => {
     if (tier.id === 'free') {
@@ -116,6 +142,18 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
       return;
     }
 
+    if (
+      isPayingVipTier &&
+      (!vipPayoutBankName.trim() ||
+        !vipPayoutAccountName.trim() ||
+        !vipPayoutAccountNumber.trim())
+    ) {
+      setVipError(
+        'สำหรับสมาชิก VIP กรุณากรอกข้อมูลบัญชีรับโอนค่าแนะนำ 10% (ชื่อธนาคาร ชื่อบัญชี และเลขที่บัญชี) ให้ครบถ้วนค่ะ',
+      );
+      return;
+    }
+
     setVipBusy(true);
     try {
       const res = await fetch('/api/membership-payments', {
@@ -127,7 +165,9 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
           memberEmail: vipEmail.trim().toLowerCase(),
           memberContact: vipContact.trim(),
           referredByCode: vipRefCode.trim().toUpperCase(),
-          payoutAccountNumber: vipBankInfo.trim(),
+          payoutBankName: isPayingVipTier ? vipPayoutBankName.trim() : '',
+          payoutAccountName: isPayingVipTier ? vipPayoutAccountName.trim() : '',
+          payoutAccountNumber: isPayingVipTier ? vipPayoutAccountNumber.trim() : '',
           paymentNote: vipPaymentNote.trim(),
           slipImageDataUrl: vipSlipDataUrl || undefined,
         }),
@@ -151,28 +191,39 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
     }
   };
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
+  const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authorName.trim() || comment.trim().length < 10) {
       setErrorMsg('กรุณากรอกชื่อและเล่าประสบการณ์อย่างน้อย 10 ตัวอักษร');
       return;
     }
 
-    onSubmitReview({
-      authorName: authorName.trim(),
-      roleOrContext: roleOrContext.trim() || 'สมาชิกชุมชนจิตเดิมแท้',
-      rating,
-      comment: comment.trim(),
-      readingType,
-    });
-
-    setAuthorName('');
-    setRoleOrContext('');
-    setComment('');
-    setRating(5);
     setErrorMsg('');
-    setSubmittedNotice(true);
-    window.setTimeout(() => setSubmittedNotice(false), 4000);
+    setReviewSubmitting(true);
+    try {
+      const result = await onSubmitReview({
+        authorName: authorName.trim(),
+        roleOrContext: roleOrContext.trim() || 'สมาชิกชุมชนจิตเดิมแท้',
+        rating,
+        comment: comment.trim(),
+        readingType,
+      });
+      if (!result.ok) {
+        setErrorMsg(result.error || 'ไม่สามารถส่งรีวิวได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง');
+        return;
+      }
+
+      if (!member?.name) setAuthorName('');
+      setRoleOrContext('');
+      setComment('');
+      setRating(5);
+      setSubmittedNotice(true);
+      window.setTimeout(() => setSubmittedNotice(false), 7000);
+    } catch {
+      setErrorMsg('ไม่สามารถส่งรีวิวได้ กรุณาลองใหม่อีกครั้ง');
+    } finally {
+      setReviewSubmitting(false);
+    }
   };
 
   return (
@@ -428,18 +479,61 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-xs font-medium text-[#3B1F6B]">
-                      บัญชีรับโอนค่าแนะนำ 10% ของคุณ (ธนาคาร + เลขบัญชี — ไม่บังคับ)
-                    </label>
-                    <input
-                      type="text"
-                      value={vipBankInfo}
-                      onChange={(e) => setVipBankInfo(e.target.value)}
-                      placeholder="เช่น กสิกรไทย 123-4-56789-0 (ใส่ภายหลังในบัญชีสมาชิกได้)"
-                      className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
-                    />
-                  </div>
+                  {isPayingVipTier && (
+                    <div className="rounded-xl border border-[#CFC5EF] bg-[#F7F4FE] p-3.5 space-y-3">
+                      <div>
+                        <p className="text-xs font-bold text-[#3B1F6B]">
+                          บัญชีรับโอนค่าแนะนำ 10% ของคุณ (บังคับกรอกสำหรับสมาชิก VIP) *
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-[#5B4B80]">
+                          ใช้สำหรับโอนจ่ายค่าแนะนำ 10% อัตโนมัติทุกวันที่ 10 ของเดือนถัดไป เมื่อยอดสะสมครบ 500 บาท
+                        </p>
+                      </div>
+
+                      <div className="grid gap-2.5 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-medium text-[#3B1F6B]">
+                            ชื่อธนาคาร *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={vipPayoutBankName}
+                            onChange={(e) => setVipPayoutBankName(e.target.value)}
+                            placeholder="เช่น กสิกรไทย / ไทยพาณิชย์ / กรุงไทย"
+                            className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-white px-3 text-xs text-[#241442]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-[#3B1F6B]">
+                            เลขที่บัญชี *
+                          </label>
+                          <input
+                            type="text"
+                            required
+                            value={vipPayoutAccountNumber}
+                            onChange={(e) => setVipPayoutAccountNumber(e.target.value)}
+                            placeholder="เช่น 123-4-56789-0"
+                            className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-white px-3 text-xs tabular-nums text-[#241442]"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-[#3B1F6B]">
+                          ชื่อบัญชีผู้รับโอน (ตรงกับสมุดบัญชี) *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={vipPayoutAccountName}
+                          onChange={(e) => setVipPayoutAccountName(e.target.value)}
+                          placeholder="ชื่อ-นามสกุล เจ้าของบัญชีธนาคาร"
+                          className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-white px-3 text-xs text-[#241442]"
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
@@ -521,6 +615,17 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
             </p>
           </div>
 
+          <div className="mt-7">
+            <YouTubeReviewCard
+              eyebrow="วิดีโอแนะนำ & รีวิวไพ่จิตเดิมแท้จากอาจารย์วนีย์ณัท"
+              title="ชมวิดีโอรีวิวไพ่จิตเดิมแท้ 99 ใบ (ความยาว 5 นาที)"
+              description="รับชมหน้าไพ่จริง โทนสีเอกลักษณ์ และความตั้งใจในการออกแบบสำรับไพ่จิตเดิมแท้ พร้อมอ่านเสียงสะท้อนจากผู้ใช้งานจริงด้านล่างค่ะ"
+            />
+          </div>
+
+          {/* Curated Anonymized 5-Star Private Consultation Reviews Showcase */}
+          <VerifiedReviewsShowcase />
+
           <div className="mt-9 grid items-start gap-8 lg:grid-cols-12">
             {/* Left: Interactive Review Submission Form */}
             <form
@@ -528,8 +633,9 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
               className="rounded-2xl border border-[#E5DDF5] bg-white p-6 sm:p-7 lg:col-span-5"
             >
               <h3 className="text-lg font-bold text-[#241442]">เล่าประสบการณ์ของคุณ</h3>
-              <p className="mt-1 text-xs text-[#645382]">
-                แบ่งปันความรู้สึกจริงหลังใช้งาน รับแต้มสะสมภารกิจรีวิว +30 แต้มทันที
+              <p className="mt-1 text-xs leading-relaxed text-[#645382]">
+                แบ่งปันความรู้สึกจริงหลังใช้งานเพื่อเป็นกำลังใจให้เพื่อนร่วมทาง · รับ{' '}
+                <strong className="text-[#248999]">+30 แต้ม (VIP +60 แต้ม)</strong>
               </p>
 
               <div className="mt-5 space-y-4">
@@ -623,22 +729,66 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                 )}
 
                 {submittedNotice && (
-                  <p className="text-xs font-semibold text-[#1E6B3C]">
-                    ขอบคุณสำหรับรีวิว! บันทึกความคิดเห็นของคุณลงในชุมชนเรียบร้อยแล้ว
+                  <p className="rounded-xl border border-[#CBE7D5] bg-[#E9F9EF] px-3.5 py-2.5 text-xs font-semibold leading-relaxed text-[#1E6B3C]">
+                    ขอบคุณสำหรับรีวิวค่ะ! ระบบได้รับรีวิวของคุณเรียบร้อยแล้ว และจะอัปเดตเข้าระบบพร้อมเพิ่มแต้มสะสมให้ค่ะ
                   </p>
                 )}
 
                 <button
                   type="submit"
-                  className="prism-gradient-btn inline-flex h-11 w-full items-center justify-center rounded-xl px-5 text-sm font-semibold text-white transition-transform hover:scale-[1.01]"
+                  disabled={reviewSubmitting}
+                  className="prism-gradient-btn inline-flex h-11 w-full items-center justify-center rounded-xl px-5 text-sm font-semibold text-white transition-transform hover:scale-[1.01] disabled:opacity-60"
                 >
-                  ส่งรีวิวเข้าสู่ชุมชน
+                  {reviewSubmitting ? 'กำลังส่งรีวิว...' : 'ส่งรีวิว'}
                 </button>
               </div>
             </form>
 
             {/* Right: Reviews List */}
             <div className="space-y-4 lg:col-span-7">
+              {myPendingReviews.length > 0 && (
+                <div className="space-y-3">
+                  {myPendingReviews.map((rev) => (
+                    <article
+                      key={rev.id}
+                      className="rounded-2xl border border-[#F3D999] bg-[#FFFDF5] p-5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h4 className="font-display text-sm font-bold text-[#241442]">
+                              {rev.authorName}
+                            </h4>
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#F3EEFC] px-2.5 py-0.5 text-[11px] font-semibold text-[#5B21B6]">
+                              <Clock className="h-3 w-3" />
+                              ส่งรีวิวแล้ว · กำลังอัปเดตเข้าระบบ
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-[#645382]">
+                            {rev.roleOrContext} · {rev.readingType} · {rev.dateLabel}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3, 4, 5].map((idx) => (
+                            <Star
+                              key={idx}
+                              className={`h-3.5 w-3.5 ${
+                                idx <= rev.rating
+                                  ? 'fill-[#F5C542] text-[#D99B00]'
+                                  : 'text-[#DED5F2]'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                      <p className="mt-2.5 text-sm leading-relaxed text-[#473866]">
+                        “{rev.comment}”
+                      </p>
+                    </article>
+                  ))}
+                </div>
+              )}
+
               {reviews.map((rev) => (
                 <article
                   key={rev.id}
