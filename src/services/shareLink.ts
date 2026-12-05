@@ -1,4 +1,4 @@
-export const DEFAULT_PUBLIC_APP_URL = 'https://jitdermtae.ai.studio';
+export const DEFAULT_PUBLIC_APP_URL = 'https://jitdermtae.com';
 
 let customPublicAppUrl = '';
 
@@ -24,6 +24,7 @@ export function getPublicAppOrigin(): string {
   if (
     origin.startsWith('https://ais-dev-') ||
     origin.startsWith('https://ais-pre-') ||
+    origin.includes('.ai.studio') ||
     origin.includes('localhost') ||
     origin.includes('127.0.0.1')
   ) {
@@ -39,12 +40,11 @@ export function isRunningInDevPreview(): boolean {
 
 export function buildReferralShareUrl(referralCode?: string | null): string {
   const origin = getPublicAppOrigin().replace(/\/+$/, '');
-  const baseUrl = `${origin}/`;
   const cleanedCode = (referralCode || '').trim();
   if (!cleanedCode) {
-    return baseUrl;
+    return origin;
   }
-  return `${baseUrl}?ref=${encodeURIComponent(cleanedCode)}`;
+  return `${origin}/?ref=${encodeURIComponent(cleanedCode)}`;
 }
 
 export function buildLineShareHref(text: string): string {

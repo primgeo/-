@@ -108,9 +108,14 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
     bookingMode: 'open-by-default',
     defaultSlots: [
       '10:00 – 11:30 น.',
-      '13:30 – 15:00 น.',
+      '11:30 – 13:00 น.',
+      '13:00 – 14:30 น.',
+      '14:30 – 16:00 น.',
       '16:00 – 17:30 น.',
-      '19:30 – 21:00 น.',
+      '17:30 – 19:00 น.',
+      '19:00 – 20:30 น.',
+      '20:30 – 22:00 น.',
+      '22:00 – 23:30 น.',
     ],
     closedWeekdays: [],
     dateOverrides: {},
@@ -2111,7 +2116,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                           type="url"
                           value={publicAppUrlInput}
                           onChange={(e) => setPublicAppUrlInput(e.target.value)}
-                          placeholder="เช่น https://ais-pre-xxxx.asia-east1.run.app หรือ https://jitdermtae.com"
+                          placeholder="เช่น https://jitdermtae.com"
                           className="h-10 min-w-[220px] flex-1 rounded-xl border border-[#A7DFBA] bg-white px-3 text-xs text-[#14532D]"
                         />
                         <button

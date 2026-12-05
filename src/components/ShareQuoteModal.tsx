@@ -46,8 +46,7 @@ interface PreparedShareImage {
   dataUrl: string;
 }
 
-const OFFICIAL_WEBSITE_DISPLAY = 'www.jitdermtae.com';
-const OFFICIAL_APP_DISPLAY = 'jitdermtae.ai.studio';
+const OFFICIAL_WEBSITE_DISPLAY = 'jitdermtae.com';
 const OFFICIAL_HASHTAGS = '#ไพ่จิตเดิมแท้ #อาจารย์วนีย์ณัท #จิตเดิมแท้ #ข้อคิดพลังบวก';
 
 function extractShortSentence(text: string): string {
@@ -371,11 +370,11 @@ async function generateBrandedShareCardImage(params: {
     ctx.fillText(line, width / 2, startY + idx * lineHeight);
   });
 
-  // 5) Brand Footer: Website + App Link + Hashtags (always visible even when image is shared alone)
+  // 5) Brand Footer: Official Website + Hashtags (always visible even when image is shared alone)
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 28px "Noto Sans Thai", "Prompt", sans-serif';
+  ctx.font = '700 30px "Noto Sans Thai", "Prompt", sans-serif';
   ctx.fillText(
-    `🌐 ${OFFICIAL_WEBSITE_DISPLAY}   ·   🔗 ${OFFICIAL_APP_DISPLAY}`,
+    `🌐 ${OFFICIAL_WEBSITE_DISPLAY}   ·   เปิดไพ่ฟรีทุกวัน`,
     width / 2,
     height - 122,
   );
@@ -500,7 +499,7 @@ export const ShareQuoteModal: React.FC<ShareQuoteModalProps> = ({
   const { card: activeCard, quote, leadEmoji, accentEmojis, endEmoji } = activeEntry;
   const appShareUrl = buildReferralShareUrl(referralCode);
 
-  const formattedShareText = `${accentEmojis} ข้อคิดพลังบวกจากไพ่จิตเดิมแท้ ใบที่ ${activeCard.id} “${activeCard.thaiName}” ${leadEmoji}\n\n“${quote}” ${endEmoji}\n\n💜 ส่งต่อพลังใจดีๆ จาก ${brandThai} (JITDERMTAE)\n🌐 ${OFFICIAL_WEBSITE_DISPLAY}\n🔗 เปิดไพ่ฟรีได้ที่: ${appShareUrl}\n\n${OFFICIAL_HASHTAGS}`;
+  const formattedShareText = `${accentEmojis} ข้อคิดพลังบวกจากไพ่จิตเดิมแท้ ใบที่ ${activeCard.id} “${activeCard.thaiName}” ${leadEmoji}\n\n“${quote}” ${endEmoji}\n\n💜 ส่งต่อพลังใจดีๆ จาก ${brandThai} (JITDERMTAE)\n🔗 เปิดไพ่ฟรีได้ที่: ${appShareUrl}\n\n${OFFICIAL_HASHTAGS}`;
 
   const lineShareHref = buildLineShareHref(formattedShareText);
   const facebookComposerHref = 'https://www.facebook.com/';

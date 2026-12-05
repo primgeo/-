@@ -242,9 +242,26 @@ export const AdminBookingScheduleTab: React.FC<AdminBookingScheduleTabProps> = (
     });
   };
 
+  const formatSlotLabel = (raw: string): string => {
+    const cleaned = raw.trim();
+    const match = cleaned.match(
+      /^(\d{1,2})[.:](\d{2})\s*[-–—]\s*(\d{1,2})[.:](\d{2})(?:\s*น\.?)?$/,
+    );
+    if (match) {
+      const sh = Number(match[1]);
+      const sm = Number(match[2]);
+      const eh = Number(match[3]);
+      const em = Number(match[4]);
+      if (sh >= 0 && sh <= 23 && sm >= 0 && sm <= 59 && eh >= 0 && eh <= 24 && em >= 0 && em <= 59) {
+        return `${String(sh).padStart(2, '0')}:${String(sm).padStart(2, '0')} – ${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')} น.`;
+      }
+    }
+    return cleaned;
+  };
+
   const handleAddDefaultSlot = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = newSlotInput.trim();
+    const cleaned = formatSlotLabel(newSlotInput);
     if (!cleaned || schedule.defaultSlots.includes(cleaned)) return;
     setNewSlotInput('');
     await onSaveSchedule({

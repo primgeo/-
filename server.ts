@@ -224,12 +224,50 @@ interface ServerStoreData {
   reviews: StoredReview[];
 }
 
-const DEFAULT_BOOKING_SLOTS: string[] = [
+const LEGACY_DEFAULT_BOOKING_SLOTS: string[] = [
   '10:00 – 11:30 น.',
   '13:30 – 15:00 น.',
   '16:00 – 17:30 น.',
   '19:30 – 21:00 น.',
 ];
+
+const DEFAULT_BOOKING_SLOTS: string[] = [
+  '10:00 – 11:30 น.',
+  '11:30 – 13:00 น.',
+  '13:00 – 14:30 น.',
+  '14:30 – 16:00 น.',
+  '16:00 – 17:30 น.',
+  '17:30 – 19:00 น.',
+  '19:00 – 20:30 น.',
+  '20:30 – 22:00 น.',
+  '22:00 – 23:30 น.',
+];
+
+function formatBookingSlotLabel(raw: string): string {
+  const cleaned = raw.trim().slice(0, 60);
+  const match = cleaned.match(
+    /^(\d{1,2})[.:](\d{2})\s*[-–—]\s*(\d{1,2})[.:](\d{2})(?:\s*น\.?)?$/,
+  );
+  if (match) {
+    const sh = Number(match[1]);
+    const sm = Number(match[2]);
+    const eh = Number(match[3]);
+    const em = Number(match[4]);
+    if (sh >= 0 && sh <= 23 && sm >= 0 && sm <= 59 && eh >= 0 && eh <= 24 && em >= 0 && em <= 59) {
+      return `${String(sh).padStart(2, '0')}:${String(sm).padStart(2, '0')} – ${String(eh).padStart(2, '0')}:${String(em).padStart(2, '0')} น.`;
+    }
+  }
+  return cleaned;
+}
+
+function parseSlotStartMinutes(slotLabel: string): number | null {
+  const match = slotLabel.trim().match(/^(\d{1,2})[.:](\d{2})/);
+  if (!match) return null;
+  const h = Number(match[1]);
+  const m = Number(match[2]);
+  if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
 
 function createDefaultBookingSchedule(): StoredBookingSchedule {
   return {
@@ -245,16 +283,21 @@ function normalizeBookingSchedule(raw: unknown): StoredBookingSchedule {
   if (!raw || typeof raw !== 'object') return fallback;
   const obj = raw as Partial<StoredBookingSchedule>;
   const bookingMode = obj.bookingMode === 'open-only' ? 'open-only' : 'open-by-default';
-  const defaultSlots =
+  const rawDefaultSlots =
     Array.isArray(obj.defaultSlots) && obj.defaultSlots.length > 0
       ? Array.from(
           new Set(
             obj.defaultSlots
               .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
-              .map((s) => s.trim().slice(0, 60)),
+              .map((s) => formatBookingSlotLabel(s)),
           ),
         ).slice(0, 12)
       : [...DEFAULT_BOOKING_SLOTS];
+  const isUntouchedLegacyDefault =
+    !obj.updatedAt &&
+    rawDefaultSlots.length === LEGACY_DEFAULT_BOOKING_SLOTS.length &&
+    rawDefaultSlots.every((slot, idx) => slot === LEGACY_DEFAULT_BOOKING_SLOTS[idx]);
+  const defaultSlots = isUntouchedLegacyDefault ? [...DEFAULT_BOOKING_SLOTS] : rawDefaultSlots;
   const closedWeekdays = Array.isArray(obj.closedWeekdays)
     ? Array.from(
         new Set(
@@ -277,7 +320,7 @@ function normalizeBookingSchedule(raw: unknown): StoredBookingSchedule {
           new Set(
             v.blockedSlots
               .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
-              .map((s) => s.trim().slice(0, 60)),
+              .map((s) => formatBookingSlotLabel(s)),
           ),
         ).slice(0, 12);
       }
@@ -286,7 +329,7 @@ function normalizeBookingSchedule(raw: unknown): StoredBookingSchedule {
           new Set(
             v.customSlots
               .filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
-              .map((s) => s.trim().slice(0, 60)),
+              .map((s) => formatBookingSlotLabel(s)),
           ),
         ).slice(0, 12);
       }
@@ -610,6 +653,11 @@ function getThailandTodayDateKey(now = new Date()): string {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 }
 
+function getThailandNowMinutes(now = new Date()): number {
+  const bkk = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  return bkk.getUTCHours() * 60 + bkk.getUTCMinutes();
+}
+
 function getWeekdayFromDateKey(dateKey: string): number {
   const parts = dateKey.split('-').map(Number);
   if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) return 0;
@@ -621,8 +669,10 @@ function computeDayAvailability(
   schedule: StoredBookingSchedule,
   bookings: StoredBooking[],
   todayKey: string,
+  currentThailandMinutes = getThailandNowMinutes(),
 ) {
   const isPast = dateKey < todayKey;
+  const isToday = dateKey === todayKey;
   const override = schedule.dateOverrides[dateKey];
   const weekday = getWeekdayFromDateKey(dateKey);
 
@@ -648,7 +698,9 @@ function computeDayAvailability(
   );
 
   const slots = slotList.map((slot) => {
-    const matchedBooking = activeBookingsForDay.find((b) => b.preferredSlot === slot);
+    const matchedBooking = activeBookingsForDay.find(
+      (b) => b.preferredSlot === slot || formatBookingSlotLabel(b.preferredSlot) === slot,
+    );
     if (matchedBooking) {
       const isConfirmed =
         matchedBooking.status === 'confirmed' || matchedBooking.status === 'completed';
@@ -663,11 +715,20 @@ function computeDayAvailability(
       };
     }
 
-    if (isPast || !isDayOpen || blockedSet.has(slot)) {
+    const slotStartMin = isToday ? parseSlotStartMinutes(slot) : null;
+    const isSlotElapsedToday =
+      isToday && slotStartMin !== null && currentThailandMinutes >= slotStartMin;
+
+    if (isPast || isSlotElapsedToday || !isDayOpen || blockedSet.has(slot)) {
       return {
         slot,
         status: 'closed' as const,
-        label: isPast ? 'เลยเวลาแล้ว' : override?.note ? `ปิดรับจอง (${override.note})` : 'อาจารย์ปิดเวลานี้',
+        label:
+          isPast || isSlotElapsedToday
+            ? 'เลยเวลาแล้ว'
+            : override?.note
+              ? `ปิดรับจอง (${override.note})`
+              : 'อาจารย์ปิดเวลานี้',
       };
     }
 
@@ -703,7 +764,9 @@ function computeDayAvailability(
 }
 
 function buildBookingAvailabilityPayload(store: ServerStoreData, monthParam?: string) {
-  const todayDateKey = getThailandTodayDateKey();
+  const now = new Date();
+  const todayDateKey = getThailandTodayDateKey(now);
+  const currentThailandMinutes = getThailandNowMinutes(now);
   const schedule = store.bookingSchedule;
   const targetMonths = new Set<string>();
 
@@ -726,7 +789,13 @@ function buildBookingAvailabilityPayload(store: ServerStoreData, monthParam?: st
     const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
     for (let d = 1; d <= daysInMonth; d++) {
       const dateKey = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      days[dateKey] = computeDayAvailability(dateKey, schedule, store.bookings, todayDateKey);
+      days[dateKey] = computeDayAvailability(
+        dateKey,
+        schedule,
+        store.bookings,
+        todayDateKey,
+        currentThailandMinutes,
+      );
     }
   }
 
@@ -751,16 +820,30 @@ function saveStore(data: ServerStoreData): void {
   fs.renameSync(tmpFile, STORE_FILE);
 }
 
+function normalizeEnvSecretValue(raw: string | undefined): string | null {
+  if (!raw) return null;
+  let val = raw.trim();
+  if (
+    val.length >= 2 &&
+    ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'")))
+  ) {
+    val = val.slice(1, -1).trim();
+  }
+  val = val.normalize('NFC');
+  return val.length > 0 ? val : null;
+}
+
 // Session signing secret (process.env.SESSION_SECRET -> HMAC of process.env.ADMIN_PASSCODE -> ephemeral cryptographic fallback)
 // Purely in-memory; deterministic across Cloud Run instances when ADMIN_PASSCODE is configured in Secrets.
 const SESSION_SECRET = (() => {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16) {
     return process.env.SESSION_SECRET.trim();
   }
-  if (process.env.ADMIN_PASSCODE && process.env.ADMIN_PASSCODE.trim().length > 0) {
+  const normalizedPass = normalizeEnvSecretValue(process.env.ADMIN_PASSCODE);
+  if (normalizedPass) {
     return crypto
       .createHmac('sha256', 'jitdermtae-admin-session-key-v1')
-      .update(process.env.ADMIN_PASSCODE.trim(), 'utf8')
+      .update(normalizedPass, 'utf8')
       .digest('hex');
   }
   return crypto.randomBytes(32).toString('hex');
@@ -816,8 +899,7 @@ function timingSafeCompareStrings(a: string, b: string): boolean {
 }
 
 function getEnvAdminPasscode(): string | null {
-  const val = process.env.ADMIN_PASSCODE?.trim();
-  return val && val.length > 0 ? val : null;
+  return normalizeEnvSecretValue(process.env.ADMIN_PASSCODE);
 }
 
 function issueAdminToken(): { token: string; expiresAt: number } {
@@ -1402,7 +1484,7 @@ async function startServer() {
     }
 
     const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
-    const password = rawPassword.trim();
+    const password = rawPassword.trim().normalize('NFC');
     if (password.length < 8 || password.length > 128) {
       res.status(400).json({ error: 'รหัสผ่านต้องมีความยาว 8–128 ตัวอักษร' });
       return;
@@ -1428,7 +1510,8 @@ async function startServer() {
     }
 
     const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
-    const trimmedPassword = rawPassword.trim();
+    const normalizedRaw = rawPassword.normalize('NFC');
+    const trimmedPassword = normalizedRaw.trim();
     if (!trimmedPassword) {
       res.status(400).json({ error: 'กรุณากรอกรหัสผ่าน' });
       return;
@@ -1439,8 +1522,8 @@ async function startServer() {
 
     if (envPass) {
       authenticated =
-        timingSafeCompareStrings(rawPassword, envPass) ||
-        (trimmedPassword !== rawPassword && timingSafeCompareStrings(trimmedPassword, envPass));
+        timingSafeCompareStrings(normalizedRaw, envPass) ||
+        (trimmedPassword !== normalizedRaw && timingSafeCompareStrings(trimmedPassword, envPass));
     } else {
       const store = loadStore();
       if (!store.adminAuthHash) {
@@ -1449,11 +1532,11 @@ async function startServer() {
       }
       authenticated =
         verifyPasswordScrypt(
-          rawPassword,
+          normalizedRaw,
           store.adminAuthHash.salt,
           store.adminAuthHash.hash,
         ) ||
-        (trimmedPassword !== rawPassword &&
+        (trimmedPassword !== normalizedRaw &&
           verifyPasswordScrypt(
             trimmedPassword,
             store.adminAuthHash.salt,
@@ -1844,7 +1927,7 @@ async function startServer() {
   // --- Public Config & Live Private Booking Availability ---
   app.get('/api/public-config', (_req, res) => {
     const store = loadStore();
-    res.json({ publicAppUrl: store.publicAppUrl || 'https://jitdermtae.ai.studio' });
+    res.json({ publicAppUrl: store.publicAppUrl || 'https://jitdermtae.com' });
   });
 
   app.get('/api/booking-availability', (req, res) => {
@@ -1942,28 +2025,35 @@ async function startServer() {
       };
     }
 
+    const normalizedPreferredSlot = formatBookingSlotLabel(preferredSlot);
     const dayInfo = computeDayAvailability(
       preferredDate,
       store.bookingSchedule,
       store.bookings,
       todayKey,
+      getThailandNowMinutes(),
     );
-    const targetSlot = dayInfo.slots.find((s) => s.slot === preferredSlot);
+    const targetSlot = dayInfo.slots.find(
+      (s) => s.slot === preferredSlot || s.slot === normalizedPreferredSlot,
+    );
     if (!targetSlot) {
       res.status(409).json({ error: 'ไม่พบช่วงเวลานี้ในตารางเปิดรับจอง กรุณาเลือกเวลาใหม่ค่ะ' });
       return;
     }
     if (targetSlot.status === 'booked' || targetSlot.status === 'pending_booked') {
       res.status(409).json({
-        error: `ช่วงเวลา ${preferredSlot} ของวันที่ ${preferredDate} มีผู้จองแล้วค่ะ กรุณาเลือกช่วงเวลาอื่น`,
+        error: `ช่วงเวลา ${targetSlot.slot} ของวันที่ ${preferredDate} มีผู้จองแล้วค่ะ กรุณาเลือกช่วงเวลาอื่น`,
       });
       return;
     }
     if (targetSlot.status !== 'available') {
       res.status(409).json({
-        error: dayInfo.note
-          ? `วันหรือเวลานี้ปิดรับจอง (${dayInfo.note}) กรุณาเลือกวันหรือช่วงเวลาอื่นค่ะ`
-          : 'วันหรือช่วงเวลานี้อาจารย์ปิดรับจองค่ะ กรุณาเลือกวันหรือช่วงเวลาอื่น',
+        error:
+          targetSlot.label === 'เลยเวลาแล้ว'
+            ? 'ช่วงเวลานี้เลยเวลาเริ่มต้นแล้วค่ะ กรุณาเลือกช่วงเวลาถัดไปหรือวันอื่น'
+            : dayInfo.note
+              ? `วันหรือเวลานี้ปิดรับจอง (${dayInfo.note}) กรุณาเลือกวันหรือช่วงเวลาอื่นค่ะ`
+              : 'วันหรือช่วงเวลานี้อาจารย์ปิดรับจองค่ะ กรุณาเลือกวันหรือช่วงเวลาอื่น',
       });
       return;
     }
@@ -1977,7 +2067,7 @@ async function startServer() {
       customerName,
       customerContact,
       preferredDate,
-      preferredSlot,
+      preferredSlot: targetSlot.slot,
       topic,
       paymentNote: usedFreeQuota
         ? paymentNote || 'ใช้สิทธิ์ดูดวงส่วนตัวฟรีสำหรับสมาชิก VIP'
