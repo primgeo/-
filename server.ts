@@ -1451,9 +1451,34 @@ function resolveDownloadsForOrder(
   }));
 }
 
+const ALLOWED_CORS_ORIGINS = new Set<string>([
+  'https://jitdermtae.com',
+  'https://www.jitdermtae.com',
+  'https://jitdermtae.ai.studio',
+]);
+
 async function startServer() {
   const app = express();
   app.set('trust proxy', 1);
+
+  // Strict origin-allowlisted CORS for /api so the static custom domain (jitdermtae.com)
+  // talks seamlessly to this Express backend without exposing wildcard access.
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && ALLOWED_CORS_ORIGINS.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader('Access-Control-Max-Age', '86400');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use(express.json({ limit: '5mb' }));
 
   // --- Admin Auth Endpoints ---
