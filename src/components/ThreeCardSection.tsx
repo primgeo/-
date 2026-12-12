@@ -13,6 +13,7 @@ import {
   Lock,
   MessageSquareHeart,
   RotateCcw,
+  Share2,
   Sparkles,
 } from 'lucide-react';
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
@@ -35,6 +36,12 @@ interface ThreeCardSectionProps {
   onSpendPointsForThreeCards?: () => boolean;
   onUpgradeClick?: () => void;
   onRequestReview?: (readingType: string) => void;
+  onShareReading?: (payload: {
+    cards: [OracleCard, OracleCard, OracleCard];
+    categoryLabel: string;
+    topicLabel: string;
+    readingField: ThreeCardCategory;
+  }) => void;
 }
 
 interface SubTopicMeta {
@@ -182,6 +189,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
   onSpendPointsForThreeCards,
   onUpgradeClick,
   onRequestReview,
+  onShareReading,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<ThreeCardCategory | null>('work');
   const [selectedSubTopicId, setSelectedSubTopicId] = useState<string>('work-problem');
@@ -855,7 +863,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                   </ul>
                 </div>
 
-                {onRequestReview && (
+                {(onShareReading || onRequestReview) && (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DFB8E8] bg-gradient-to-r from-[#FDF6FE] via-white to-[#EEF9FB] px-4 py-3.5">
                     <div className="flex items-start gap-2.5">
                       <div className="prism-dark-surface flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#FCE8A6]">
@@ -866,18 +874,39 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                           คำทำนายไพ่ 3 ใบช่วยให้คุณเห็นภาพชัดขึ้นไหมคะ?
                         </p>
                         <p className="mt-0.5 text-[11px] text-[#554D80]">
-                          ร่วมเขียนรีวิวแบ่งปันประสบการณ์ในชุมชนจิตเดิมแท้ · รับ <strong>+30 แต้มสะสม</strong>
+                          แชร์ภาพสรุปไพ่ 3 ใบพร้อมรีวิว หรือเขียนรีวิวลงชุมชนรับ <strong>+30 แต้มสะสม</strong>
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onRequestReview('ไพ่จิตเดิมแท้ 3 ใบ')}
-                      className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
-                    >
-                      <MessageSquareHeart className="h-3.5 w-3.5" />
-                      <span>เขียนรีวิวรับ +30 แต้ม</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onShareReading && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onShareReading({
+                              cards: [drawnCards[0], drawnCards[1], drawnCards[2]],
+                              categoryLabel: activeCategoryMeta.label,
+                              topicLabel: topicHeadingLabel,
+                              readingField,
+                            })
+                          }
+                          className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#5846B4] bg-white px-3.5 text-xs font-bold text-[#2E2268] transition-colors hover:bg-[#F3EEFC] whitespace-nowrap shrink-0"
+                        >
+                          <Share2 className="h-3.5 w-3.5 text-[#5846B4]" />
+                          <span>แชร์ภาพคำทำนาย 3 ใบ</span>
+                        </button>
+                      )}
+                      {onRequestReview && (
+                        <button
+                          type="button"
+                          onClick={() => onRequestReview('ไพ่จิตเดิมแท้ 3 ใบ')}
+                          className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+                        >
+                          <MessageSquareHeart className="h-3.5 w-3.5" />
+                          <span>เขียนรีวิวรับ +30 แต้ม</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
               </div>

@@ -12,6 +12,7 @@ import {
   Lock,
   MessageSquareHeart,
   RotateCcw,
+  Share2,
   Sparkles,
 } from 'lucide-react';
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
@@ -33,9 +34,14 @@ interface SingleCardSectionProps {
   onSpendPointsForCard?: () => boolean;
   onUpgradeClick?: () => void;
   onRequestReview?: (readingType: string) => void;
+  onShareReading?: (payload: {
+    card: OracleCard;
+    focusKey: SingleFocusTopic;
+    focusLabel: string;
+  }) => void;
 }
 
-type SingleFocusTopic = 'overview' | 'work' | 'finance' | 'love' | 'health' | 'advice';
+export type SingleFocusTopic = 'overview' | 'work' | 'finance' | 'love' | 'health' | 'advice';
 
 const FOCUS_TOPICS: Array<{ id: SingleFocusTopic; label: string }> = [
   { id: 'overview', label: 'ภาพรวมทุกด้าน' },
@@ -71,6 +77,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
   onSpendPointsForCard,
   onUpgradeClick,
   onRequestReview,
+  onShareReading,
 }) => {
   const [shuffledIds, setShuffledIds] = useState<number[]>(() => shuffleIds(cards));
   const [deckPhase, setDeckPhase] = useState<DeckPhase>('idle');
@@ -569,7 +576,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                   </div>
                 </div>
 
-                {onRequestReview && (
+                {(onShareReading || onRequestReview) && (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4C5F5] bg-gradient-to-r from-[#FAF4FE] via-[#F4F6FE] to-[#EEF9FA] px-4 py-3.5">
                     <div className="flex items-center gap-2.5">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#A83BB6] shadow-2xs">
@@ -580,17 +587,39 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                           ประทับใจคำทำนายไพ่จิตเดิมแท้ใบนี้ไหมคะ?
                         </p>
                         <p className="text-[11px] text-[#554D80]">
-                          เขียนรีวิวแชร์ประสบการณ์ในชุมชนจิตเดิมแท้ รับ +30 แต้มสะสม
+                          แชร์ภาพหน้าไพ่พร้อมคำทำนาย หรือเขียนรีวิวลงชุมชนรับ +30 แต้มสะสม
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onRequestReview('ไพ่จิตเดิมแท้ 1 ใบ')}
-                      className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0"
-                    >
-                      <span>เขียนรีวิวรับ +30 แต้ม</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onShareReading && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onShareReading({
+                              card: pickedCard,
+                              focusKey: focusTopic,
+                              focusLabel:
+                                FOCUS_TOPICS.find((t) => t.id === focusTopic)?.label ??
+                                'ภาพรวมทุกด้าน',
+                            })
+                          }
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#5846B4] bg-white px-3.5 text-xs font-bold text-[#2E2268] transition-colors hover:bg-[#F3EEFC] whitespace-nowrap shrink-0"
+                        >
+                          <Share2 className="h-3.5 w-3.5 text-[#5846B4]" />
+                          <span>แชร์ภาพคำทำนาย</span>
+                        </button>
+                      )}
+                      {onRequestReview && (
+                        <button
+                          type="button"
+                          onClick={() => onRequestReview('ไพ่จิตเดิมแท้ 1 ใบ')}
+                          className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+                        >
+                          <span>เขียนรีวิวรับ +30 แต้ม</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
 

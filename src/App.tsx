@@ -17,10 +17,15 @@ import { PointsHistoryModal } from './components/PointsHistoryModal';
 import { PointsMissionsSection } from './components/PointsMissionsSection';
 import { PrivateBookingSection } from './components/PrivateBookingSection';
 import { ShareQuoteModal } from './components/ShareQuoteModal';
+import {
+  ReadingSharePayload,
+  ShareReadingResultModal,
+} from './components/ShareReadingResultModal';
 import { ShareReferralModal } from './components/ShareReferralModal';
 import { ShopAndEbooksSection } from './components/ShopAndEbooksSection';
 import { SingleCardSection } from './components/SingleCardSection';
 import { SiteEditorModal } from './components/SiteEditorModal';
+import { SmartGuideOverlay } from './components/SmartGuideOverlay';
 import { ThreeCardSection } from './components/ThreeCardSection';
 import {
   buildReferralShareUrl,
@@ -358,6 +363,15 @@ export default function App() {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isShareQuoteOpen, setIsShareQuoteOpen] = useState(false);
+  const [readingShareState, setReadingShareState] = useState<{
+    isOpen: boolean;
+    payload: ReadingSharePayload | null;
+    allowTemplateSwitcher: boolean;
+  }>({
+    isOpen: false,
+    payload: null,
+    allowTemplateSwitcher: false,
+  });
   const [isPointsHistoryOpen, setIsPointsHistoryOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -1166,6 +1180,13 @@ export default function App() {
             onSpendPointsForSpin={handleSpendPointsForSpin}
             onUpgradeClick={() => scrollToSection('membership')}
             onRequestReview={handleRequestReview}
+            onShareReading={(entry) =>
+              setReadingShareState({
+                isOpen: true,
+                payload: { mode: 'wheel', entry },
+                allowTemplateSwitcher: false,
+              })
+            }
           />
         )}
 
@@ -1191,6 +1212,13 @@ export default function App() {
             onSpendPointsForCard={handleSpendPointsForCard}
             onUpgradeClick={() => scrollToSection('membership')}
             onRequestReview={handleRequestReview}
+            onShareReading={(payload) =>
+              setReadingShareState({
+                isOpen: true,
+                payload: { mode: 'single-card', ...payload },
+                allowTemplateSwitcher: false,
+              })
+            }
           />
         )}
 
@@ -1216,6 +1244,13 @@ export default function App() {
             onSpendPointsForThreeCards={handleSpendPointsForThreeCards}
             onUpgradeClick={() => scrollToSection('membership')}
             onRequestReview={handleRequestReview}
+            onShareReading={(payload) =>
+              setReadingShareState({
+                isOpen: true,
+                payload: { mode: 'three-cards', ...payload },
+                allowTemplateSwitcher: false,
+              })
+            }
           />
         )}
 
@@ -1273,6 +1308,15 @@ export default function App() {
             onSelectMembership={handleSelectMembership}
             onMembershipPaymentSubmitted={handleMembershipPaymentSubmitted}
             onSubmitReview={handleSubmitReview}
+            onOpenShareSamples={() =>
+              setReadingShareState({
+                isOpen: true,
+                payload: numerologyEntries[0]
+                  ? { mode: 'wheel', entry: numerologyEntries[19] ?? numerologyEntries[0] }
+                  : null,
+                allowTemplateSwitcher: true,
+              })
+            }
           />
         )}
       </main>
@@ -1323,6 +1367,30 @@ export default function App() {
         alreadyRewarded={Boolean(missions.find((m) => m.id === 'share')?.completed)}
         onClose={() => setIsShareQuoteOpen(false)}
         onShareRewardTriggered={(channelLabel) => handleShareQuoteRewarded(channelLabel)}
+      />
+
+      <ShareReadingResultModal
+        isOpen={readingShareState.isOpen}
+        initialPayload={readingShareState.payload}
+        allowTemplateSwitcher={readingShareState.allowTemplateSwitcher}
+        brandThai={siteConfig.brandThai}
+        contactLineLabel={siteConfig.contactLineLabel}
+        numerologyEntries={numerologyEntries}
+        oracleCards={oracleCards}
+        customImages={customImages}
+        logoUrl={siteImages.logo}
+        referralCode={member?.referralCode}
+        defaultAuthorName={member?.name || ''}
+        onClose={() =>
+          setReadingShareState((prev) => ({
+            ...prev,
+            isOpen: false,
+          }))
+        }
+        onShareCompleted={(channelLabel, modeLabel) => {
+          showToast(`เตรียมแชร์การ์ด${modeLabel} (${channelLabel}) เรียบร้อยค่ะ`);
+        }}
+        onRequestReview={handleRequestReview}
       />
 
       <AuthModal
@@ -1382,6 +1450,44 @@ export default function App() {
         onSaveAndSyncExternalDb={handleSaveAndSyncData}
         onImportFullBackup={handleImportFullBackup}
         onResetAllCustomizations={handleResetAllCustomizations}
+      />
+
+      <SmartGuideOverlay
+        brandThai={siteConfig.brandThai}
+        logoUrl={siteImages.logo}
+        activeSection={activeSection}
+        isAnyModalOpen={
+          isCartOpen ||
+          isAuthOpen ||
+          isPointsHistoryOpen ||
+          isShareModalOpen ||
+          isShareQuoteOpen ||
+          readingShareState.isOpen ||
+          isAdminOpen ||
+          isEditorOpen ||
+          Boolean(toastMessage)
+        }
+        points={points}
+        membershipTierId={membershipTierId}
+        isVip={isVip}
+        checkedInToday={checkedInDates.includes(todayDateKey)}
+        shareMissionCompleted={Boolean(missions.find((m) => m.id === 'share')?.completed)}
+        reviewMissionCompleted={Boolean(missions.find((m) => m.id === 'review')?.completed)}
+        hasCompletedReading={
+          dailyQuota.spinsUsed > 0 || dailyQuota.cardsUsed > 0 || dailyQuota.threeCardsUsed > 0
+        }
+        visibleSections={{
+          wheel: siteConfig.visibleSections.wheel,
+          singleCard: siteConfig.visibleSections.singleCard,
+          privateReading: siteConfig.visibleSections.privateReading,
+          missions: siteConfig.visibleSections.missions,
+          ebooks: siteConfig.visibleSections.ebooks,
+          membership: siteConfig.visibleSections.membership,
+          reviews: siteConfig.visibleSections.reviews,
+        }}
+        onNavigate={scrollToSection}
+        onCompleteMission={handleCompleteMission}
+        onOpenShareQuote={() => setIsShareQuoteOpen(true)}
       />
 
       {toastMessage && (

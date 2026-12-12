@@ -304,6 +304,37 @@
   animation-iteration-count: infinite;
 }
 
+/* Smooth GPU-only overlay animations for SmartGuideOverlay */
+@keyframes welcomePopupExpand {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes gentleNudgeRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-welcome-expand {
+  animation: welcomePopupExpand 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-nudge-rise {
+  animation: gentleNudgeRise 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -314,9 +345,14 @@
   .animate-shuffle-rl-delayed,
   .animate-shuffle-center,
   .animate-spread-pop,
+  .animate-welcome-expand,
+  .animate-nudge-rise,
   .ambient-star-sparkle,
   .ambient-star-dot {
     animation: none;
+  }
+  .ambient-star-sparkle,
+  .ambient-star-dot {
     opacity: 0;
   }
 }

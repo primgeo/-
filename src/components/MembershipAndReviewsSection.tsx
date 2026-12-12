@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Clock, Gift, Star, Upload, X } from 'lucide-react';
+import { Check, Clock, Gift, Share2, Sparkles, Star, Upload, X } from 'lucide-react';
 import { MEMBERSHIP_TIERS } from '../data/catalogData';
 import { readFileAsDataUrl } from '../services/imageStore';
 import { MemberProfile, MembershipTier, ReviewItem } from '../types/jitdermtae';
@@ -25,6 +25,7 @@ interface MembershipAndReviewsSectionProps {
   onSubmitReview: (
     review: Omit<ReviewItem, 'id' | 'dateLabel'>,
   ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
+  onOpenShareSamples?: () => void;
 }
 
 const TIER_NUMERIC_PRICES: Record<MembershipTier['id'], number> = {
@@ -47,6 +48,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
   onSelectMembership,
   onMembershipPaymentSubmitted,
   onSubmitReview,
+  onOpenShareSamples,
 }) => {
   // Paid VIP Upgrade Modal state
   const [payingTier, setPayingTier] = useState<MembershipTier | null>(null);
@@ -603,16 +605,30 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
       {showReviews && (
       <section id="reviews" className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
-          <div className="max-w-2xl">
-            <p className="text-sm font-semibold text-[#248999]">
-              เสียงสะท้อนจากผู้ใช้งานจริง · เขียนรีวิวเพื่อรับภารกิจ +30 แต้ม
-            </p>
-            <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
-              รีวิวจากชุมชนจิตเดิมแท้
-            </h2>
-            <p className="mt-2 text-base text-[#4B4376]">
-              แบ่งปันประสบการณ์หลังการเปิดไพ่ หมุนวงล้อเลขศาสตร์ หรืออ่าน Ebook เพื่อเป็นแรงบันดาลใจให้เพื่อนร่วมทาง
-            </p>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="text-sm font-semibold text-[#248999]">
+                เสียงสะท้อนจากผู้ใช้งานจริง · เขียนรีวิวเพื่อรับภารกิจ +30 แต้ม
+              </p>
+              <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
+                รีวิวจากชุมชนจิตเดิมแท้
+              </h2>
+              <p className="mt-2 text-base text-[#4B4376]">
+                แบ่งปันประสบการณ์หลังการเปิดไพ่ หมุนวงล้อเลขศาสตร์ หรืออ่าน Ebook เพื่อเป็นแรงบันดาลใจให้เพื่อนร่วมทาง
+              </p>
+            </div>
+
+            {onOpenShareSamples && (
+              <button
+                type="button"
+                onClick={onOpenShareSamples}
+                className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-4 text-xs font-bold text-white shadow-sm transition-transform hover:scale-[1.01] whitespace-nowrap shrink-0 sm:text-sm"
+              >
+                <Sparkles className="h-4 w-4 text-[#FCE8A6]" />
+                <span>ดูตัวอย่างการ์ดแชร์คำทำนาย (3 แบบ)</span>
+                <Share2 className="h-3.5 w-3.5" />
+              </button>
+            )}
           </div>
 
           <div className="mt-7">

@@ -1,0 +1,772 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  BookOpen,
+  Crown,
+  MessageSquareHeart,
+  Minimize2,
+  Share2,
+  X,
+} from 'lucide-react';
+import { BRAND_ASSETS } from '../data/assets';
+import { MembershipTier, MissionItem } from '../types/jitdermtae';
+
+interface SmartGuideOverlayProps {
+  brandThai: string;
+  logoUrl?: string;
+  activeSection: string;
+  isAnyModalOpen: boolean;
+  points: number;
+  membershipTierId: MembershipTier['id'];
+  isVip: boolean;
+  checkedInToday: boolean;
+  shareMissionCompleted: boolean;
+  reviewMissionCompleted: boolean;
+  hasCompletedReading: boolean;
+  visibleSections: {
+    wheel: boolean;
+    singleCard: boolean;
+    privateReading: boolean;
+    missions: boolean;
+    ebooks: boolean;
+    membership: boolean;
+    reviews: boolean;
+  };
+  onNavigate: (sectionId: string) => void;
+  onCompleteMission: (missionId: MissionItem['id']) => void;
+  onOpenShareQuote: () => void;
+}
+
+type GuideNudgeId =
+  | 'wheel-free'
+  | 'checkin'
+  | 'private-reading'
+  | 'share-quote'
+  | 'membership'
+  | 'ebooks'
+  | 'review';
+
+interface GentleNudgeItem {
+  id: GuideNudgeId;
+  title: string;
+  subtitle: string;
+  ctaLabel: string;
+  renderIcon: () => React.ReactNode;
+  onAction: () => void;
+}
+
+const WELCOME_SEEN_SESSION_KEY = 'jitdermtae_welcome_guide_seen_v2';
+const FOCUS_SECTIONS = new Set(['wheel', 'single-card', 'three-cards']);
+const WELCOME_SHOW_DELAY_MS = 900;
+const WELCOME_AUTO_SHRINK_MS = 9000;
+const IDLE_TRIGGER_MS = 16000;
+const NUDGE_COOLDOWN_MS = 90000;
+const NUDGE_AUTO_HIDE_MS = 14000;
+const MAX_NUDGES_PER_SESSION = 3;
+
+function isTypingInFormField(): boolean {
+  if (typeof document === 'undefined') return false;
+  const el = document.activeElement;
+  if (!el) return false;
+  const tag = el.tagName.toLowerCase();
+  return (
+    tag === 'input' ||
+    tag === 'textarea' ||
+    tag === 'select' ||
+    (el as HTMLElement).isContentEditable
+  );
+}
+
+/** Unmistakable Fortune Wheel SVG Emblem (segmented wheel + top gold pointer + center medallion) */
+function FortuneWheelEmblem({ className = 'h-12 w-12' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className={className}>
+      <circle cx="32" cy="34" r="25" fill="#2A1B66" stroke="#FCE8A6" strokeWidth="3" />
+      <path d="M32 34 L32 10 A24 24 0 0 1 52.8 22 Z" fill="#A83BB6" />
+      <path d="M32 34 L52.8 22 A24 24 0 0 1 52.8 46 Z" fill="#3948B3" />
+      <path d="M32 34 L52.8 46 A24 24 0 0 1 32 58 Z" fill="#248999" />
+      <path d="M32 34 L32 58 A24 24 0 0 1 11.2 46 Z" fill="#6B3FA8" />
+      <path d="M32 34 L11.2 46 A24 24 0 0 1 11.2 22 Z" fill="#3948B3" />
+      <path d="M32 34 L11.2 22 A24 24 0 0 1 32 10 Z" fill="#248999" />
+      <circle cx="32" cy="34" r="24" stroke="#FCE8A6" strokeWidth="2.5" />
+      <circle cx="32" cy="34" r="10.5" fill="#1F154D" stroke="#FCE8A6" strokeWidth="2.5" />
+      <text
+        x="32"
+        y="38"
+        textAnchor="middle"
+        fill="#FCE8A6"
+        fontSize="11"
+        fontWeight="700"
+        fontFamily="Prompt, sans-serif"
+      >
+        99
+      </text>
+      <polygon points="32,14 25,3 39,3" fill="#F8C94C" stroke="#5C2D91" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** Unmistakable Oracle Card Fan SVG Emblem (3 fanned tarot/oracle cards with gold star) */
+function OracleCardsEmblem({ className = 'h-11 w-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className={className}>
+      <g transform="rotate(-14 32 38)">
+        <rect
+          x="16"
+          y="12"
+          width="24"
+          height="36"
+          rx="4.5"
+          fill="#6B3FA8"
+          stroke="#FCE8A6"
+          strokeWidth="2"
+        />
+      </g>
+      <g transform="rotate(14 32 38)">
+        <rect
+          x="24"
+          y="12"
+          width="24"
+          height="36"
+          rx="4.5"
+          fill="#248999"
+          stroke="#FCE8A6"
+          strokeWidth="2"
+        />
+      </g>
+      <rect
+        x="20"
+        y="10"
+        width="24"
+        height="38"
+        rx="5"
+        fill="#3B1F6B"
+        stroke="#FCE8A6"
+        strokeWidth="2.4"
+      />
+      <rect
+        x="23.5"
+        y="13.5"
+        width="17"
+        height="31"
+        rx="2.5"
+        stroke="#FCE8A6"
+        strokeOpacity="0.65"
+        strokeWidth="1.2"
+      />
+      <path
+        d="M32 21 L34.2 26.8 L40 29 L34.2 31.2 L32 37 L29.8 31.2 L24 29 L29.8 26.8 Z"
+        fill="#FCE8A6"
+      />
+    </svg>
+  );
+}
+
+/** Unmistakable Private Reading Calendar + Moon Emblem */
+function BookingCalendarEmblem({ className = 'h-11 w-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className={className}>
+      <rect
+        x="10"
+        y="14"
+        width="44"
+        height="40"
+        rx="8"
+        fill="#EEF9FA"
+        stroke="#186A76"
+        strokeWidth="2.5"
+      />
+      <path d="M10 22 C10 17.6 13.6 14 18 14 H46 C50.4 14 54 17.6 54 22 V26 H10 V22 Z" fill="#186A76" />
+      <rect x="20" y="9" width="4.5" height="10" rx="2.2" fill="#FCE8A6" stroke="#186A76" strokeWidth="1.5" />
+      <rect x="39.5" y="9" width="4.5" height="10" rx="2.2" fill="#FCE8A6" stroke="#186A76" strokeWidth="1.5" />
+      <circle cx="32" cy="40" r="9" fill="#3948B3" />
+      <path
+        d="M28 40 L31 43 L37 36.5"
+        stroke="#FCE8A6"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** Unmistakable Golden Gift & Points Emblem */
+function GiftPointsEmblem({ className = 'h-11 w-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className={className}>
+      <rect
+        x="12"
+        y="26"
+        width="40"
+        height="27"
+        rx="6"
+        fill="#FFF4D1"
+        stroke="#B4690E"
+        strokeWidth="2.4"
+      />
+      <rect
+        x="9"
+        y="20"
+        width="46"
+        height="9"
+        rx="4"
+        fill="#F8C94C"
+        stroke="#B4690E"
+        strokeWidth="2.2"
+      />
+      <rect x="29" y="20" width="6" height="33" fill="#B041BD" />
+      <path
+        d="M32 20 C26 19 20 15 21 11 C22 8 28 9 32 18 C36 9 42 8 43 11 C44 15 38 19 32 20 Z"
+        fill="#B041BD"
+      />
+    </svg>
+  );
+}
+
+export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
+  brandThai,
+  logoUrl,
+  activeSection,
+  isAnyModalOpen,
+  points,
+  membershipTierId,
+  isVip,
+  checkedInToday,
+  shareMissionCompleted,
+  reviewMissionCompleted,
+  hasCompletedReading,
+  visibleSections,
+  onNavigate,
+  onCompleteMission,
+  onOpenShareQuote,
+}) => {
+  // 'hidden' (initial delay) -> 'welcome' (free-hook center spotlight) -> 'shrinking' -> 'docked' (clear floating icon)
+  const [stage, setStage] = useState<'hidden' | 'welcome' | 'shrinking' | 'docked'>('hidden');
+  const [activeNudgeId, setActiveNudgeId] = useState<GuideNudgeId | null>(null);
+  const [dismissedNudges, setDismissedNudges] = useState<GuideNudgeId[]>([]);
+  const [nudgeCount, setNudgeCount] = useState(0);
+
+  const lastActivityRef = useRef<number>(Date.now());
+  const lastNudgeClosedAtRef = useRef<number>(0);
+  const welcomeShrinkTimerRef = useRef<number | null>(null);
+  const nudgeAutoHideTimerRef = useRef<number | null>(null);
+
+  const resolvedLogo = logoUrl || BRAND_ASSETS.logoEmblem;
+
+  const markWelcomeSeen = () => {
+    try {
+      sessionStorage.setItem(WELCOME_SEEN_SESSION_KEY, '1');
+    } catch {
+      // Ignore storage access errors
+    }
+  };
+
+  const clearWelcomeTimer = () => {
+    if (welcomeShrinkTimerRef.current !== null) {
+      window.clearTimeout(welcomeShrinkTimerRef.current);
+      welcomeShrinkTimerRef.current = null;
+    }
+  };
+
+  const shrinkWelcomeToCorner = useCallback(() => {
+    clearWelcomeTimer();
+    markWelcomeSeen();
+    setStage((prev) => (prev === 'welcome' ? 'shrinking' : 'docked'));
+    window.setTimeout(() => {
+      setStage('docked');
+    }, 240);
+  }, []);
+
+  // 1) Initial Welcome Spotlight — leads with the irresistible FREE Wheel Lucky Number offer, then shrinks neatly
+  useEffect(() => {
+    let alreadySeen = false;
+    try {
+      alreadySeen = sessionStorage.getItem(WELCOME_SEEN_SESSION_KEY) === '1';
+    } catch {
+      alreadySeen = false;
+    }
+
+    if (alreadySeen) {
+      setStage('docked');
+      return;
+    }
+
+    const openTimer = window.setTimeout(() => {
+      if (isAnyModalOpen || FOCUS_SECTIONS.has(activeSection)) {
+        setStage('docked');
+        return;
+      }
+      setStage('welcome');
+    }, WELCOME_SHOW_DELAY_MS);
+
+    return () => window.clearTimeout(openTimer);
+    // Run only once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Auto-shrink welcome popup after 9s so visitors never feel trapped
+  useEffect(() => {
+    clearWelcomeTimer();
+    if (stage !== 'welcome') return;
+
+    welcomeShrinkTimerRef.current = window.setTimeout(() => {
+      shrinkWelcomeToCorner();
+    }, WELCOME_AUTO_SHRINK_MS);
+
+    return () => clearWelcomeTimer();
+  }, [stage, shrinkWelcomeToCorner]);
+
+  // Close welcome popup on Escape key
+  useEffect(() => {
+    if (stage !== 'welcome') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') shrinkWelcomeToCorner();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [stage, shrinkWelcomeToCorner]);
+
+  // Immediately clear any gentle nudge if user enters a focus section or opens a modal
+  useEffect(() => {
+    if (isAnyModalOpen || FOCUS_SECTIONS.has(activeSection) || stage === 'welcome') {
+      if (activeNudgeId !== null) {
+        setActiveNudgeId(null);
+      }
+    }
+  }, [isAnyModalOpen, activeSection, stage, activeNudgeId]);
+
+  // Track user interactions to detect quiet decision pauses accurately
+  useEffect(() => {
+    const bumpActivity = () => {
+      lastActivityRef.current = Date.now();
+    };
+    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
+    events.forEach((evt) => window.addEventListener(evt, bumpActivity, { passive: true }));
+    return () => {
+      events.forEach((evt) => window.removeEventListener(evt, bumpActivity));
+    };
+  }, []);
+
+  // Build context-aware nudge candidates (only genuinely relevant, incomplete items)
+  const availableNudges = useMemo<GentleNudgeItem[]>(() => {
+    const items: GentleNudgeItem[] = [];
+    const dailyReward = isVip ? 40 : 20;
+
+    if (visibleSections.wheel && !hasCompletedReading) {
+      items.push({
+        id: 'wheel-free',
+        title: 'ดูดวงฟรี! รับเลขมงคลประจำวัน',
+        subtitle: 'ลองหมุนวงล้อ 0–99,00 ฟรีวันละ 3 ครั้งได้เลยค่ะ',
+        ctaLabel: 'หมุนวงล้อฟรี',
+        renderIcon: () => <FortuneWheelEmblem className="h-11 w-11 shrink-0" />,
+        onAction: () => onNavigate('wheel'),
+      });
+    }
+
+    if (visibleSections.missions && !checkedInToday) {
+      items.push({
+        id: 'checkin',
+        title: `เช็คอินวันนี้รับ +${dailyReward} แต้มฟรี`,
+        subtitle: 'สะสมแต้มไว้เปิดไพ่เพิ่มหรือลดราคาดูดวงได้เลยค่ะ',
+        ctaLabel: 'เช็คอินเลย',
+        renderIcon: () => <GiftPointsEmblem className="h-11 w-11 shrink-0" />,
+        onAction: () => {
+          onCompleteMission('checkin');
+        },
+      });
+    }
+
+    if (visibleSections.privateReading && activeSection !== 'private-reading') {
+      items.push({
+        id: 'private-reading',
+        title: 'ดูดวงส่วนตัว 1 ต่อ 1 กับอาจารย์',
+        subtitle: 'เช็คตารางคิวว่างวันนี้และเลือกเวลาที่สะดวกได้เลยค่ะ',
+        ctaLabel: 'ดูคิวว่าง',
+        renderIcon: () => <BookingCalendarEmblem className="h-11 w-11 shrink-0" />,
+        onAction: () => onNavigate('private-reading'),
+      });
+    }
+
+    if (visibleSections.missions && !shareMissionCompleted) {
+      items.push({
+        id: 'share-quote',
+        title: `แชร์ข้อคิดพลังบวกรับ +${dailyReward} แต้ม`,
+        subtitle: 'ส่งภาพการ์ดไพ่จิตเดิมแท้สวยๆ ให้เพื่อนใน Facebook / LINE',
+        ctaLabel: 'เปิดการ์ดแชร์',
+        renderIcon: () => (
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FBF0FE] text-[#9E35AB]">
+            <Share2 className="h-5 w-5" />
+          </span>
+        ),
+        onAction: () => onOpenShareQuote(),
+      });
+    }
+
+    if (
+      visibleSections.membership &&
+      membershipTierId === 'free' &&
+      activeSection !== 'membership'
+    ) {
+      items.push({
+        id: 'membership',
+        title: 'หมุนวงล้อ-เปิดไพ่ไม่จำกัด 99 บ./เดือน',
+        subtitle: 'หรือสมัคร VIP รับสิทธิ์ดูดวงส่วนตัวฟรีและค่าแนะนำ 10%',
+        ctaLabel: 'ดูสิทธิ์สมาชิก',
+        renderIcon: () => (
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FFF8E6] text-[#9A5B06]">
+            <Crown className="h-5 w-5" />
+          </span>
+        ),
+        onAction: () => onNavigate('membership'),
+      });
+    }
+
+    if (
+      visibleSections.reviews &&
+      !reviewMissionCompleted &&
+      hasCompletedReading &&
+      activeSection !== 'reviews'
+    ) {
+      items.push({
+        id: 'review',
+        title: 'คำทำนายตรงใจไหมคะ? รีวิวรับ +30 แต้ม',
+        subtitle: 'แบ่งปันประสบการณ์สั้นๆ ในชุมชนจิตเดิมแท้ได้เลยค่ะ',
+        ctaLabel: 'เขียนรีวิว',
+        renderIcon: () => (
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FBF0FE] text-[#9E35AB]">
+            <MessageSquareHeart className="h-5 w-5" />
+          </span>
+        ),
+        onAction: () => onNavigate('reviews'),
+      });
+    }
+
+    if (visibleSections.ebooks && points >= 300 && activeSection !== 'ebooks') {
+      items.push({
+        id: 'ebooks',
+        title: `คุณมี ${points.toLocaleString('th-TH')} แต้มพร้อมใช้เป็นส่วนลด`,
+        subtitle: 'แลกลดราคา Ebook 24 วิธีแก้ปมในใจ หรือดูดวงส่วนตัวได้เลยค่ะ',
+        ctaLabel: 'ดู Ebook',
+        renderIcon: () => (
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#EEF2FE] text-[#3948B3]">
+            <BookOpen className="h-5 w-5" />
+          </span>
+        ),
+        onAction: () => onNavigate('ebooks'),
+      });
+    }
+
+    return items.filter((item) => !dismissedNudges.includes(item.id));
+  }, [
+    visibleSections,
+    checkedInToday,
+    shareMissionCompleted,
+    reviewMissionCompleted,
+    hasCompletedReading,
+    membershipTierId,
+    isVip,
+    points,
+    activeSection,
+    dismissedNudges,
+    onCompleteMission,
+    onNavigate,
+    onOpenShareQuote,
+  ]);
+
+  // 2) Calm Idle-Pause Checker — shows at most 1 quiet nudge after 16s pause, never during concentration
+  useEffect(() => {
+    if (stage !== 'docked' || activeNudgeId !== null || nudgeCount >= MAX_NUDGES_PER_SESSION) {
+      return;
+    }
+
+    const intervalId = window.setInterval(() => {
+      if (
+        isAnyModalOpen ||
+        FOCUS_SECTIONS.has(activeSection) ||
+        isTypingInFormField() ||
+        availableNudges.length === 0
+      ) {
+        return;
+      }
+
+      const now = Date.now();
+      const idleDuration = now - lastActivityRef.current;
+      const sinceLastNudge = now - lastNudgeClosedAtRef.current;
+
+      if (idleDuration >= IDLE_TRIGGER_MS && sinceLastNudge >= NUDGE_COOLDOWN_MS) {
+        const nextItem = availableNudges[0];
+        if (nextItem) {
+          setActiveNudgeId(nextItem.id);
+          setNudgeCount((c) => c + 1);
+          lastActivityRef.current = now;
+        }
+      }
+    }, 2500);
+
+    return () => window.clearInterval(intervalId);
+  }, [stage, activeNudgeId, nudgeCount, isAnyModalOpen, activeSection, availableNudges]);
+
+  // Auto-hide gentle nudge after 14s if user doesn't interact
+  useEffect(() => {
+    if (nudgeAutoHideTimerRef.current !== null) {
+      window.clearTimeout(nudgeAutoHideTimerRef.current);
+      nudgeAutoHideTimerRef.current = null;
+    }
+    if (!activeNudgeId) return;
+
+    nudgeAutoHideTimerRef.current = window.setTimeout(() => {
+      setDismissedNudges((prev) =>
+        prev.includes(activeNudgeId) ? prev : [...prev, activeNudgeId],
+      );
+      setActiveNudgeId(null);
+      lastNudgeClosedAtRef.current = Date.now();
+    }, NUDGE_AUTO_HIDE_MS);
+
+    return () => {
+      if (nudgeAutoHideTimerRef.current !== null) {
+        window.clearTimeout(nudgeAutoHideTimerRef.current);
+      }
+    };
+  }, [activeNudgeId]);
+
+  const activeNudge = activeNudgeId
+    ? availableNudges.find((item) => item.id === activeNudgeId) ?? null
+    : null;
+
+  const dismissActiveNudge = (id: GuideNudgeId) => {
+    setDismissedNudges((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setActiveNudgeId(null);
+    lastNudgeClosedAtRef.current = Date.now();
+  };
+
+  const handleShortcutClick = (sectionId: string) => {
+    shrinkWelcomeToCorner();
+    onNavigate(sectionId);
+  };
+
+  const secondaryShortcuts = [
+    visibleSections.singleCard && {
+      id: 'single-card',
+      title: 'ไพ่จิตเดิมแท้',
+      subtitle: 'เปิดฟรี 1 ใบ',
+      renderIcon: () => <OracleCardsEmblem className="h-11 w-11" />,
+    },
+    visibleSections.privateReading && {
+      id: 'private-reading',
+      title: 'ดูดวงส่วนตัว',
+      subtitle: 'เช็คคิวว่าง',
+      renderIcon: () => <BookingCalendarEmblem className="h-11 w-11" />,
+    },
+    (visibleSections.missions || visibleSections.membership) && {
+      id: visibleSections.missions ? 'missions' : 'membership',
+      title: 'รับแต้มฟรี',
+      subtitle: 'ภารกิจ · VIP',
+      renderIcon: () => <GiftPointsEmblem className="h-11 w-11" />,
+    },
+  ].filter(Boolean) as Array<{
+    id: string;
+    title: string;
+    subtitle: string;
+    renderIcon: () => React.ReactNode;
+  }>;
+
+  if (stage === 'hidden') return null;
+
+  return (
+    <>
+      {/* Stage 1: Free-Hook Hero Welcome Popup (Bold & Unmistakable -> Auto-Shrinks to Corner) */}
+      {(stage === 'welcome' || stage === 'shrinking') && !isAnyModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="ดูดวงฟรี รับเลขมงคลประจำวัน จิตเดิมแท้"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) shrinkWelcomeToCorner();
+          }}
+          className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-200 ${
+            stage === 'shrinking'
+              ? 'bg-[#18103D]/0 opacity-0 pointer-events-none'
+              : 'bg-[#18103D]/45 backdrop-blur-[2px] opacity-100'
+          }`}
+        >
+          <div
+            className={`w-full max-w-[440px] overflow-hidden rounded-2xl border border-[#D8D4F0] bg-white shadow-2xl transition-all duration-200 ${
+              stage === 'shrinking'
+                ? 'translate-x-10 translate-y-16 scale-75 opacity-0'
+                : 'animate-welcome-expand scale-100 opacity-100'
+            }`}
+          >
+            {/* Prominent Free-Hook Spotlight Hero */}
+            <div className="prism-dark-surface relative px-5 pt-5 pb-6 text-white sm:px-6">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <img
+                    src={resolvedLogo}
+                    alt={brandThai}
+                    referrerPolicy="no-referrer"
+                    className="h-8 w-8 shrink-0 rounded-full border border-[#FCE8A6]/70 object-cover"
+                  />
+                  <span className="font-display text-xs font-semibold tracking-wide text-[#FCE8A6]">
+                    {brandThai} · สิทธิ์ทดลองฟรีสำหรับคุณ
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={shrinkWelcomeToCorner}
+                  aria-label="ปิดหน้าต่างต้อนรับ"
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-white transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCE8A6]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Bold Unmistakable Free Wheel Offer */}
+              <div className="mt-4 flex items-center gap-4">
+                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-[#FCE8A6]/45">
+                  <FortuneWheelEmblem className="h-16 w-16" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-display text-xl font-bold leading-snug text-white sm:text-2xl">
+                    ดูดวงฟรี!
+                    <span className="block text-[#FCE8A6]">รับเลขมงคลประจำวัน</span>
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#E9E2FA] sm:text-sm">
+                    เพียงหมุนวงล้อ 0–99,00 ฟรีวันละ 3 ครั้ง
+                  </p>
+                </div>
+              </div>
+
+              {/* Unmistakable Primary Action Button */}
+              {visibleSections.wheel && (
+                <button
+                  type="button"
+                  onClick={() => handleShortcutClick('wheel')}
+                  className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#FCE8A6] px-5 font-display text-base font-bold text-[#241442] shadow-md transition-transform duration-150 hover:scale-[1.01] hover:bg-[#FDE084] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  <span>กดหมุนวงล้อรับเลขมงคลฟรีเลย</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </button>
+              )}
+            </div>
+
+            {/* Secondary Clear-Icon Services Row */}
+            <div className="p-5">
+              <p className="text-xs font-semibold text-[#5C5388]">
+                หรือเลือกดูดวงและสิทธิพิเศษอื่นๆ ได้ทันที
+              </p>
+
+              <div className="mt-3 grid grid-cols-3 gap-2.5">
+                {secondaryShortcuts.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleShortcutClick(item.id)}
+                    className="group flex flex-col items-center rounded-xl border border-[#E5E0F6] bg-[#FAF9FE] px-2 py-3 text-center transition-all duration-150 hover:border-[#6B48C4] hover:bg-white hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4]"
+                  >
+                    <div className="transition-transform duration-150 group-hover:scale-105">
+                      {item.renderIcon()}
+                    </div>
+                    <span className="mt-2 font-display text-xs font-bold leading-tight text-[#1F1947] group-hover:text-[#4C1D95] sm:text-[13px]">
+                      {item.title}
+                    </span>
+                    <span className="mt-0.5 text-[11px] leading-tight text-[#5C5388]">
+                      {item.subtitle}
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Quiet Footer Info + Shrink Button */}
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#EEEAF9] pt-3 text-xs text-[#5C5388]">
+                <span className="truncate tabular-nums">
+                  แต้มต้อนรับของคุณ {points.toLocaleString('th-TH')} แต้ม
+                </span>
+                <button
+                  type="button"
+                  onClick={shrinkWelcomeToCorner}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC] whitespace-nowrap"
+                >
+                  <Minimize2 className="h-3.5 w-3.5" />
+                  <span>ย่อไว้มุมจอ</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Stage 2: Gentle Context-Aware Idle Reminder Card (Bottom-Right, Polite & Clear) */}
+      {stage === 'docked' && activeNudge && !isAnyModalOpen && (
+        <aside
+          role="status"
+          aria-live="polite"
+          className="animate-nudge-rise fixed right-4 bottom-5 z-40 w-[calc(100vw-2rem)] max-w-[370px] rounded-2xl border border-[#D8D4F0] bg-white/96 p-3.5 shadow-xl backdrop-blur-md"
+        >
+          <div className="flex items-start gap-3">
+            {activeNudge.renderIcon()}
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-2">
+                <p className="font-display text-sm font-bold leading-snug text-[#1F1947]">
+                  {activeNudge.title}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => dismissActiveNudge(activeNudge.id)}
+                  aria-label="ปิดข้อความแนะนำ"
+                  className="-mt-1 -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#746A9E] hover:bg-[#F3EEFC] hover:text-[#1F1947]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="mt-0.5 text-xs leading-relaxed text-[#554D80]">
+                {activeNudge.subtitle}
+              </p>
+              <div className="mt-2.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const action = activeNudge.onAction;
+                    dismissActiveNudge(activeNudge.id);
+                    action();
+                  }}
+                  className="prism-gradient-btn inline-flex h-9 items-center justify-center rounded-xl px-4 text-xs font-bold text-white transition-transform hover:scale-[1.01] whitespace-nowrap shrink-0"
+                >
+                  {activeNudge.ctaLabel}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => dismissActiveNudge(activeNudge.id)}
+                  className="inline-flex h-9 items-center px-2.5 text-xs font-medium text-[#6B6194] hover:text-[#1F1947] whitespace-nowrap shrink-0"
+                >
+                  ไว้ก่อน
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* Unmistakable Docked Floating Corner Button (Fortune Wheel Icon + Clear Bold Label) */}
+      {stage === 'docked' && !activeNudge && !isAnyModalOpen && (
+        <button
+          type="button"
+          onClick={() => setStage('welcome')}
+          aria-label="ดูดวงฟรี รับเลขมงคลประจำวัน และเปิดไพ่จิตเดิมแท้"
+          className="prism-dark-surface fixed right-4 bottom-5 z-40 inline-flex h-13 items-center gap-2.5 rounded-full border-2 border-[#FCE8A6] pl-2 pr-4 text-white shadow-xl transition-transform duration-150 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4]"
+        >
+          <FortuneWheelEmblem className="h-9 w-9 shrink-0" />
+          <span className="flex flex-col items-start text-left leading-tight">
+            <span className="font-display text-sm font-bold text-[#FCE8A6] whitespace-nowrap">
+              ดูดวงฟรี
+            </span>
+            <span className="text-[11px] font-medium text-white/90 whitespace-nowrap">
+              เลขมงคล · ไพ่
+            </span>
+          </span>
+        </button>
+      )}
+    </>
+  );
+};

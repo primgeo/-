@@ -8,6 +8,7 @@ import {
   HeartPulse,
   MessageSquareHeart,
   RotateCw,
+  Share2,
   Square,
   Volume2,
   VolumeX,
@@ -33,6 +34,7 @@ interface NumerologyWheelSectionProps {
   onSpendPointsForSpin?: () => boolean;
   onUpgradeClick?: () => void;
   onRequestReview?: (readingType: string) => void;
+  onShareReading?: (entry: NumerologyEntry) => void;
 }
 
 const EXTRA_SPIN_POINTS_COST = 30;
@@ -48,6 +50,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   onSpendPointsForSpin,
   onUpgradeClick,
   onRequestReview,
+  onShareReading,
 }) => {
   const [isSpinning, setIsSpinning] = useState(false);
   const [displayCode, setDisplayCode] = useState<string>('?');
@@ -452,8 +455,8 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                   </div>
                 </div>
 
-                {/* Post-Reading Review Invitation Banner */}
-                {onRequestReview && (
+                {/* Post-Reading Share Card & Review Invitation Banner */}
+                {(onShareReading || onRequestReview) && (
                   <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4C5F5] bg-gradient-to-r from-[#FAF4FE] via-[#F4F6FE] to-[#EEF9FA] px-4 py-3.5">
                     <div className="flex items-center gap-2.5">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#A83BB6] shadow-2xs">
@@ -464,17 +467,31 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                           คำทำนายตรงใจหรือช่วยเตือนสติคุณไหมคะ?
                         </p>
                         <p className="text-[11px] text-[#554D80]">
-                          ร่วมเขียนรีวิวแบ่งปันประสบการณ์ในชุมชนจิตเดิมแท้ รับ +30 แต้มสะสม
+                          แชร์ภาพผลคำทำนายพร้อมรีวิว หรือเขียนรีวิวลงชุมชนรับ +30 แต้มสะสม
                         </p>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onRequestReview('วงล้อเลขศาสตร์ 0–99,00')}
-                      className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0"
-                    >
-                      <span>เขียนรีวิวรับ +30 แต้ม</span>
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {onShareReading && (
+                        <button
+                          type="button"
+                          onClick={() => onShareReading(selectedEntry)}
+                          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#5846B4] bg-white px-3.5 text-xs font-bold text-[#2E2268] transition-colors hover:bg-[#F3EEFC] whitespace-nowrap shrink-0"
+                        >
+                          <Share2 className="h-3.5 w-3.5 text-[#5846B4]" />
+                          <span>แชร์ภาพคำทำนาย</span>
+                        </button>
+                      )}
+                      {onRequestReview && (
+                        <button
+                          type="button"
+                          onClick={() => onRequestReview('วงล้อเลขศาสตร์ 0–99,00')}
+                          className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+                        >
+                          <span>เขียนรีวิวรับ +30 แต้ม</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
                 )}
 
