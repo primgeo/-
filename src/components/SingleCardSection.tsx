@@ -23,7 +23,6 @@ import {
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
 import { MembershipTier, OracleCard } from '../types/jitdermtae';
 import { DeckPhase, FlippingOracleCard, OracleDeckStage } from './OracleDeckStage';
-import { ReadingVoiceButton } from './ReadingVoiceButton';
 
 interface SingleCardSectionProps {
   /** STRICT ISOLATION: receives ONLY Oracle Cards 1–99 */
@@ -531,28 +530,9 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
               <div className="space-y-6 lg:col-span-8">
                 {/* Comprehensive Easy-to-Understand Summary for Selected Category */}
                 <div className="rounded-2xl border border-[#BFE2E8] bg-gradient-to-br from-[#FBF6FE] via-white to-[#ECF9FB] p-5 shadow-2xs sm:p-6">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2 text-sm font-bold text-[#2E2563]">
-                      <BookOpenText className="h-4 w-4 text-[#248999]" />
-                      <h4>สรุปคำทำนายฉบับเข้าใจง่าย · {activeFocusLabel}</h4>
-                    </div>
-                    <ReadingVoiceButton
-                      readingKey={`single-${pickedCard.id}-${focusTopic}`}
-                      idleLabel="ฟังเสียงอ่านคำทำนาย"
-                      getSpeechText={() =>
-                        [
-                          `ไพ่จิตเดิมแท้ ใบที่ ${pickedCard.id} ${pickedCard.thaiName}`,
-                          `อารมณ์ของภาพ ... ${pickedCard.mood}`,
-                          `ความหมายหลักของหน้าไพ่ ... ${pickedCard.cardMeaning}`,
-                          `คำทำนายใน${activeFocusLabel} ... ${getFocusedReadingText(pickedCard)}`,
-                          focusTopic !== 'advice'
-                            ? `คำแนะนำจากจิตเดิมแท้ ... ${pickedCard.readings.advice}`
-                            : '',
-                        ]
-                          .filter(Boolean)
-                          .join(' ... ')
-                      }
-                    />
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#2E2563]">
+                    <BookOpenText className="h-4 w-4 text-[#248999]" />
+                    <h4>สรุปคำทำนายฉบับเข้าใจง่าย · {activeFocusLabel}</h4>
                   </div>
                   <div className="mt-3 space-y-3 text-sm leading-relaxed text-[#2A2352]">
                     <p>

@@ -22,7 +22,6 @@ import {
   toggleSoundEnabled,
 } from '../services/soundEffects';
 import { MembershipTier, NumerologyEntry } from '../types/jitdermtae';
-import { ReadingVoiceButton } from './ReadingVoiceButton';
 
 interface NumerologyWheelSectionProps {
   /** STRICT ISOLATION: receives ONLY Numerology 00 & 0–99 records */
@@ -422,25 +421,9 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                       หัวใจพลังเลข: {selectedEntry.keyword} · {selectedEntry.energyTone}
                     </p>
                   </div>
-                  <div className="flex flex-col items-end gap-2">
-                    <span className="font-display text-3xl font-bold tabular-nums text-[#3948B3]">
-                      {selectedEntry.code}
-                    </span>
-                    <ReadingVoiceButton
-                      readingKey={`wheel-${selectedEntry.code}`}
-                      idleLabel="ฟังเสียงอ่านคำทำนาย"
-                      getSpeechText={() =>
-                        [
-                          `คำทำนายเลขศาสตร์ หมายเลข ${selectedEntry.code} ${selectedEntry.title}`,
-                          `หัวใจพลังเลขคือ ${selectedEntry.keyword}`,
-                          `ภาพรวมและการงาน ... ${selectedEntry.overviewAndWork}`,
-                          `ด้านการเงิน ... ${selectedEntry.finance}`,
-                          `ด้านความรัก ... ${selectedEntry.love}`,
-                          `ด้านสุขภาพ ... ${selectedEntry.health}`,
-                        ].join(' ... ')
-                      }
-                    />
-                  </div>
+                  <span className="font-display text-3xl font-bold tabular-nums text-[#3948B3]">
+                    {selectedEntry.code}
+                  </span>
                 </div>
 
                 {/* 4 Separated Reading Facets */}
