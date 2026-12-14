@@ -18,10 +18,12 @@ import {
   copyTextReliably,
   copyTextSync,
 } from '../services/shareLink';
+import { getCardReadingByCategory } from '../data/divinationQuestions';
 import { NumerologyEntry, OracleCard, ThreeCardCategory } from '../types/jitdermtae';
 
 export type SingleCardShareFocus =
   | 'overview'
+  | 'study'
   | 'work'
   | 'finance'
   | 'love'
@@ -78,19 +80,19 @@ const OFFICIAL_HASHTAGS = '#ไพ่จิตเดิมแท้ #อาจ�
 
 const REVIEW_PRESETS: Record<ReadingSharePayload['mode'], string[]> = {
   wheel: [
-    'หมุนวงล้อได้เลขตรงกับชีวิตตอนนี้มากค่ะ อ่านแล้วใจสงบและมีกำลังใจขึ้นเยอะเลย',
-    'คำทำนายละเอียดและอบอุ่นมาก ช่วยเตือนสติได้ดีสุดๆ แนะนำเลยค่ะ',
-    'ลองหมุนฟรีครั้งแรกแต่แม่นจนต้องแชร์ต่อ ชอบโทนคำแนะนำที่ให้พลังบวกมากค่ะ',
+    'หมุนวงล้อได้เลขตรงมากค่ะ อ่านแล้วใจสงบและมีกำลังใจขึ้นเยอะเลย',
+    'คำทำนายละเอียดอบอุ่นมาก ช่วยเตือนสติได้ดีสุดๆ แนะนำเลยค่ะ',
+    'ลองหมุนฟรีครั้งแรกแต่แม่นจนต้องแชร์ต่อ ให้พลังบวกดีมากค่ะ',
   ],
   'single-card': [
-    'เปิดไพ่จิตเดิมแท้ 1 ใบ คำทำนายตรงใจมาก อ่านจบแล้วรู้สึกโล่งและเห็นทางออกชัดขึ้นค่ะ',
+    'เปิดไพ่จิตเดิมแท้ 1 ใบ ตรงใจมาก อ่านจบแล้วรู้สึกโล่งและเห็นทางออกชัดขึ้นค่ะ',
     'ภาพไพ่สวยสงบมาก คำแนะนำจากจิตเดิมแท้ช่วยฮีลใจได้ดีจริงๆ ค่ะ',
-    'เปิดไพ่ฟรีแต่ความหมายลึกซึ้งมาก เหมือนมีคนเข้าใจความรู้สึกเราอยู่ข้างๆ เลยค่ะ',
+    'เปิดไพ่ฟรีแต่ความหมายลึกซึ้งมาก เหมือนมีคนเข้าใจเราอยู่ข้างๆ เลยค่ะ',
   ],
   'three-cards': [
-    'เปิดไพ่ 3 ใบ อดีต–ปัจจุบัน–อนาคต เรียงเรื่องราวตรงมาก ช่วยให้ตัดสินใจได้มั่นใจขึ้นเยอะเลยค่ะ',
-    'คำทำนายเชื่อมโยงกันละเอียดมาก อ่านบทสรุปแล้วเข้าใจจังหวะชีวิตตัวเองชัดขึ้นจริงๆ ค่ะ',
-    'คุ้มค่ามากค่ะ ทั้งความหมายไพ่และแนวทางปฏิบัติที่นำไปใช้ได้จริง แนะนำให้ลองเปิดดูนะคะ',
+    'เปิดไพ่ 3 ใบ อดีต–ปัจจุบัน–อนาคต เรียงเรื่องราวตรงมาก ตัดสินใจมั่นใจขึ้นเยอะค่ะ',
+    'คำทำนายเชื่อมโยงกันละเอียดมาก อ่านบทสรุปแล้วเข้าใจจังหวะชีวิตชัดขึ้นจริงๆ ค่ะ',
+    'คุ้มค่ามากค่ะ ทั้งความหมายไพ่และแนวทางที่ใช้ได้จริง แนะนำให้ลองเปิดดูนะคะ',
   ],
 };
 
@@ -128,6 +130,12 @@ function trimSnippet(text: string, maxChars: number): string {
   const cut = cleaned.slice(0, maxChars - 1);
   const lastSpace = cut.lastIndexOf(' ');
   return `${(lastSpace > maxChars * 0.55 ? cut.slice(0, lastSpace) : cut).trim()}...`;
+}
+
+function extractShortMoodTag(mood: string): string {
+  const firstLine = (mood || '').split(/\r?\n/)[0]?.trim() || '';
+  const firstSegment = firstLine.split('·')[0]?.trim() || firstLine;
+  return trimSnippet(firstSegment, 34);
 }
 
 function loadImageElement(src: string): Promise<HTMLImageElement | null> {
@@ -177,7 +185,7 @@ function wrapThaiCanvasText(
     const test = current + chars[i];
     if (ctx.measureText(test).width > maxWidth && current.length > 0) {
       const lastSpace = current.lastIndexOf(' ');
-      if (lastSpace > current.length * 0.55) {
+      if (lastSpace > current.length * 0.52) {
         lines.push(current.slice(0, lastSpace).trim());
         current = current.slice(lastSpace + 1) + chars[i];
       } else {
@@ -238,11 +246,10 @@ async function drawOracleCardOnCanvas(params: {
 }) {
   const { ctx, card, customImageUrl, x, y, w, h, radius, compact = false } = params;
 
-  // Shadow base
   ctx.save();
-  ctx.shadowColor = 'rgba(14, 8, 38, 0.52)';
-  ctx.shadowBlur = compact ? 24 : 36;
-  ctx.shadowOffsetY = compact ? 10 : 14;
+  ctx.shadowColor = 'rgba(12, 6, 36, 0.56)';
+  ctx.shadowBlur = compact ? 26 : 38;
+  ctx.shadowOffsetY = compact ? 10 : 16;
   ctx.fillStyle = '#241442';
   drawRoundedRect(ctx, x, y, w, h, radius);
   ctx.fill();
@@ -279,38 +286,38 @@ async function drawOracleCardOnCanvas(params: {
     ctx.fillStyle = scrim;
     ctx.fillRect(x, y, w, h);
 
-    ctx.strokeStyle = 'rgba(245, 197, 66, 0.72)';
-    ctx.lineWidth = compact ? 1.8 : 2.4;
+    ctx.strokeStyle = 'rgba(245, 197, 66, 0.78)';
+    ctx.lineWidth = compact ? 2 : 2.6;
     drawRoundedRect(ctx, x + 12, y + 12, w - 24, h - 24, Math.max(10, radius - 8));
     ctx.stroke();
 
     ctx.fillStyle = '#FCE9A6';
-    ctx.font = `700 ${compact ? 17 : 21}px "Noto Sans Thai", sans-serif`;
+    ctx.font = `700 ${compact ? 18 : 22}px "Noto Sans Thai", sans-serif`;
     ctx.textAlign = 'left';
-    ctx.fillText(`NO. ${String(card.id).padStart(2, '0')}`, x + 22, y + (compact ? 38 : 48));
+    ctx.fillText(`NO. ${String(card.id).padStart(2, '0')}`, x + 22, y + (compact ? 40 : 50));
     ctx.textAlign = 'right';
-    ctx.fillText('99', x + w - 22, y + (compact ? 38 : 48));
+    ctx.fillText('99', x + w - 22, y + (compact ? 40 : 50));
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = `700 ${compact ? 21 : 28}px "Noto Sans Thai", "Prompt", sans-serif`;
+    ctx.font = `700 ${compact ? 24 : 30}px "Noto Sans Thai", "Prompt", sans-serif`;
     const nameLines = wrapThaiCanvasText(ctx, card.thaiName, w - 34, 2);
-    const nameBaseY = y + h - (compact ? 42 : 62) - (nameLines.length - 1) * (compact ? 24 : 32);
+    const nameBaseY = y + h - (compact ? 42 : 64) - (nameLines.length - 1) * (compact ? 26 : 34);
     nameLines.forEach((line, idx) => {
-      ctx.fillText(line, x + w / 2, nameBaseY + idx * (compact ? 24 : 32));
+      ctx.fillText(line, x + w / 2, nameBaseY + idx * (compact ? 26 : 34));
     });
 
     if (!compact) {
       ctx.fillStyle = '#F8DC88';
-      ctx.font = '600 18px Georgia, serif';
+      ctx.font = '600 19px Georgia, serif';
       ctx.fillText(card.englishName, x + w / 2, y + h - 28);
     }
   }
   ctx.restore();
 
-  // Gold collector border
-  ctx.strokeStyle = 'rgba(248, 220, 136, 0.88)';
-  ctx.lineWidth = compact ? 2.8 : 3.4;
+  // Crisp gold collector border
+  ctx.strokeStyle = 'rgba(250, 226, 146, 0.92)';
+  ctx.lineWidth = compact ? 3.2 : 4;
   drawRoundedRect(ctx, x, y, w, h, radius);
   ctx.stroke();
 }
@@ -325,16 +332,16 @@ function drawPrismaticCanvasChrome(params: {
 }) {
   const { ctx, width, height, brandThai, subtitleText, lineHandle } = params;
 
-  // 1) Prismatic Orchid -> Amethyst -> Indigo -> Teal Backdrop (Exact Brand Harmony)
+  // 1) Prismatic Orchid -> Amethyst -> Indigo -> Teal Backdrop (Exact Jitdermtae Brand Palette)
   const bgGrad = ctx.createLinearGradient(0, 0, width, height);
   bgGrad.addColorStop(0, '#5A258C');
-  bgGrad.addColorStop(0.38, '#3B2888');
-  bgGrad.addColorStop(0.72, '#2B4C9B');
+  bgGrad.addColorStop(0.36, '#3B2888');
+  bgGrad.addColorStop(0.7, '#2B4C9B');
   bgGrad.addColorStop(1, '#1E7D8B');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle prismatic crystal facets
+  // Luminous prismatic crystal facets
   ctx.save();
   ctx.fillStyle = 'rgba(232, 132, 232, 0.14)';
   ctx.beginPath();
@@ -353,63 +360,49 @@ function drawPrismaticCanvasChrome(params: {
   ctx.lineTo(width, 360);
   ctx.closePath();
   ctx.fill();
-
-  ctx.fillStyle = 'rgba(252, 232, 166, 0.08)';
-  ctx.beginPath();
-  ctx.moveTo(0, height);
-  ctx.lineTo(420, height);
-  ctx.lineTo(140, height - 290);
-  ctx.lineTo(0, height - 210);
-  ctx.closePath();
-  ctx.fill();
   ctx.restore();
 
-  // Outer gold collector frame + subtle inner hairline
-  ctx.strokeStyle = 'rgba(252, 232, 166, 0.48)';
-  ctx.lineWidth = 3;
-  drawRoundedRect(ctx, 34, 34, width - 68, height - 68, 42);
+  // Outer gold collector frame
+  ctx.strokeStyle = 'rgba(252, 232, 166, 0.55)';
+  ctx.lineWidth = 3.5;
+  drawRoundedRect(ctx, 32, 32, width - 64, height - 64, 40);
   ctx.stroke();
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-  ctx.lineWidth = 1.5;
-  drawRoundedRect(ctx, 46, 46, width - 92, height - 92, 34);
-  ctx.stroke();
-
-  // Top Brand Crest
+  // Top Brand Crest (Big, unmistakable)
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FCE8A6';
-  ctx.font = '700 30px "Noto Sans Thai", "Prompt", sans-serif';
-  ctx.fillText(`✨ ${brandThai} · JITDERMTAE ✨`, width / 2, 102);
+  ctx.font = '700 32px "Noto Sans Thai", "Prompt", sans-serif';
+  ctx.fillText(`✨ ${brandThai} · JITDERMTAE ✨`, width / 2, 98);
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-  ctx.font = '600 24px "Noto Sans Thai", "Prompt", sans-serif';
-  ctx.fillText(subtitleText, width / 2, 144);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 26px "Noto Sans Thai", "Prompt", sans-serif';
+  ctx.fillText(subtitleText, width / 2, 142);
 
-  // Bottom Contact & Brand Footer
-  const footerDividerY = height - 156;
-  const lineGrad = ctx.createLinearGradient(120, footerDividerY, width - 120, footerDividerY);
-  lineGrad.addColorStop(0, 'rgba(252, 232, 166, 0)');
-  lineGrad.addColorStop(0.5, 'rgba(252, 232, 166, 0.55)');
-  lineGrad.addColorStop(1, 'rgba(252, 232, 166, 0)');
-  ctx.strokeStyle = lineGrad;
+  // Bottom Contact & Brand Footer (High-contrast pill strip so web & LINE pop clearly)
+  const footerBoxX = 68;
+  const footerBoxY = height - 160;
+  const footerBoxW = width - 136;
+  const footerBoxH = 104;
+
+  ctx.fillStyle = 'rgba(19, 13, 52, 0.42)';
+  drawRoundedRect(ctx, footerBoxX, footerBoxY, footerBoxW, footerBoxH, 24);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(252, 232, 166, 0.42)';
   ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(120, footerDividerY);
-  ctx.lineTo(width - 120, footerDividerY);
   ctx.stroke();
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 28px "Noto Sans Thai", "Prompt", sans-serif';
+  ctx.font = '700 30px "Noto Sans Thai", "Prompt", sans-serif';
   ctx.fillText(
     `🌐 ${OFFICIAL_WEBSITE_DISPLAY}   ·   💬 LINE: ${lineHandle}`,
     width / 2,
-    height - 110,
+    footerBoxY + 46,
   );
 
   ctx.fillStyle = '#B8F3EC';
-  ctx.font = '600 22px "Noto Sans Thai", "Prompt", sans-serif';
-  ctx.fillText(OFFICIAL_HASHTAGS, width / 2, height - 72);
+  ctx.font = '600 24px "Noto Sans Thai", "Prompt", sans-serif';
+  ctx.fillText(OFFICIAL_HASHTAGS, width / 2, footerBoxY + 84);
 }
 
 function drawReviewRibbon(params: {
@@ -425,33 +418,33 @@ function drawReviewRibbon(params: {
 
   ctx.save();
   const bg = ctx.createLinearGradient(x, y, x + w, y + h);
-  bg.addColorStop(0, 'rgba(255, 251, 238, 0.96)');
-  bg.addColorStop(1, 'rgba(246, 243, 255, 0.96)');
+  bg.addColorStop(0, '#FFFBEB');
+  bg.addColorStop(1, '#F6F2FF');
   ctx.fillStyle = bg;
   drawRoundedRect(ctx, x, y, w, h, 26);
   ctx.fill();
 
-  ctx.strokeStyle = 'rgba(245, 197, 66, 0.78)';
-  ctx.lineWidth = 2.4;
+  ctx.strokeStyle = '#F0C038';
+  ctx.lineWidth = 3;
   ctx.stroke();
 
   // Top stars + author
   ctx.textAlign = 'left';
   ctx.fillStyle = '#D99B00';
-  ctx.font = '700 22px "Noto Sans Thai", sans-serif';
-  ctx.fillText('★★★★★', x + 32, y + 40);
+  ctx.font = '700 26px "Noto Sans Thai", sans-serif';
+  ctx.fillText('★★★★★', x + 32, y + 44);
 
   ctx.fillStyle = '#4C2E85';
-  ctx.font = '700 21px "Noto Sans Thai", "Prompt", sans-serif';
-  const cleanAuthor = authorName.trim() || 'ความประทับใจจากผู้ใช้งานจริง';
-  ctx.fillText(`รีวิวจาก ${cleanAuthor}`, x + 178, y + 40);
+  ctx.font = '700 24px "Noto Sans Thai", "Prompt", sans-serif';
+  const cleanAuthor = authorName.trim() || 'ผู้ใช้งานจริง';
+  ctx.fillText(`รีวิวจาก ${cleanAuthor}`, x + 206, y + 44);
 
-  // Quote body
-  ctx.fillStyle = '#1F1947';
-  ctx.font = '600 24px "Noto Sans Thai", "Prompt", sans-serif';
+  // Big clear review quote
+  ctx.fillStyle = '#1B1442';
+  ctx.font = '700 28px "Noto Sans Thai", "Prompt", sans-serif';
   const lines = wrapThaiCanvasText(ctx, `“${reviewText.trim()}”`, w - 64, 2);
   lines.forEach((line, idx) => {
-    ctx.fillText(line, x + 32, y + 82 + idx * 34);
+    ctx.fillText(line, x + 32, y + 90 + idx * 40);
   });
   ctx.restore();
 }
@@ -477,6 +470,15 @@ async function generateReadingShareCardImage(params: {
     renderKey,
   } = params;
 
+  // Ensure Noto Sans Thai webfont is loaded before painting so characters are razor-sharp
+  if (typeof document !== 'undefined' && 'fonts' in document) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // Proceed gracefully
+    }
+  }
+
   const width = 1080;
   const height = 1350;
   const canvas = document.createElement('canvas');
@@ -486,7 +488,7 @@ async function generateReadingShareCardImage(params: {
   if (!ctx) return null;
 
   const hasReview = reviewNote.trim().length > 0;
-  const footerTopY = height - 178;
+  const footerTopY = height - 176;
 
   if (payload.mode === 'wheel') {
     const { entry } = payload;
@@ -495,30 +497,30 @@ async function generateReadingShareCardImage(params: {
       width,
       height,
       brandThai,
-      subtitleText: '🎡 สรุปผลคำทำนายวงล้อเลขศาสตร์ 0–99,00 · จิตเดิมแท้',
+      subtitleText: '🎡 ผลคำทำนายวงล้อเลขศาสตร์ 0–99,00',
       lineHandle,
     });
 
-    // Hero Medallion + Archetype Banner (y: 176..438)
-    const bannerX = 76;
-    const bannerY = 176;
-    const bannerW = width - 152;
-    const bannerH = 252;
+    // Hero Medallion + Big Headline Banner (y: 170..418)
+    const bannerX = 68;
+    const bannerY = 170;
+    const bannerW = width - 136;
+    const bannerH = 248;
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
-    drawRoundedRect(ctx, bannerX, bannerY, bannerW, bannerH, 32);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+    drawRoundedRect(ctx, bannerX, bannerY, bannerW, bannerH, 30);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(252, 232, 166, 0.45)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(252, 232, 166, 0.55)';
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    // Gold Numerology Medallion (left)
+    // Big Luminous Gold Medallion
     const medCx = bannerX + 132;
     const medCy = bannerY + bannerH / 2;
-    const medR = 96;
+    const medR = 98;
 
     const medGrad = ctx.createRadialGradient(medCx - 24, medCy - 24, 10, medCx, medCy, medR);
-    medGrad.addColorStop(0, '#FFF6D6');
+    medGrad.addColorStop(0, '#FFF8DC');
     medGrad.addColorStop(0.55, '#F5C542');
     medGrad.addColorStop(1, '#C58B16');
     ctx.beginPath();
@@ -528,140 +530,157 @@ async function generateReadingShareCardImage(params: {
 
     ctx.beginPath();
     ctx.arc(medCx, medCy, medR - 10, 0, Math.PI * 2);
-    ctx.fillStyle = '#251754';
+    ctx.fillStyle = '#241554';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(252, 232, 166, 0.85)';
-    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#FCE8A6';
+    ctx.lineWidth = 2.8;
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#FCE8A6';
-    ctx.font = '700 20px "Noto Sans Thai", sans-serif';
-    ctx.fillText('เลขมงคล', medCx, medCy - 34);
+    ctx.font = '700 22px "Noto Sans Thai", sans-serif';
+    ctx.fillText('เลขมงคล', medCx, medCy - 36);
 
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 72px "Noto Sans Thai", "Prompt", sans-serif';
-    ctx.fillText(entry.code, medCx, medCy + 34);
+    ctx.font = '700 80px "Noto Sans Thai", "Prompt", sans-serif';
+    ctx.fillText(entry.code, medCx, medCy + 38);
 
-    // Optional small emblem on top right of banner
+    // Optional small official emblem badge at top-right
     const emblemImg = await loadImageElement(logoUrl || BRAND_ASSETS.logoEmblem);
     if (emblemImg) {
       ctx.save();
       ctx.beginPath();
-      ctx.arc(bannerX + bannerW - 58, bannerY + 56, 30, 0, Math.PI * 2);
+      ctx.arc(bannerX + bannerW - 54, bannerY + 52, 28, 0, Math.PI * 2);
       ctx.clip();
-      drawCoverImage(ctx, emblemImg, bannerX + bannerW - 88, bannerY + 26, 60, 60);
+      drawCoverImage(ctx, emblemImg, bannerX + bannerW - 82, bannerY + 24, 56, 56);
       ctx.restore();
-      ctx.strokeStyle = 'rgba(252, 232, 166, 0.7)';
+      ctx.strokeStyle = 'rgba(252, 232, 166, 0.78)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(bannerX + bannerW - 58, bannerY + 56, 30, 0, Math.PI * 2);
+      ctx.arc(bannerX + bannerW - 54, bannerY + 52, 28, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Archetype title & keyword (right of medallion)
+    // Archetype Title + Keyword (Bold, Big, Easy to Scan)
     const textLeft = bannerX + 258;
-    const textMaxW = bannerW - 350;
+    const textMaxW = bannerW - 352;
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#7AE8E0';
-    ctx.font = '700 22px "Noto Sans Thai", sans-serif';
-    ctx.fillText(`หมายเลขนำโชค ${entry.code} · พลังเลขประจำรอบ`, textLeft, bannerY + 62);
+    ctx.fillStyle = '#8CF2EA';
+    ctx.font = '700 24px "Noto Sans Thai", sans-serif';
+    ctx.fillText(`หมายเลข ${entry.code} · พลังเลขประจำรอบ`, textLeft, bannerY + 58);
 
     ctx.fillStyle = '#FCE8A6';
-    ctx.font = '700 36px "Noto Sans Thai", "Prompt", sans-serif';
+    ctx.font = '700 38px "Noto Sans Thai", "Prompt", sans-serif';
     const titleLines = wrapThaiCanvasText(ctx, entry.title, textMaxW, 2);
     titleLines.forEach((line, idx) => {
-      ctx.fillText(line, textLeft, bannerY + 114 + idx * 44);
+      ctx.fillText(line, textLeft, bannerY + 112 + idx * 46);
     });
 
-    const keywordBaseY = bannerY + 114 + titleLines.length * 44 + 6;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
-    ctx.font = '600 23px "Noto Sans Thai", sans-serif';
-    const kwLines = wrapThaiCanvasText(
-      ctx,
-      `หัวใจพลังเลข: ${entry.keyword} · ${entry.energyTone}`,
-      textMaxW + 46,
-      2,
-    );
+    const kwY = bannerY + 112 + titleLines.length * 46 + 8;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '600 26px "Noto Sans Thai", sans-serif';
+    const kwLines = wrapThaiCanvasText(ctx, `จุดเด่น: ${entry.keyword}`, textMaxW + 46, 2);
     kwLines.forEach((line, idx) => {
-      ctx.fillText(line, textLeft, keywordBaseY + idx * 32);
+      ctx.fillText(line, textLeft, kwY + idx * 34);
     });
 
-    // 2x2 Frosted Facet Grid
-    const gridX = 76;
-    const gridY = 456;
-    const gridW = width - 152;
-    const reviewH = hasReview ? 156 : 0;
-    const gridBottom = footerTopY - (hasReview ? reviewH + 26 : 16);
-    const gridH = gridBottom - gridY;
-    const gap = 22;
-    const cellW = (gridW - gap) / 2;
-    const cellH = (gridH - gap) / 2;
+    // 4 Full-Width Spacious Reading Rows (Big 27px Font — Crystal Clear!)
+    const panelX = 68;
+    const panelY = 440;
+    const panelW = width - 136;
+    const reviewH = hasReview ? 162 : 0;
+    const panelBottom = footerTopY - (hasReview ? reviewH + 22 : 12);
+    const panelH = panelBottom - panelY;
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
+    drawRoundedRect(ctx, panelX, panelY, panelW, panelH, 30);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(220, 208, 248, 0.95)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
 
     const facets = [
       {
-        label: '💼 ภาพรวม / การงาน',
+        label: '💼 การงาน',
         body: entry.overviewAndWork,
-        bg: 'rgba(250, 248, 255, 0.96)',
-        border: '#D7CEF5',
-        accent: '#3948B3',
+        pillBg: '#3948B3',
+        rowBg: '#F6F4FE',
+        border: '#DDD6F7',
       },
       {
         label: '💰 การเงิน',
         body: entry.finance,
-        bg: 'rgba(242, 250, 252, 0.96)',
-        border: '#C4E4EA',
-        accent: '#1E7C8B',
+        pillBg: '#1E7C8B',
+        rowBg: '#F0FAFB',
+        border: '#C5E6EC',
       },
       {
         label: '💜 ความรัก',
         body: entry.love,
-        bg: 'rgba(253, 246, 255, 0.96)',
-        border: '#E5CEF0',
-        accent: '#A83BB6',
+        pillBg: '#A83BB6',
+        rowBg: '#FDF5FE',
+        border: '#E9D1F2',
       },
       {
         label: '🌿 สุขภาพ',
         body: entry.health,
-        bg: 'rgba(243, 251, 249, 0.96)',
-        border: '#C4E6DF',
-        accent: '#1D7A72',
+        pillBg: '#1B7B6B',
+        rowBg: '#F1FBF8',
+        border: '#C4E8DE',
       },
     ];
 
-    facets.forEach((facet, idx) => {
-      const col = idx % 2;
-      const row = Math.floor(idx / 2);
-      const cx = gridX + col * (cellW + gap);
-      const cy = gridY + row * (cellH + gap);
+    const pad = 22;
+    const rowGap = 14;
+    const rowH = (panelH - pad * 2 - rowGap * 3) / 4;
 
-      ctx.fillStyle = facet.bg;
-      drawRoundedRect(ctx, cx, cy, cellW, cellH, 26);
+    facets.forEach((facet, idx) => {
+      const rx = panelX + pad;
+      const ry = panelY + pad + idx * (rowH + rowGap);
+      const rw = panelW - pad * 2;
+
+      ctx.fillStyle = facet.rowBg;
+      drawRoundedRect(ctx, rx, ry, rw, rowH, 20);
       ctx.fill();
       ctx.strokeStyle = facet.border;
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      ctx.textAlign = 'left';
-      ctx.fillStyle = facet.accent;
-      ctx.font = '700 25px "Noto Sans Thai", "Prompt", sans-serif';
-      ctx.fillText(facet.label, cx + 28, cy + 48);
+      // Solid color tag pill on left
+      const tagW = 166;
+      const tagH = 44;
+      const tagY = ry + (rowH - tagH) / 2;
+      ctx.fillStyle = facet.pillBg;
+      drawRoundedRect(ctx, rx + 18, tagY, tagW, tagH, 14);
+      ctx.fill();
 
-      ctx.fillStyle = '#261F4D';
-      ctx.font = '500 22px "Noto Sans Thai", "Prompt", sans-serif';
-      const maxLines = hasReview ? 4 : 6;
-      const bodyLines = wrapThaiCanvasText(ctx, facet.body, cellW - 56, maxLines);
-      bodyLines.forEach((line, lIdx) => {
-        ctx.fillText(line, cx + 28, cy + 88 + lIdx * 34);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '700 24px "Noto Sans Thai", "Prompt", sans-serif';
+      ctx.fillText(facet.label, rx + 18 + tagW / 2, tagY + 31);
+
+      // Crisp 2-line summary right beside tag
+      const bodyX = rx + 18 + tagW + 22;
+      const bodyMaxW = rw - tagW - 58;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#1E1845';
+      ctx.font = '600 26px "Noto Sans Thai", "Prompt", sans-serif';
+      const maxLines = hasReview ? 2 : 3;
+      const lines = wrapThaiCanvasText(ctx, facet.body, bodyMaxW, maxLines);
+      const lineH = 35;
+      const textBlockH = lines.length * lineH;
+      const textStartY = ry + (rowH - textBlockH) / 2 + 27;
+      lines.forEach((line, lIdx) => {
+        ctx.fillText(line, bodyX, textStartY + lIdx * lineH);
       });
     });
 
     if (hasReview) {
       drawReviewRibbon({
         ctx,
-        x: 76,
-        y: footerTopY - reviewH - 8,
-        w: width - 152,
+        x: 68,
+        y: footerTopY - reviewH - 4,
+        w: width - 136,
         h: reviewH,
         reviewText: reviewNote,
         authorName,
@@ -674,15 +693,15 @@ async function generateReadingShareCardImage(params: {
       width,
       height,
       brandThai,
-      subtitleText: `🃏 สรุปคำทำนายไพ่จิตเดิมแท้ 1 ใบ · ${focusLabel}`,
+      subtitleText: `🃏 ผลคำทำนายไพ่จิตเดิมแท้ 1 ใบ · ${focusLabel}`,
       lineHandle,
     });
 
-    // Centered Oracle Card Showcase (306 x 408)
-    const cardW = 306;
-    const cardH = 408;
+    // Large Centered Real Oracle Card (336 x 448)
+    const cardW = 336;
+    const cardH = 448;
     const cardX = (width - cardW) / 2;
-    const cardY = 172;
+    const cardY = 166;
 
     await drawOracleCardOnCanvas({
       ctx,
@@ -695,196 +714,196 @@ async function generateReadingShareCardImage(params: {
       radius: 26,
     });
 
-    // Card Title Ribbon
+    // Big Crisp Card Title + Short Clean Tag (NEVER overflows)
     ctx.textAlign = 'center';
     ctx.fillStyle = '#FCE8A6';
-    ctx.font = '700 36px "Noto Sans Thai", "Prompt", sans-serif';
+    ctx.font = '700 40px "Noto Sans Thai", "Prompt", sans-serif';
     ctx.fillText(
       `ไพ่ใบที่ ${card.id} “${card.thaiName}”`,
       width / 2,
-      cardY + cardH + 54,
+      cardY + cardH + 56,
     );
 
+    const cleanShortMood = extractShortMoodTag(card.mood);
     ctx.fillStyle = '#B8F3EC';
-    ctx.font = '600 22px "Noto Sans Thai", sans-serif';
+    ctx.font = '700 25px "Noto Sans Thai", sans-serif';
     ctx.fillText(
-      `${card.englishName}  ·  ${card.mood}`,
+      `${card.englishName}  ·  ${cleanShortMood}`,
       width / 2,
-      cardY + cardH + 88,
+      cardY + cardH + 94,
     );
 
-    // Frosted Glass Summary Card
-    const boxX = 76;
-    const boxY = cardY + cardH + 112;
-    const boxW = width - 152;
-    const reviewH = hasReview ? 150 : 0;
-    const boxBottom = footerTopY - (hasReview ? reviewH + 22 : 16);
+    // Frosted White Reading Summary Box (Big 29px–30px Bold Font!)
+    const boxX = 68;
+    const boxY = cardY + cardH + 116;
+    const boxW = width - 136;
+    const reviewH = hasReview ? 160 : 0;
+    const boxBottom = footerTopY - (hasReview ? reviewH + 20 : 12);
     const boxH = boxBottom - boxY;
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
     drawRoundedRect(ctx, boxX, boxY, boxW, boxH, 30);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(220, 204, 248, 0.95)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = 'rgba(220, 208, 248, 0.95)';
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
+    const showAdviceOnly = focusKey === 'advice' || hasReview;
     const primaryLabel =
       focusKey === 'overview'
-        ? '✨ ความหมายหลักของไพ่'
+        ? '✨ คำแนะนำสำคัญจากจิตเดิมแท้'
         : focusKey === 'advice'
           ? '🧭 สาส์นสำคัญจากจิตเดิมแท้'
-          : `✨ คำทำนาย${focusLabel}`;
+          : `✨ สรุปคำทำนาย${focusLabel}`;
     const primaryBody =
       focusKey === 'overview'
-        ? card.cardMeaning
-        : card.readings[focusKey] || card.cardMeaning;
+        ? card.readings.advice || card.cardMeaning
+        : getCardReadingByCategory(card, focusKey);
 
-    const showAdviceBlock = focusKey !== 'advice';
-
-    ctx.textAlign = 'left';
+    ctx.textAlign = 'center';
     ctx.fillStyle = '#3948B3';
-    ctx.font = '700 24px "Noto Sans Thai", "Prompt", sans-serif';
-    ctx.fillText(primaryLabel, boxX + 36, boxY + 46);
+    ctx.font = '700 27px "Noto Sans Thai", "Prompt", sans-serif';
+    ctx.fillText(primaryLabel, width / 2, boxY + 48);
 
-    ctx.fillStyle = '#1F1947';
-    ctx.font = '600 24px "Noto Sans Thai", "Prompt", sans-serif';
-    const primaryMaxLines = showAdviceBlock ? (hasReview ? 3 : 4) : hasReview ? 5 : 7;
-    const primaryLines = wrapThaiCanvasText(ctx, primaryBody, boxW - 72, primaryMaxLines);
-    primaryLines.forEach((line, idx) => {
-      ctx.fillText(line, boxX + 36, boxY + 86 + idx * 36);
-    });
+    ctx.fillStyle = '#1B1442';
+    ctx.font = '700 31px "Noto Sans Thai", "Prompt", sans-serif';
+    const maxPrimaryLines = showAdviceOnly ? 4 : 3;
+    const primaryLines = wrapThaiCanvasText(ctx, `“${primaryBody}”`, boxW - 84, maxPrimaryLines);
+    const lineH = 44;
 
-    if (showAdviceBlock) {
-      const dividerY = boxY + 86 + primaryLines.length * 36 + 8;
-      ctx.strokeStyle = '#E5DCF7';
-      ctx.lineWidth = 1.8;
+    if (showAdviceOnly) {
+      const startY = boxY + 62 + (boxH - 62 - primaryLines.length * lineH) / 2 + 30;
+      primaryLines.forEach((line, idx) => {
+        ctx.fillText(line, width / 2, startY + idx * lineH);
+      });
+    } else {
+      primaryLines.forEach((line, idx) => {
+        ctx.fillText(line, width / 2, boxY + 98 + idx * lineH);
+      });
+
+      const divY = boxY + 98 + primaryLines.length * lineH + 10;
+      ctx.strokeStyle = '#E4DCF7';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(boxX + 36, dividerY);
-      ctx.lineTo(boxX + boxW - 36, dividerY);
+      ctx.moveTo(boxX + 48, divY);
+      ctx.lineTo(boxX + boxW - 48, divY);
       ctx.stroke();
 
       ctx.fillStyle = '#1E7C8B';
-      ctx.font = '700 24px "Noto Sans Thai", "Prompt", sans-serif';
-      ctx.fillText('💫 คำแนะนำจากจิตเดิมแท้', boxX + 36, dividerY + 38);
+      ctx.font = '700 26px "Noto Sans Thai", "Prompt", sans-serif';
+      ctx.fillText('💫 ความหมายหลักของไพ่', width / 2, divY + 42);
 
       ctx.fillStyle = '#2B2259';
-      ctx.font = '600 23px "Noto Sans Thai", "Prompt", sans-serif';
-      const remainingH = boxY + boxH - (dividerY + 56);
-      const adviceMaxLines = Math.max(2, Math.min(4, Math.floor(remainingH / 34)));
-      const adviceLines = wrapThaiCanvasText(
-        ctx,
-        `“${card.readings.advice}”`,
-        boxW - 72,
-        adviceMaxLines,
-      );
-      adviceLines.forEach((line, idx) => {
-        ctx.fillText(line, boxX + 36, dividerY + 76 + idx * 34);
+      ctx.font = '600 27px "Noto Sans Thai", "Prompt", sans-serif';
+      const meaningLines = wrapThaiCanvasText(ctx, card.cardMeaning, boxW - 84, 3);
+      meaningLines.forEach((line, idx) => {
+        ctx.fillText(line, width / 2, divY + 84 + idx * 38);
       });
     }
 
     if (hasReview) {
       drawReviewRibbon({
         ctx,
-        x: 76,
-        y: footerTopY - reviewH - 8,
-        w: width - 152,
+        x: 68,
+        y: footerTopY - reviewH - 4,
+        w: width - 136,
         h: reviewH,
         reviewText: reviewNote,
         authorName,
       });
     }
   } else {
-    // 3-Card Reading Layout (Past -> Present -> Future)
+    // 3-Card Reading Layout (Past -> Present -> Future) — Large Cards + Crisp 26px Rows
     const { cards, categoryLabel, topicLabel, readingField } = payload;
     drawPrismaticCanvasChrome({
       ctx,
       width,
       height,
       brandThai,
-      subtitleText: '🔮 สรุปคำทำนายไพ่จิตเดิมแท้ 3 ใบ · อดีต → ปัจจุบัน → อนาคต',
+      subtitleText: '🔮 ผลคำทำนายไพ่จิตเดิมแท้ 3 ใบ (อดีต → ปัจจุบัน → อนาคต)',
       lineHandle,
     });
 
-    // Category & Topic Ribbon (y: 168..224)
-    const ribbonText = `${categoryLabel}  ·  เรื่อง “${topicLabel}”`;
-    ctx.font = '700 24px "Noto Sans Thai", "Prompt", sans-serif';
-    const ribbonW = Math.min(width - 152, ctx.measureText(ribbonText).width + 72);
+    // Category & Topic Ribbon (y: 164..216)
+    const ribbonText = `${categoryLabel}  ·  เรื่อง “${trimSnippet(topicLabel, 28)}”`;
+    ctx.font = '700 26px "Noto Sans Thai", "Prompt", sans-serif';
+    const ribbonW = Math.min(width - 136, ctx.measureText(ribbonText).width + 72);
     const ribbonX = (width - ribbonW) / 2;
-    const ribbonY = 166;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-    drawRoundedRect(ctx, ribbonX, ribbonY, ribbonW, 50, 25);
+    const ribbonY = 164;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.17)';
+    drawRoundedRect(ctx, ribbonX, ribbonY, ribbonW, 52, 26);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(252, 232, 166, 0.55)';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(252, 232, 166, 0.65)';
+    ctx.lineWidth = 2;
     ctx.stroke();
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#FCE8A6';
-    ctx.fillText(ribbonText, width / 2, ribbonY + 34);
+    ctx.fillText(ribbonText, width / 2, ribbonY + 36);
 
-    // 3-Card Collector Row (y: 238..568)
+    // 3 Large Collector Cards (260 x 342)
     const slotMeta = [
-      { label: '① อดีต', pillBg: '#A83BB6', textColor: '#A83BB6', rowBg: '#FDF8FE', rowBorder: '#E8D2F0' },
-      { label: '② ปัจจุบัน', pillBg: '#3948B3', textColor: '#3948B3', rowBg: '#F6F7FF', rowBorder: '#D4DAFA' },
-      { label: '③ อนาคต', pillBg: '#1E7C8B', textColor: '#1E7C8B', rowBg: '#F1FAFB', rowBorder: '#BFE2E8' },
+      { label: '① อดีต', pillBg: '#A83BB6', textColor: '#8E259B', rowBg: '#FDF6FE', rowBorder: '#E5CBEF' },
+      { label: '② ปัจจุบัน', pillBg: '#3948B3', textColor: '#2E3B99', rowBg: '#F4F6FF', rowBorder: '#CED6FA' },
+      { label: '③ อนาคต', pillBg: '#1E7C8B', textColor: '#166370', rowBg: '#EFFAFB', rowBorder: '#B7DFE6' },
     ];
 
-    const cardW = 248;
-    const cardH = 326;
-    const cardGap = 42;
+    const cardW = 260;
+    const cardH = 342;
+    const cardGap = 36;
     const rowStartX = (width - (cardW * 3 + cardGap * 2)) / 2;
-    const cardTopY = 244;
+    const cardTopY = 236;
 
     for (let i = 0; i < 3; i++) {
       const card = cards[i];
       const cx = rowStartX + i * (cardW + cardGap);
 
-      // Position Pill above card
+      // Position Pill
       ctx.fillStyle = slotMeta[i].pillBg;
-      drawRoundedRect(ctx, cx + 44, cardTopY - 6, cardW - 88, 34, 17);
+      drawRoundedRect(ctx, cx + 44, cardTopY, cardW - 88, 38, 19);
       ctx.fill();
       ctx.textAlign = 'center';
       ctx.fillStyle = '#FFFFFF';
-      ctx.font = '700 19px "Noto Sans Thai", sans-serif';
-      ctx.fillText(slotMeta[i].label, cx + cardW / 2, cardTopY + 18);
+      ctx.font = '700 22px "Noto Sans Thai", sans-serif';
+      ctx.fillText(slotMeta[i].label, cx + cardW / 2, cardTopY + 27);
 
       await drawOracleCardOnCanvas({
         ctx,
         card,
         customImageUrl: customImages[card.id],
         x: cx,
-        y: cardTopY + 38,
+        y: cardTopY + 46,
         w: cardW,
         h: cardH,
         radius: 20,
         compact: true,
       });
 
-      // Card Thai name below card
+      // Crisp Gold Card Name below
       ctx.textAlign = 'center';
       ctx.fillStyle = '#FCE8A6';
-      ctx.font = '700 22px "Noto Sans Thai", "Prompt", sans-serif';
-      const shortName = trimSnippet(`${card.id}. ${card.thaiName}`, 18);
-      ctx.fillText(shortName, cx + cardW / 2, cardTopY + 38 + cardH + 34);
+      ctx.font = '700 25px "Noto Sans Thai", "Prompt", sans-serif';
+      const shortName = trimSnippet(`${card.id}. ${card.thaiName}`, 15);
+      ctx.fillText(shortName, cx + cardW / 2, cardTopY + 46 + cardH + 36);
     }
 
-    // 3-Step Frosted Synthesis Container
-    const synX = 76;
-    const synY = 660;
-    const synW = width - 152;
-    const reviewH = hasReview ? 148 : 0;
-    const synBottom = footerTopY - (hasReview ? reviewH + 22 : 16);
+    // 3-Step Crisp Synthesis Card (Big 25px–26px Readable Font)
+    const synX = 68;
+    const synY = 676;
+    const synW = width - 136;
+    const reviewH = hasReview ? 156 : 0;
+    const synBottom = footerTopY - (hasReview ? reviewH + 18 : 12);
     const synH = synBottom - synY;
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.97)';
     drawRoundedRect(ctx, synX, synY, synW, synH, 28);
     ctx.fill();
     ctx.strokeStyle = 'rgba(218, 208, 246, 0.95)';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 2.5;
     ctx.stroke();
 
-    const innerPad = 24;
-    const rowGap = 14;
+    const innerPad = 18;
+    const rowGap = 12;
     const rowH = (synH - innerPad * 2 - rowGap * 2) / 3;
 
     cards.forEach((card, idx) => {
@@ -897,34 +916,34 @@ async function generateReadingShareCardImage(params: {
       drawRoundedRect(ctx, rx, ry, rw, rowH, 18);
       ctx.fill();
       ctx.strokeStyle = meta.rowBorder;
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
       ctx.textAlign = 'left';
       ctx.fillStyle = meta.textColor;
-      ctx.font = '700 22px "Noto Sans Thai", "Prompt", sans-serif';
+      ctx.font = '700 24px "Noto Sans Thai", "Prompt", sans-serif';
       ctx.fillText(
         `${meta.label} · ไพ่ใบที่ ${card.id} “${card.thaiName}”`,
         rx + 22,
-        ry + 34,
+        ry + 36,
       );
 
-      ctx.fillStyle = '#241E4B';
-      ctx.font = '500 21px "Noto Sans Thai", "Prompt", sans-serif';
-      const fieldText = card.readings[readingField] || card.readings.advice || card.cardMeaning;
-      const maxRowLines = hasReview ? 2 : 3;
+      ctx.fillStyle = '#1E1845';
+      ctx.font = '600 24px "Noto Sans Thai", "Prompt", sans-serif';
+      const fieldText = getCardReadingByCategory(card, readingField);
+      const maxRowLines = hasReview ? 1 : 2;
       const wrapped = wrapThaiCanvasText(ctx, fieldText, rw - 44, maxRowLines);
       wrapped.forEach((line, lIdx) => {
-        ctx.fillText(line, rx + 22, ry + 66 + lIdx * 30);
+        ctx.fillText(line, rx + 22, ry + 72 + lIdx * 34);
       });
     });
 
     if (hasReview) {
       drawReviewRibbon({
         ctx,
-        x: 76,
-        y: footerTopY - reviewH - 8,
-        w: width - 152,
+        x: 68,
+        y: footerTopY - reviewH - 4,
+        w: width - 136,
         h: reviewH,
         reviewText: reviewNote,
         authorName,
@@ -932,16 +951,17 @@ async function generateReadingShareCardImage(params: {
     }
   }
 
+  // Use lossless PNG for on-screen preview so Thai vowels & tone marks are razor-sharp
   let dataUrl = '';
   try {
-    dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    dataUrl = canvas.toDataURL('image/png');
   } catch {
     return null;
   }
 
   const [jpegBlob, pngBlob] = await Promise.all([
     new Promise<Blob | null>((resolve) => {
-      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.92);
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.95);
     }),
     new Promise<Blob | null>((resolve) => {
       canvas.toBlob((b) => resolve(b), 'image/png');
@@ -981,7 +1001,7 @@ function buildSamplePayload(
   }
   if (mode === 'single-card') {
     if (oracleCards.length === 0) return null;
-    const card = oracleCards[(seed * 11 + 8) % oracleCards.length];
+    const card = oracleCards[(seed * 11 + 5) % oracleCards.length];
     return {
       mode: 'single-card',
       card,
@@ -990,9 +1010,9 @@ function buildSamplePayload(
     };
   }
   if (oracleCards.length < 3) return null;
-  const i1 = (seed * 5 + 3) % oracleCards.length;
-  const i2 = (i1 + 17) % oracleCards.length;
-  const i3 = (i2 + 29) % oracleCards.length;
+  const i1 = (seed * 5 + 0) % oracleCards.length;
+  const i2 = (i1 + 5) % oracleCards.length;
+  const i3 = (i2 + 11) % oracleCards.length;
   const sampleTopics: Array<{
     readingField: ThreeCardCategory;
     categoryLabel: string;
@@ -1041,7 +1061,6 @@ export const ShareReadingResultModal: React.FC<ShareReadingResultModalProps> = (
 
   const prepSeqRef = useRef(0);
 
-  // Sync initial state whenever modal opens or payload changes
   useEffect(() => {
     if (!isOpen) return;
     const mode = initialPayload?.mode ?? 'wheel';
@@ -1057,7 +1076,6 @@ export const ShareReadingResultModal: React.FC<ShareReadingResultModalProps> = (
     setShareFeedback(null);
   }, [isOpen, initialPayload, defaultAuthorName]);
 
-  // Debounce free-text typing so canvas stays buttery smooth
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setDebouncedReview(reviewNote);
@@ -1129,7 +1147,7 @@ export const ShareReadingResultModal: React.FC<ShareReadingResultModalProps> = (
   let formattedShareText = '';
   if (activePayload.mode === 'wheel') {
     const { entry } = activePayload;
-    formattedShareText = `🎡 ผลคำทำนายวงล้อเลขศาสตร์ 0–99,00 · หมายเลข ${entry.code} “${entry.title}” ✨\nหัวใจพลังเลข: ${entry.keyword}\n\n💼 การงาน: ${trimSnippet(entry.overviewAndWork, 110)}\n💰 การเงิน: ${trimSnippet(entry.finance, 90)}\n💜 ความรัก: ${trimSnippet(entry.love, 90)}${reviewLineForCaption}\n\n🔮 ลองหมุนวงล้อรับเลขมงคลฟรีได้ที่: ${appShareUrl}\n💬 ติดต่ออาจารย์วนีย์ณัท LINE: ${lineHandle}\n\n${OFFICIAL_HASHTAGS}`;
+    formattedShareText = `🎡 ผลคำทำนายวงล้อเลขศาสตร์ 0–99,00 · หมายเลข ${entry.code} “${entry.title}” ✨\nจุดเด่นพลังเลข: ${entry.keyword}\n\n💼 การงาน: ${trimSnippet(entry.overviewAndWork, 110)}\n💰 การเงิน: ${trimSnippet(entry.finance, 90)}\n💜 ความรัก: ${trimSnippet(entry.love, 90)}${reviewLineForCaption}\n\n🔮 ลองหมุนวงล้อรับเลขมงคลฟรีได้ที่: ${appShareUrl}\n💬 ติดต่ออาจารย์วนีย์ณัท LINE: ${lineHandle}\n\n${OFFICIAL_HASHTAGS}`;
   } else if (activePayload.mode === 'single-card') {
     const { card, focusLabel } = activePayload;
     formattedShareText = `🃏 เปิดไพ่จิตเดิมแท้ 1 ใบ · ไพ่ใบที่ ${card.id} “${card.thaiName}” ✨\n(${focusLabel})\n\n💫 คำแนะนำจากจิตเดิมแท้: “${trimSnippet(card.readings.advice, 150)}”${reviewLineForCaption}\n\n💜 ลองเปิดไพ่จิตเดิมแท้ฟรีได้ที่: ${appShareUrl}\n💬 ติดต่ออาจารย์วนีย์ณัท LINE: ${lineHandle}\n\n${OFFICIAL_HASHTAGS}`;
@@ -1265,7 +1283,7 @@ export const ShareReadingResultModal: React.FC<ShareReadingResultModalProps> = (
               แชร์ภาพคำทำนายพร้อมรีวิว · คุมโทนจิตเดิมแท้
             </h2>
             <p className="mt-0.5 text-xs text-white/85">
-              ภาพสรุป 1080×1350 พร้อมชื่อเว็บ {OFFICIAL_WEBSITE_DISPLAY} และ LINE {lineHandle} ในภาพชัดเจน
+              ภาพคมชัด 1080×1350 พร้อมชื่อเว็บ {OFFICIAL_WEBSITE_DISPLAY} และ LINE {lineHandle} ในภาพ
             </p>
           </div>
           <button
@@ -1312,23 +1330,23 @@ export const ShareReadingResultModal: React.FC<ShareReadingResultModalProps> = (
             </div>
           )}
 
-          {/* Designed 1080x1350 Share Card Preview */}
-          <div className="flex flex-col items-center rounded-2xl border border-[#DFD2F7] bg-gradient-to-b from-[#FAF6FF] to-[#EFF7FA] p-3 sm:p-4">
+          {/* Large Razor-Sharp 1080x1350 Share Card Preview */}
+          <div className="flex flex-col items-center rounded-2xl border border-[#DFD2F7] bg-gradient-to-b from-[#FAF6FF] to-[#EFF7FA] p-3 sm:p-5">
             {preparedImage?.dataUrl ? (
               <img
                 src={preparedImage.dataUrl}
                 alt={`ภาพสรุปผลคำทำนาย ${currentTabMeta.readingTypeLabel}`}
-                className={`w-full max-w-[350px] rounded-2xl shadow-lg transition-opacity ${
+                className={`w-full max-w-[440px] rounded-2xl shadow-xl transition-opacity ${
                   preparingImage ? 'opacity-70' : 'opacity-100'
                 }`}
               />
             ) : (
-              <div className="prism-dark-surface flex h-[430px] w-full max-w-[350px] flex-col items-center justify-center rounded-2xl p-6 text-center text-white shadow-lg">
+              <div className="prism-dark-surface flex h-[500px] w-full max-w-[440px] flex-col items-center justify-center rounded-2xl p-6 text-center text-white shadow-lg">
                 <Sparkles className="h-7 w-7 text-[#FCE8A6]" />
                 <p className="mt-3 text-sm font-semibold">กำลังจัดเรียงภาพการ์ดคำทำนาย...</p>
               </div>
             )}
-            <p className="mt-2.5 text-center text-[11px] font-medium text-[#594B82]">
+            <p className="mt-3 text-center text-xs font-medium text-[#594B82]">
               ขนาดมาตรฐาน 4:5 (1080×1350 px) · ชัดคมทั้งบน Facebook, LINE และ IG พร้อมเว็บไซต์ &amp; LINE ทางการในภาพ
             </p>
           </div>
@@ -1353,7 +1371,6 @@ export const ShareReadingResultModal: React.FC<ShareReadingResultModalProps> = (
               )}
             </div>
 
-            {/* 3 One-Tap Positive Review Presets */}
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {REVIEW_PRESETS[activePayload.mode].map((preset, idx) => {
                 const selected = reviewNote.trim() === preset;
@@ -1404,7 +1421,7 @@ export const ShareReadingResultModal: React.FC<ShareReadingResultModalProps> = (
             </div>
           </div>
 
-          {/* Proven 2-Step Zero-Download Share Flow (Matches ShareQuoteModal) */}
+          {/* Proven 2-Step Zero-Download Share Flow */}
           <div className="space-y-3 rounded-2xl border border-[#C5E4E9] bg-[#F2FAFC] p-4">
             <p className="text-xs font-bold text-[#16515D]">
               วิธีแชร์ให้ได้ครบทั้ง “ภาพการ์ดคำทำนาย + รีวิว + ลิงก์ + ช่องทางติดต่อ” (2 ขั้นตอนง่ายๆ):
@@ -1532,7 +1549,6 @@ export const ShareReadingResultModal: React.FC<ShareReadingResultModalProps> = (
             />
           </div>
 
-          {/* Optional Shortcut to Write Community Review (+30 pts) */}
           {onRequestReview && !allowTemplateSwitcher && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5DDF5] bg-[#FAF8FF] px-4 py-3">
               <div className="flex items-center gap-2 text-xs text-[#4B4376]">

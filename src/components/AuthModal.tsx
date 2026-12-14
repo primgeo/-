@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Gift,
   LogOut,
+  PauseCircle,
   RefreshCw,
   Share2,
   User,
@@ -20,7 +21,9 @@ interface AuthModalProps {
   membershipLabel: string;
   points: number;
   capturedRefCode: string;
+  promptNotice?: string | null;
   onClose: () => void;
+  onRenewVip?: () => void;
   onMemberAuthenticated: (member: MemberProfile, isNewLogin: boolean) => void;
   onRefreshMember: (email: string) => Promise<void>;
   onLogout: () => void;
@@ -32,7 +35,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   membershipLabel,
   points,
   capturedRefCode,
+  promptNotice = null,
   onClose,
+  onRenewVip,
   onMemberAuthenticated,
   onRefreshMember,
   onLogout,
@@ -75,29 +80,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const cleanedEmail = emailInput.trim().toLowerCase();
-    if (!cleanedEmail || !cleanedEmail.includes('@')) {
-      setError('กรุณากรอกอีเมลให้ถูกต้อง');
-      return;
-    }
-    if (mode === 'register' && (!nameInput.trim() || !contactInput.trim())) {
-      setError('กรุณากรอกชื่อและช่องทางติดต่อ (LINE ID หรือเบอร์โทร)');
-      return;
+    const cleanedContact = contactInput.trim();
+    const cleanedLoginId = emailInput.trim();
+
+    if (mode === 'register') {
+      if (!nameInput.trim() || !cleanedContact) {
+        setError('กรุณากรอกชื่อเล่น และเบอร์โทรศัพท์ หรือ LINE ID ให้ครบถ้วนค่ะ');
+        return;
+      }
+    } else {
+      if (!cleanedLoginId) {
+        setError('กรุณากรอกเบอร์โทรศัพท์, LINE ID หรืออีเมลที่ใช้ลงทะเบียนค่ะ');
+        return;
+      }
     }
 
     setBusy(true);
     try {
       const endpoint = mode === 'login' ? '/api/members/profile' : '/api/members/register';
+      const isLoginEmail = cleanedLoginId.includes('@');
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(
           mode === 'login'
-            ? { email: cleanedEmail }
+            ? {
+                identifier: cleanedLoginId,
+                email: isLoginEmail ? cleanedLoginId.toLowerCase() : undefined,
+                contactChannel: !isLoginEmail ? cleanedLoginId : undefined,
+              }
             : {
                 name: nameInput.trim(),
-                email: cleanedEmail,
-                contactChannel: contactInput.trim(),
+                contactChannel: cleanedContact,
                 referredByCode: refInput.trim().toUpperCase(),
               },
         ),
@@ -105,15 +119,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
       let data = (await res.json()) as { member?: MemberProfile; error?: string };
 
-      // If login email not yet registered, smoothly register so user isn't blocked
+      // If login identifier not yet registered, smoothly register so user isn't blocked
       if (mode === 'login' && res.status === 404) {
         const regRes = await fetch('/api/members/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            name: cleanedEmail.split('@')[0],
-            email: cleanedEmail,
-            contactChannel: '-',
+            name: isLoginEmail ? cleanedLoginId.split('@')[0] : cleanedLoginId,
+            email: isLoginEmail ? cleanedLoginId.toLowerCase() : '',
+            contactChannel: isLoginEmail ? '-' : cleanedLoginId,
             referredByCode: refInput.trim().toUpperCase(),
           }),
         });
@@ -220,7 +234,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div>
                   <p className="font-display text-base font-bold text-[#241442]">{member.name}</p>
                   <p className="text-xs text-[#645382]">
-                    {member.email} · {member.contactChannel}
+                    {member.email && member.contactChannel && member.contactChannel !== '-'
+                      ? `${member.contactChannel} · ${member.email}`
+                      : member.contactChannel && member.contactChannel !== '-'
+                        ? member.contactChannel
+                        : member.email}
                   </p>
                   <p className="mt-0.5 text-xs font-semibold text-[#4C1D95]">
                     {membershipLabel} · {points.toLocaleString('th-TH')} แต้มสะสม
@@ -229,13 +247,56 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => onRefreshMember(member.email)}
+                onClick={() => onRefreshMember(member.email || member.contactChannel)}
                 title="รีเฟรชสถานะสมาชิกและยอดค่าแนะนำ"
                 className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#DDD2F4] bg-white text-[#4C1D95] hover:bg-[#F3EEFC]"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
               </button>
             </div>
+
+            {/* Paused VIP Notice Banner (Immediate Pause + Preserved Code & Balance) */}
+            {member.vipRenewalStatus === 'paused' && (
+              <div className="rounded-xl border border-[#F3D999] bg-[#FFFBEB] p-4 space-y-2.5 text-xs text-[#78350F]">
+                <div className="flex items-start gap-2.5">
+                  <PauseCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#D97706]" />
+                  <div className="space-y-1 leading-relaxed">
+                    <p className="font-bold text-[#92400E]">
+                      สถานะ: พักสิทธิ์สมาชิก VIP ชั่วคราว (เลยรอบแล้ว {member.vipOverdueDays ?? 1} วัน)
+                    </p>
+                    <p>
+                      สิทธิ์การใช้งานหน้าเว็บ (เปิดไพ่/อ่านคู่มือ 2027) ปรับเป็น <strong>สมาชิกฟรีชั่วคราว</strong> และระบบพักการคำนวณ <strong>ค่าแนะนำ 10%</strong> ชั่วคราวจนกว่าจะต่ออายุค่ะ
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-2 rounded-lg border border-[#F3D999] bg-white px-3 py-2">
+                  <div>
+                    <p className="text-[10px] text-[#92400E]">รหัสเดิม (ไม่ยกเลิก)</p>
+                    <p className="font-display text-sm font-bold tracking-wider text-[#4C1D95]">
+                      {member.referralCode || '-'}
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-[10px] text-[#92400E]">ยอดค่าแนะนำเดิมที่เก็บไว้ครบ</p>
+                    <p className="font-display text-sm font-bold tabular-nums text-[#B45309]">
+                      ฿{member.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-[11px] leading-relaxed text-[#78350F]">
+                  เพียงเข้าสู่ระบบด้วยบัญชีเดิมนี้และต่ออายุ <strong>VIP 299 บาท</strong> เมื่ออาจารย์อนุมัติ รหัสเดิม สิทธิ์ VIP และยอดสะสมเดิมจะกลับมาใช้งานต่อได้ทันทีค่ะ
+                </p>
+                {onRenewVip && (
+                  <button
+                    type="button"
+                    onClick={onRenewVip}
+                    className="inline-flex h-9 w-full items-center justify-center rounded-lg bg-[#D97706] px-3 text-xs font-semibold text-white hover:bg-[#B45309]"
+                  >
+                    ต่ออายุ VIP 299 เพื่อเปิดสิทธิ์และใช้รหัสเดิมต่อ
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Personal Referral Code & +100 Points Invite Reward (All Members) */}
             {member.referralCode && (
@@ -315,9 +376,24 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
             {/* Referral 10% Commission Box (VIP 299+ only) */}
             <div className="rounded-xl border border-[#DFD2F7] bg-white p-4 space-y-3">
-              <div className="flex items-center gap-2 text-sm font-bold text-[#241442]">
-                <Gift className="h-4 w-4 text-[#6D28D9]" />
-                <span>โปรแกรมแนะนำเพื่อนรับค่าแนะนำ 10% (VIP)</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#241442]">
+                  <Gift className="h-4 w-4 text-[#6D28D9]" />
+                  <span>โปรแกรมแนะนำเพื่อนรับค่าแนะนำ 10% (VIP)</span>
+                </div>
+                {member.vipRenewalStatus === 'paused' ? (
+                  <span className="rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                    พักสิทธิ์ชั่วคราว (เก็บยอดเดิมครบ)
+                  </span>
+                ) : member.vipRenewalStatus === 'active' ? (
+                  <span className="rounded-md bg-[#E9F9EF] px-2 py-0.5 text-[11px] font-semibold text-[#1E6B3C]">
+                    ใช้งานปกติ (เหลือ {member.vipDaysRemaining ?? 0} วัน)
+                  </span>
+                ) : member.vipRenewalStatus === 'lifetime' ? (
+                  <span className="rounded-md bg-[#F3EEFC] px-2 py-0.5 text-[11px] font-semibold text-[#4C1D95]">
+                    VIP ตลอดชีพ
+                  </span>
+                ) : null}
               </div>
 
               {(member.tierId === 'vip-monthly' ||
@@ -325,9 +401,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 member.tierId === 'vip-lifetime') &&
               member.referralCode ? (
                 <>
-                  <p className="text-xs leading-relaxed text-[#59487A]">
-                    ใช้รหัสส่วนตัวด้านบนรับค่าแนะนำ <strong>10%</strong> · <strong>ตัดยอดทุกวันสิ้นเดือน</strong> และโอนจ่ายทุก <strong>วันที่ 10 ของเดือนถัดไป</strong> เมื่อยอดครบ <strong>500 บาท</strong> (หักภาษี ณ ที่จ่าย 3% · ยอดยังไม่ครบหรือยอดระหว่างเดือนทบไปรอบถัดไปอัตโนมัติ)
-                  </p>
+                  {member.vipRenewalStatus === 'paused' ? (
+                    <p className="text-xs leading-relaxed text-[#92400E]">
+                      ขณะนี้สิทธิ์รับค่าแนะนำ <strong>10%</strong> กำลัง <strong>พักชั่วคราว</strong> เนื่องจากครบรอบอายุสมาชิก VIP แล้ว · ยอดเดิม{' '}
+                      <strong className="tabular-nums">
+                        ฿{member.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                      </strong>{' '}
+                      และรหัสเดิม <strong>{member.referralCode}</strong> ยังถูกเก็บไว้อย่างปลอดภัย เมื่อกลับมาต่ออายุ VIP 299 ด้วยบัญชีเดิมจะเปิดรับค่าแนะนำ 10% ต่อได้ทันทีค่ะ
+                    </p>
+                  ) : (
+                    <p className="text-xs leading-relaxed text-[#59487A]">
+                      ใช้รหัสส่วนตัวด้านบนรับค่าแนะนำ <strong>10%</strong> · <strong>ตัดยอดทุกวันสิ้นเดือน</strong> และโอนจ่ายทุก <strong>วันที่ 10 ของเดือนถัดไป</strong> เมื่อยอดครบ <strong>500 บาท</strong> (หักภาษี ณ ที่จ่าย 3% · ยอดยังไม่ครบหรือยอดระหว่างเดือนทบไปรอบถัดไปอัตโนมัติ)
+                    </p>
+                  )}
 
                   {/* Commission Stats Split by Cutoff Cycle + Rollover */}
                   <div className="grid grid-cols-3 gap-2 text-center">
@@ -471,6 +557,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+            {promptNotice && (
+              <div className="rounded-xl border border-[#C6E8EC] bg-[#EFFAFB] p-3.5 text-xs leading-relaxed text-[#155E6B]">
+                <p className="font-bold text-[#114B55]">
+                  ลงทะเบียนสมาชิกฟรี 10 วินาที (ไม่ต้องรอ OTP · ไม่ต้องจำรหัสผ่าน)
+                </p>
+                <p className="mt-1">{promptNotice}</p>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F3EEFC] p-1">
               <button
                 type="button"
@@ -479,7 +574,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   mode === 'register' ? 'bg-white text-[#241442] shadow-xs' : 'text-[#59487A]'
                 }`}
               >
-                สมัครสมาชิกใหม่
+                สมัครสมาชิกฟรี (ใหม่)
               </button>
               <button
                 type="button"
@@ -488,62 +583,65 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   mode === 'login' ? 'bg-white text-[#241442] shadow-xs' : 'text-[#59487A]'
                 }`}
               >
-                เข้าสู่ระบบด้วยอีเมล
+                เคยสมัครแล้ว · เข้าสู่ระบบ
               </button>
             </div>
 
-            {mode === 'register' && (
+            {mode === 'register' ? (
               <>
                 <div>
                   <label className="block text-xs font-medium text-[#3B1F6B]">
-                    ชื่อ-นามสกุล หรือ ชื่อที่ต้องการแสดง *
+                    ชื่อเล่น *
                   </label>
                   <input
                     type="text"
                     value={nameInput}
                     onChange={(e) => setNameInput(e.target.value)}
-                    placeholder="เช่น คุณอริสา"
+                    placeholder="เช่น พี่นิด / คุณอริสา"
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-[#3B1F6B]">
-                    ช่องทางติดต่อ (LINE ID หรือ เบอร์โทรศัพท์) *
+                    เบอร์โทรศัพท์ หรือ LINE ID *
                   </label>
                   <input
                     type="text"
                     value={contactInput}
                     onChange={(e) => setContactInput(e.target.value)}
-                    placeholder="เช่น LINE: @arisa หรือ 08x-xxx-xxxx"
+                    placeholder="เช่น 081-234-5678 หรือ LINE: @arisa"
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                  />
+                  <p className="mt-1 text-[11px] text-[#645382]">
+                    ใช้สำหรับจดจำแต้มสะสมและเข้าสู่ระบบครั้งถัดไป (ไม่ต้องใส่อีเมลหรือรหัสผ่าน)
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-[#3B1F6B]">
+                    รหัสผู้แนะนำจากเพื่อน (ถ้ามี)
+                  </label>
+                  <input
+                    type="text"
+                    value={refInput}
+                    onChange={(e) => setRefInput(e.target.value.toUpperCase())}
+                    placeholder="เช่น JDT0001"
+                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm uppercase text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                   />
                 </div>
               </>
-            )}
-
-            <div>
-              <label className="block text-xs font-medium text-[#3B1F6B]">อีเมล *</label>
-              <input
-                type="email"
-                value={emailInput}
-                onChange={(e) => setEmailInput(e.target.value)}
-                placeholder="name@example.com"
-                className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
-              />
-            </div>
-
-            {mode === 'register' && (
+            ) : (
               <div>
                 <label className="block text-xs font-medium text-[#3B1F6B]">
-                  รหัสผู้แนะนำจากเพื่อน (ถ้ามี)
+                  เบอร์โทรศัพท์, LINE ID หรือ อีเมล ที่เคยลงทะเบียน *
                 </label>
                 <input
                   type="text"
-                  value={refInput}
-                  onChange={(e) => setRefInput(e.target.value.toUpperCase())}
-                  placeholder="เช่น JDT-AB12CD"
-                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm uppercase text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                  placeholder="เช่น 081-234-5678 หรือ @arisa"
+                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                 />
               </div>
             )}
@@ -562,8 +660,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {busy
                 ? 'กำลังดำเนินการ...'
                 : mode === 'login'
-                  ? 'เข้าสู่ระบบสมาชิก'
-                  : 'สมัครสมาชิกฟรี (+100 แต้มต้อนรับ)'}
+                  ? 'เข้าสู่ระบบสมาชิกทันที'
+                  : 'ลงทะเบียนฟรี · เก็บแต้มและใช้งานต่อทันที'}
             </button>
           </form>
         )}

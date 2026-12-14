@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import {
   ArrowLeft,
+  BookOpen,
   CalendarHeart,
   Coins,
   Crown,
@@ -165,6 +166,14 @@ export const Navbar: React.FC<NavbarProps> = ({
           },
         ]
       : []),
+    {
+      id: 'knowledge-guide',
+      label: 'คลังความรู้ 2027',
+      icon: BookOpen,
+      tone: 'amethyst',
+      isActive: activeSection === 'knowledge-guide',
+      action: () => onNavigate('knowledge-guide'),
+    },
     ...(siteConfig.visibleSections.missions
       ? [
           {

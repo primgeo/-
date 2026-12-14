@@ -24,6 +24,8 @@ interface ShareReferralModalProps {
   brandThai: string;
   referralCode?: string | null;
   isVip: boolean;
+  isVipPaused?: boolean;
+  savedUnpaidCommission?: number;
   onClose: () => void;
   onOpenAuth: () => void;
 }
@@ -33,6 +35,8 @@ export const ShareReferralModal: React.FC<ShareReferralModalProps> = ({
   brandThai,
   referralCode,
   isVip,
+  isVipPaused = false,
+  savedUnpaidCommission = 0,
   onClose,
   onOpenAuth,
 }) => {
@@ -128,32 +132,49 @@ export const ShareReferralModal: React.FC<ShareReferralModalProps> = ({
         <div className="space-y-4 p-6">
           {/* Referral Code Status */}
           {referralCode ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCD2F7] bg-[#F6F3FD] px-4 py-3">
-              <div>
-                <p className="text-[11px] font-medium text-[#524680]">
-                  รหัสแนะนำส่วนตัวของคุณ {isVip ? '(VIP รับค่าแนะนำ 10% + 100 แต้ม)' : '(รับ +100 แต้ม/เพื่อน 1 คน)'}
-                </p>
-                <p className="font-display text-lg font-bold tracking-wider text-[#43329A]">
-                  {referralCode}
-                </p>
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCD2F7] bg-[#F6F3FD] px-4 py-3">
+                <div>
+                  <p className="text-[11px] font-medium text-[#524680]">
+                    รหัสแนะนำส่วนตัวของคุณ{' '}
+                    {isVip
+                      ? '(VIP รับค่าแนะนำ 10% + 100 แต้ม)'
+                      : isVipPaused
+                        ? '(VIP พักสิทธิ์ชั่วคราว · ยังรับ +100 แต้ม/เพื่อน)'
+                        : '(รับ +100 แต้ม/เพื่อน 1 คน)'}
+                  </p>
+                  <p className="font-display text-lg font-bold tracking-wider text-[#43329A]">
+                    {referralCode}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleCopy('code', referralCode)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#C9BCEF] bg-white px-3 text-xs font-semibold text-[#3B2E8A] hover:bg-[#EFEAFD]"
+                >
+                  {copiedTarget === 'code' ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#1B7A58]" />
+                      <span>คัดลอกโค้ดแล้ว</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      <span>คัดลอกโค้ด</span>
+                    </>
+                  )}
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => handleCopy('code', referralCode)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#C9BCEF] bg-white px-3 text-xs font-semibold text-[#3B2E8A] hover:bg-[#EFEAFD]"
-              >
-                {copiedTarget === 'code' ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-[#1B7A58]" />
-                    <span>คัดลอกโค้ดแล้ว</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5" />
-                    <span>คัดลอกโค้ด</span>
-                  </>
-                )}
-              </button>
+              {isVipPaused && (
+                <div className="rounded-xl border border-[#F3D999] bg-[#FFFBEB] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#78350F]">
+                  <strong className="text-[#92400E]">สิทธิ์รับค่าแนะนำ 10% กำลังพักชั่วคราว</strong>{' '}
+                  เนื่องจากสมาชิก VIP ครบกำหนดรอบแล้ว · รหัสเดิม <strong>{referralCode}</strong> และยอดสะสมเดิม{' '}
+                  <strong className="tabular-nums">
+                    ฿{savedUnpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                  </strong>{' '}
+                  ยังเก็บไว้ครบ ต่ออายุ VIP 299 ด้วยบัญชีเดิมเพื่อเปิดรับค่าแนะนำ 10% ต่อได้ทันทีค่ะ
+                </div>
+              )}
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DFD2F7] bg-[#FAF6FF] px-4 py-3">

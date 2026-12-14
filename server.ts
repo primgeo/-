@@ -204,6 +204,14 @@ interface StoredReview {
   approvedAt?: string;
 }
 
+interface StoredSiteStats {
+  totalVisits: number;
+  wheelSpins: number;
+  cardDraws: number;
+  guideReads: number;
+  updatedAt: string;
+}
+
 interface ServerStoreData {
   adminAuthHash?: {
     salt: string;
@@ -211,6 +219,8 @@ interface ServerStoreData {
     claimedAt: string;
   };
   publicAppUrl?: string;
+  lastReferralSeq?: number;
+  siteStats?: StoredSiteStats;
   ebookLinks: Record<string, string>;
   bookingSchedule: StoredBookingSchedule;
   orders: StoredOrder[];
@@ -577,6 +587,17 @@ function ensureStorePathConfined(targetPath: string): void {
   }
 }
 
+function normalizeSiteStats(raw: unknown): StoredSiteStats {
+  const obj = raw && typeof raw === 'object' ? (raw as Partial<StoredSiteStats>) : {};
+  return {
+    totalVisits: Math.max(0, Math.floor(Number(obj.totalVisits) || 0)),
+    wheelSpins: Math.max(0, Math.floor(Number(obj.wheelSpins) || 0)),
+    cardDraws: Math.max(0, Math.floor(Number(obj.cardDraws) || 0)),
+    guideReads: Math.max(0, Math.floor(Number(obj.guideReads) || 0)),
+    updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : new Date().toISOString(),
+  };
+}
+
 function loadStore(): ServerStoreData {
   ensureStorePathConfined(STORE_FILE);
   try {
@@ -586,6 +607,8 @@ function loadStore(): ServerStoreData {
     if (!fs.existsSync(STORE_FILE)) {
       const initial: ServerStoreData = {
         publicAppUrl: '',
+        lastReferralSeq: 0,
+        siteStats: normalizeSiteStats(null),
         ebookLinks: { ...DEFAULT_EBOOK_LINKS },
         bookingSchedule: createDefaultBookingSchedule(),
         orders: [],
@@ -614,6 +637,8 @@ function loadStore(): ServerStoreData {
     return {
       adminAuthHash: parsed.adminAuthHash,
       publicAppUrl: typeof parsed.publicAppUrl === 'string' ? parsed.publicAppUrl : '',
+      lastReferralSeq: Math.max(0, Math.floor(Number(parsed.lastReferralSeq) || 0)),
+      siteStats: normalizeSiteStats(parsed.siteStats),
       ebookLinks: mergedEbookLinks,
       bookingSchedule: normalizeBookingSchedule(parsed.bookingSchedule),
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
@@ -633,6 +658,8 @@ function loadStore(): ServerStoreData {
   } catch {
     return {
       publicAppUrl: '',
+      lastReferralSeq: 0,
+      siteStats: normalizeSiteStats(null),
       ebookLinks: { ...DEFAULT_EBOOK_LINKS },
       bookingSchedule: createDefaultBookingSchedule(),
       orders: [],
@@ -1001,19 +1028,96 @@ function normalizeEmail(raw: unknown): string {
   return raw.trim().toLowerCase().slice(0, 160);
 }
 
-function generateUniqueReferralCode(store: ServerStoreData): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  for (let attempt = 0; attempt < 20; attempt++) {
-    let suffix = '';
-    for (let i = 0; i < 6; i++) {
-      suffix += chars[crypto.randomInt(0, chars.length)];
+function normalizeContactIdentifier(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim().toLowerCase().slice(0, 160);
+  if (!trimmed || trimmed === '-') return '';
+  // Normalize phone numbers by removing spaces, dashes, and parentheses
+  if (/^[\d\s\-+()]+$/.test(trimmed)) {
+    return trimmed.replace(/[\s\-()]/g, '');
+  }
+  return trimmed.replace(/\s+/g, '');
+}
+
+function findMemberByIdentity(
+  store: ServerStoreData,
+  opts: { identifier?: string; email?: string; contactChannel?: string },
+): StoredMember | undefined {
+  const emailNorm = normalizeEmail(opts.email);
+  const contactNorm = normalizeContactIdentifier(opts.contactChannel);
+  const idRaw = typeof opts.identifier === 'string' ? opts.identifier.trim() : '';
+  const idEmail = normalizeEmail(idRaw);
+  const idContact = normalizeContactIdentifier(idRaw);
+  const idUpper = idRaw.toUpperCase();
+
+  if (emailNorm && emailNorm.includes('@')) {
+    const byEmail = store.members.find((m) => m.email && m.email.toLowerCase() === emailNorm);
+    if (byEmail) return byEmail;
+  }
+  if (contactNorm) {
+    const byContact = store.members.find(
+      (m) => normalizeContactIdentifier(m.contactChannel) === contactNorm,
+    );
+    if (byContact) return byContact;
+  }
+  if (idRaw) {
+    if (idEmail.includes('@')) {
+      const byIdEmail = store.members.find((m) => m.email && m.email.toLowerCase() === idEmail);
+      if (byIdEmail) return byIdEmail;
     }
-    const candidate = `JDT-${suffix}`;
-    if (!store.members.some((m) => m.referralCode === candidate)) {
-      return candidate;
+    if (idContact) {
+      const byIdContact = store.members.find(
+        (m) => normalizeContactIdentifier(m.contactChannel) === idContact,
+      );
+      if (byIdContact) return byIdContact;
+    }
+    const byCode = store.members.find(
+      (m) =>
+        m.memberId.toUpperCase() === idUpper ||
+        (m.referralCode && m.referralCode.toUpperCase() === idUpper),
+    );
+    if (byCode) return byCode;
+  }
+  return undefined;
+}
+
+/**
+ * Generates clean, easy-to-remember sequential referral codes: JDT0001, JDT0002, JDT0003...
+ * Always keeps older JDT-XXXXXX codes valid for existing members.
+ */
+function generateUniqueReferralCode(store: ServerStoreData): string {
+  let maxSeq = Math.max(0, Math.floor(Number(store.lastReferralSeq) || 0));
+  for (const m of store.members) {
+    if (!m.referralCode) continue;
+    const match = m.referralCode.toUpperCase().match(/^JDT(\d+)$/);
+    if (match) {
+      const n = Number(match[1]);
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
     }
   }
-  return `JDT-${crypto.randomInt(100000, 999999)}`;
+  let nextSeq = maxSeq + 1;
+  while (true) {
+    const candidate = `JDT${String(nextSeq).padStart(4, '0')}`;
+    if (!store.members.some((m) => m.referralCode?.toUpperCase() === candidate)) {
+      store.lastReferralSeq = nextSeq;
+      return candidate;
+    }
+    nextSeq += 1;
+  }
+}
+
+function buildPublicStatsPayload(store: ServerStoreData) {
+  const stats = normalizeSiteStats(store.siteStats);
+  const approvedReviews = store.reviews.filter((r) => (r.status ?? 'approved') === 'approved').length;
+  return {
+    totalVisits: stats.totalVisits,
+    wheelSpins: stats.wheelSpins,
+    cardDraws: stats.cardDraws,
+    guideReads: stats.guideReads,
+    totalReadings: stats.wheelSpins + stats.cardDraws,
+    totalMembers: store.members.length,
+    totalReviews: approvedReviews,
+  };
 }
 
 function cleanTaxId(raw: unknown): string {
@@ -1021,8 +1125,103 @@ function cleanTaxId(raw: unknown): string {
   return raw.replace(/[^\d-]/g, '').slice(0, 20);
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function computeVipRetentionStatus(member: StoredMember, store: ServerStoreData): {
+  effectiveTierId: StoredMember['tierId'];
+  lastVipPaidAt: string | null;
+  vipExpiresAt: string | null;
+  vipDaysRemaining: number | null;
+  vipDaysSinceLastPayment: number;
+  vipOverdueDays: number;
+  vipRenewalStatus: 'none' | 'active' | 'lifetime' | 'paused';
+  referralCodeActive: boolean;
+} {
+  if (!isVipTierId(member.tierId)) {
+    return {
+      effectiveTierId: member.tierId,
+      lastVipPaidAt: null,
+      vipExpiresAt: null,
+      vipDaysRemaining: null,
+      vipDaysSinceLastPayment: 0,
+      vipOverdueDays: 0,
+      vipRenewalStatus: 'none',
+      referralCodeActive: false,
+    };
+  }
+
+  const normalizedMemberEmail = (member.email || '').trim().toLowerCase();
+  const normalizedMemberContact = normalizeContactIdentifier(member.contactChannel);
+  const approvedVipPayments = store.membershipPayments
+    .filter((p) => {
+      if (p.status !== 'approved' || !isVipTierId(p.tierId)) return false;
+      if (p.memberId && p.memberId === member.memberId) return true;
+      if (normalizedMemberEmail && (p.memberEmail || '').trim().toLowerCase() === normalizedMemberEmail) {
+        return true;
+      }
+      if (
+        normalizedMemberContact &&
+        normalizeContactIdentifier(p.memberContact) === normalizedMemberContact
+      ) {
+        return true;
+      }
+      return false;
+    })
+    .sort((a, b) => {
+      const ta = new Date(a.approvedAt || a.createdAt).getTime();
+      const tb = new Date(b.approvedAt || b.createdAt).getTime();
+      return tb - ta;
+    });
+
+  const lastVipPaidAt =
+    approvedVipPayments[0]?.approvedAt ||
+    approvedVipPayments[0]?.createdAt ||
+    member.registeredAt ||
+    new Date().toISOString();
+
+  const lastPaidMs = new Date(lastVipPaidAt).getTime();
+  const vipDaysSinceLastPayment = Number.isFinite(lastPaidMs)
+    ? Math.max(0, Math.floor((Date.now() - lastPaidMs) / DAY_MS))
+    : 0;
+
+  if (member.tierId === 'vip-lifetime') {
+    return {
+      effectiveTierId: 'vip-lifetime',
+      lastVipPaidAt,
+      vipExpiresAt: null,
+      vipDaysRemaining: null,
+      vipDaysSinceLastPayment,
+      vipOverdueDays: 0,
+      vipRenewalStatus: 'lifetime',
+      referralCodeActive: Boolean(member.referralCode),
+    };
+  }
+
+  const cycleDays = member.tierId === 'vip-yearly' ? 365 : 30;
+  const vipExpiresAt = Number.isFinite(lastPaidMs)
+    ? new Date(lastPaidMs + cycleDays * DAY_MS).toISOString()
+    : null;
+  const vipOverdueDays = Math.max(0, vipDaysSinceLastPayment - cycleDays);
+  const vipDaysRemaining = Math.max(0, cycleDays - vipDaysSinceLastPayment);
+  const isPaused = vipOverdueDays >= 1;
+
+  return {
+    effectiveTierId: isPaused ? 'free' : member.tierId,
+    lastVipPaidAt,
+    vipExpiresAt,
+    vipDaysRemaining,
+    vipDaysSinceLastPayment,
+    vipOverdueDays,
+    vipRenewalStatus: isPaused ? 'paused' : 'active',
+    // Immediately pause 10% cash referral commission once past the billing cycle;
+    // original referralCode and unpaidCommission balance remain safely preserved forever until renewed.
+    referralCodeActive: Boolean(member.referralCode) && !isPaused,
+  };
+}
+
 function computeMemberProfile(member: StoredMember, store: ServerStoreData) {
   const schedule = getPayoutScheduleInfo();
+  const retention = computeVipRetentionStatus(member, store);
   const memberComms = store.referralCommissions.filter(
     (c) => c.referrerMemberId === member.memberId,
   );
@@ -1077,7 +1276,7 @@ function computeMemberProfile(member: StoredMember, store: ServerStoreData) {
     )
     .reduce((sum, rev) => sum + (rev.rewardPoints || 30), 0);
 
-  const freePrivateReadingTotal = getFreePrivateQuotaForTier(member.tierId);
+  const freePrivateReadingTotal = getFreePrivateQuotaForTier(retention.effectiveTierId);
   const freePrivateReadingUsed = store.bookings.filter(
     (bk) =>
       bk.usedFreeQuota &&
@@ -1111,6 +1310,7 @@ function computeMemberProfile(member: StoredMember, store: ServerStoreData) {
     freePrivateReadingTotal,
     freePrivateReadingUsed,
     freePrivateReadingRemaining,
+    ...retention,
   };
 }
 
@@ -1135,6 +1335,7 @@ function creditInviteSignupPointsIfEligible(
   );
   if (!referrer) return;
   if (referrer.memberId === params.referredMemberId) return; // Block self-referral
+  // Note: Even if a VIP member is temporarily paused (downgraded to free), their preserved referral code still earns +100 invite points like any free member.
 
   store.referralPointRewards.unshift({
     id: `PTS-${crypto.randomInt(100000, 999999)}`,
@@ -1172,6 +1373,8 @@ function creditReferralCommissionIfEligible(
   if (!referrer) return;
   if (referrer.memberId === params.referredMemberId) return; // Block self-referral
   if (!isVipTierId(referrer.tierId)) return; // Only VIP members (299+/mo) earn 10% cash commission
+  const referrerRetention = computeVipRetentionStatus(referrer, store);
+  if (!referrerRetention.referralCodeActive) return; // Paused immediately when VIP cycle expires without renewal
 
   const commissionAmount = Math.round(params.paidAmount * REFERRAL_RATE * 100) / 100;
   if (commissionAmount <= 0) return;
@@ -1204,6 +1407,7 @@ function buildAdminDashboardStats(store: ServerStoreData) {
     vipMonthly: enrichedMembers.filter((m) => m.tierId === 'vip-monthly').length,
     vipYearly: enrichedMembers.filter((m) => m.tierId === 'vip-yearly').length,
     vipLifetime: enrichedMembers.filter((m) => m.tierId === 'vip-lifetime').length,
+    vipPaused: enrichedMembers.filter((m) => m.vipRenewalStatus === 'paused').length,
   };
 
   const approvedOrders = store.orders.filter((o) => o.status === 'approved');
@@ -1609,8 +1813,42 @@ async function startServer() {
       res.json({ valid: false });
       return;
     }
-    // Only expose first display name, never email/contact PII
-    res.json({ valid: true, referrerName: referrer.name });
+    const retention = computeVipRetentionStatus(referrer, store);
+    // Original referral code is never permanently cancelled; only 10% VIP cash commission pauses until renewed.
+    // Only expose first display name, never email/contact PII.
+    res.json({
+      valid: true,
+      referrerName: referrer.name,
+      vipPaused: retention.vipRenewalStatus === 'paused',
+    });
+  });
+
+  // --- Public Live Usage & Community Stats ---
+  app.get('/api/public-stats', (_req, res) => {
+    const store = loadStore();
+    res.json(buildPublicStatsPayload(store));
+  });
+
+  app.post('/api/public-stats/event', (req, res) => {
+    const type = cleanText(req.body?.type, 20).toLowerCase();
+    const store = loadStore();
+    const stats = normalizeSiteStats(store.siteStats);
+    if (type === 'visit') {
+      stats.totalVisits += 1;
+    } else if (type === 'wheel') {
+      stats.wheelSpins += 1;
+    } else if (type === 'card') {
+      stats.cardDraws += 1;
+    } else if (type === 'guide') {
+      stats.guideReads += 1;
+    } else {
+      res.status(400).json({ error: 'ประเภทรายการสถิติไม่ถูกต้อง' });
+      return;
+    }
+    stats.updatedAt = new Date().toISOString();
+    store.siteStats = stats;
+    saveStore(store);
+    res.json(buildPublicStatsPayload(store));
   });
 
   app.post('/api/members/register', (req, res) => {
@@ -1624,13 +1862,19 @@ async function startServer() {
     const taxId = cleanTaxId(req.body?.taxId);
     const taxAddress = cleanText(req.body?.taxAddress, 240);
 
-    if (!email || !email.includes('@')) {
-      res.status(400).json({ error: 'กรุณากรอกอีเมลให้ถูกต้อง' });
+    const hasValidEmail = Boolean(email && email.includes('@'));
+    const hasValidContact = Boolean(normalizeContactIdentifier(contactChannel));
+
+    if (!hasValidContact && !hasValidEmail) {
+      res.status(400).json({ error: 'กรุณากรอกเบอร์โทรศัพท์ หรือ LINE ID ให้ถูกต้องค่ะ' });
       return;
     }
 
     const store = loadStore();
-    let member = store.members.find((m) => m.email === email);
+    let member = findMemberByIdentity(store, {
+      email: hasValidEmail ? email : undefined,
+      contactChannel: hasValidContact ? contactChannel : undefined,
+    });
 
     // Validate referral code (any registered member can earn +100 invite points!)
     let validReferredByCode: string | null = null;
@@ -1645,7 +1889,8 @@ async function startServer() {
 
     if (member) {
       if (name) member.name = name;
-      if (contactChannel) member.contactChannel = contactChannel;
+      if (hasValidEmail) member.email = email;
+      if (hasValidContact) member.contactChannel = contactChannel;
       if (!member.referralCode) {
         member.referralCode = generateUniqueReferralCode(store);
       }
@@ -1660,9 +1905,9 @@ async function startServer() {
     } else {
       member = {
         memberId: `MEM-${crypto.randomInt(100000, 999999)}`,
-        name: name || email.split('@')[0] || 'สมาชิกจิตเดิมแท้',
-        email,
-        contactChannel: contactChannel || '-',
+        name: name || (hasValidEmail ? email.split('@')[0] : contactChannel) || 'สมาชิกจิตเดิมแท้',
+        email: hasValidEmail ? email : '',
+        contactChannel: hasValidContact ? contactChannel : '-',
         tierId: 'free',
         registeredAt: new Date().toISOString(),
         referralCode: generateUniqueReferralCode(store),
@@ -1691,15 +1936,22 @@ async function startServer() {
   });
 
   app.post('/api/members/profile', (req, res) => {
+    const identifier = cleanText(req.body?.identifier, 160);
     const email = normalizeEmail(req.body?.email);
-    if (!email || !email.includes('@')) {
-      res.status(400).json({ error: 'กรุณาระบุอีเมลสมาชิก' });
+    const contactChannel = cleanText(req.body?.contactChannel, 160);
+
+    if (!identifier && !email && !contactChannel) {
+      res.status(400).json({ error: 'กรุณากรอกเบอร์โทรศัพท์, LINE ID หรืออีเมลที่ใช้ลงทะเบียนค่ะ' });
       return;
     }
     const store = loadStore();
-    const member = store.members.find((m) => m.email === email);
+    const member = findMemberByIdentity(store, {
+      identifier: identifier || email || contactChannel,
+      email,
+      contactChannel,
+    });
     if (!member) {
-      res.status(404).json({ error: 'ไม่พบข้อมูลสมาชิก' });
+      res.status(404).json({ error: 'ไม่พบข้อมูลสมาชิก กรุณาตรวจสอบเบอร์โทร / LINE ID หรือสมัครสมาชิกใหม่ค่ะ' });
       return;
     }
     if (!member.referralCode) {
@@ -1733,13 +1985,22 @@ async function startServer() {
     const payoutAccountName = cleanText(req.body?.payoutAccountName, 120);
     const payoutAccountNumber = cleanText(req.body?.payoutAccountNumber, 40);
 
-    if (!memberName || !memberEmail || !memberEmail.includes('@') || !memberContact) {
-      res.status(400).json({ error: 'กรุณากรอกชื่อ อีเมล และช่องทางติดต่อ (LINE ID / เบอร์โทร)' });
+    const isVipPlan = isVipTierId(tierId);
+
+    if (!memberName || !memberContact) {
+      res.status(400).json({ error: 'กรุณากรอกชื่อเล่นและเบอร์โทรศัพท์ หรือ LINE ID ให้ครบถ้วนค่ะ' });
+      return;
+    }
+
+    if (isVipPlan && (!memberEmail || !memberEmail.includes('@'))) {
+      res.status(400).json({
+        error: 'สำหรับสมาชิก VIP กรุณากรอกชื่อ-นามสกุล อีเมล และช่องทางติดต่อให้ครบถ้วนค่ะ',
+      });
       return;
     }
 
     if (
-      isVipTierId(tierId) &&
+      isVipPlan &&
       (!payoutBankName || !payoutAccountName || !payoutAccountNumber)
     ) {
       res.status(400).json({
@@ -1750,7 +2011,11 @@ async function startServer() {
     }
 
     const store = loadStore();
-    let member = store.members.find((m) => m.email === memberEmail);
+    const validEmail = memberEmail && memberEmail.includes('@') ? memberEmail : '';
+    let member = findMemberByIdentity(store, {
+      email: validEmail || undefined,
+      contactChannel: memberContact,
+    });
 
     let validRefCode: string | null = null;
     if (rawRefCode) {
@@ -1764,6 +2029,7 @@ async function startServer() {
 
     if (member) {
       member.name = memberName;
+      if (validEmail) member.email = validEmail;
       member.contactChannel = memberContact;
       if (!member.referralCode) member.referralCode = generateUniqueReferralCode(store);
       if (!member.referredByCode && validRefCode) member.referredByCode = validRefCode;
@@ -1774,7 +2040,7 @@ async function startServer() {
       member = {
         memberId: `MEM-${crypto.randomInt(100000, 999999)}`,
         name: memberName,
-        email: memberEmail,
+        email: validEmail,
         contactChannel: memberContact,
         tierId: 'free',
         registeredAt: new Date().toISOString(),
@@ -1801,7 +2067,7 @@ async function startServer() {
       paymentCode,
       memberId: member.memberId,
       memberName: member.name,
-      memberEmail: member.email,
+      memberEmail: member.email || member.contactChannel,
       memberContact: member.contactChannel,
       tierId,
       tierName: plan.name,
@@ -2201,6 +2467,18 @@ async function startServer() {
       }
     } else {
       delete payment.approvedAt;
+      if (status === 'rejected') {
+        const member = store.members.find((m) => m.memberId === payment.memberId);
+        if (member) {
+          const otherApproved = store.membershipPayments.find(
+            (p) =>
+              p.memberId === member.memberId &&
+              p.paymentCode !== payment.paymentCode &&
+              p.status === 'approved',
+          );
+          member.tierId = otherApproved ? otherApproved.tierId : 'free';
+        }
+      }
     }
 
     saveStore(store);

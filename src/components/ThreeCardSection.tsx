@@ -8,6 +8,7 @@ import {
   Crown,
   ExternalLink,
   Eye,
+  GraduationCap,
   Heart,
   HeartPulse,
   Lock,
@@ -16,6 +17,11 @@ import {
   Share2,
   Sparkles,
 } from 'lucide-react';
+import {
+  DIVINATION_QUESTION_CATEGORIES,
+  getCardReadingByCategory,
+  QuestionSubTopic,
+} from '../data/divinationQuestions';
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
 import { playCardFlipReveal, playCardShuffleRiffle } from '../services/soundEffects';
 import { MembershipTier, OracleCard, ThreeCardCategory } from '../types/jitdermtae';
@@ -44,103 +50,29 @@ interface ThreeCardSectionProps {
   }) => void;
 }
 
-interface SubTopicMeta {
-  id: string;
-  label: string;
-  promptHint: string;
-  readingFieldOverride?: ThreeCardCategory;
-}
-
 interface CategoryMeta {
   id: ThreeCardCategory;
   label: string;
   subtitle: string;
   icon: React.FC<{ className?: string }>;
-  subTopics: SubTopicMeta[];
+  subTopics: QuestionSubTopic[];
 }
 
 const THREE_CARD_POINTS_COST = 100;
 
-const CATEGORIES: CategoryMeta[] = [
-  {
-    id: 'work',
-    label: 'หมวดการงาน',
-    subtitle: 'ปัญหาด้านการงาน สมัครงาน ตกงาน งานเสริม และคนในที่ทำงาน',
-    icon: Briefcase,
-    subTopics: [
-      { id: 'work-problem', label: 'ปัญหาด้านการงาน', promptHint: 'สำรวจต้นตอความติดขัดในงานปัจจุบันและจุดที่ควรคลี่คลาย' },
-      { id: 'work-apply', label: 'สมัครงาน', promptHint: 'ดูพลังงานโอกาสการสมัครงาน การสัมภาษณ์ และการเตรียมความพร้อม' },
-      { id: 'work-unemployed', label: 'ตกงาน', promptHint: 'รับกำลังใจและมองเห็นทิศทางเริ่มต้นใหม่ในช่วงเปลี่ยนผ่านอาชีพ' },
-      { id: 'work-sidejob', label: 'งานเสริม', promptHint: 'ตรวจสอบศักยภาพรายได้เสริม ช่องทางต่อยอด และจังหวะลงมือทำ' },
-      {
-        id: 'work-colleagues',
-        label: 'หัวหน้างาน เพื่อนร่วมงาน ลูกน้อง',
-        promptHint: 'อ่านพลังงานความสัมพันธ์ในทีม การสื่อสาร และการวางขอบเขตอย่างพอดี',
-      },
-    ],
-  },
-  {
-    id: 'finance',
-    label: 'หมวดการเงิน',
-    subtitle: 'ปัญหาด้านการเงิน รายรับ รายจ่าย หนี้สิน โชคลาภ และการลงทุน',
-    icon: Coins,
-    subTopics: [
-      { id: 'fin-problem', label: 'ปัญหาด้านการเงิน', promptHint: 'เจาะลึกจุดรั่วไหลและมุมมองการปรับสมดุลทางการเงินอย่างมีสติ' },
-      { id: 'fin-income', label: 'รายรับ', promptHint: 'ส่องแนวโน้มกระแสเงินเข้า โอกาสเพิ่มรายได้ และแรงหนุนทางการเงิน' },
-      { id: 'fin-expense', label: 'รายจ่าย', promptHint: 'เตือนสติเรื่องค่าใช้จ่ายที่คาดไม่ถึงและการจัดลำดับความสำคัญ' },
-      { id: 'fin-debt', label: 'หนี้สิน', promptHint: 'ค้นหาจังหวะการคลี่คลายภาระหนี้สินและแนวทางวางแผนอย่างใจเย็น' },
-      { id: 'fin-luck', label: 'โชคลาภ', promptHint: 'ตรวจเช็กกระแสโชคลาภ โอกาสพิเศษ และสิ่งที่ช่วยเสริมดวงการเงิน' },
-      { id: 'fin-invest', label: 'การลงทุน', promptHint: 'ประเมินความรอบคอบ จังหวะการตัดสินใจ และสิ่งที่ควรระวังก่อนลงทุน' },
-    ],
-  },
-  {
-    id: 'love',
-    label: 'หมวดความรัก',
-    subtitle: 'คนโสด เนื้อคู่ คนคุย คนมีคู่ รักสามเส้า ครอบครัว และคนใกล้ตัว',
-    icon: Heart,
-    subTopics: [
-      { id: 'love-problem', label: 'ปัญหาด้านความรัก', promptHint: 'เข้าใจปมความไม่เข้าใจในรักครั้งนี้และวิธีสื่อสารด้วยใจสงบ' },
-      { id: 'love-single', label: 'คนโสด', promptHint: 'สำรวจพลังงานความรักของคนโสดและจังหวะการเปิดใจให้คนที่ใช่' },
-      { id: 'love-soulmate', label: 'เนื้อคู่', promptHint: 'มองหาลักษณะพลังงานของคู่ที่เกื้อหนุนจิตเดิมแท้ของคุณ' },
-      { id: 'love-crush', label: 'แอบรักคนอื่น', promptHint: 'สะท้อนความรู้สึกภายในใจและทิศทางความชัดเจนกับคนที่คุณแอบชอบ' },
-      { id: 'love-triangle', label: 'รักสามเส้า', promptHint: 'มองสถานการณ์รักสามเส้าตามความเป็นจริงเพื่อปกป้องหัวใจตนเอง' },
-      { id: 'love-secret', label: 'รักปิดบัง', promptHint: 'ทบทวนความสัมพันธ์ที่เปิดเผยไม่ได้และสิ่งที่หัวใจต้องการอย่างแท้จริง' },
-      { id: 'love-ex', label: 'อดีตความรักที่พึ่งจบ', promptHint: 'เยียวยาใจหลังการเลิกรา เรียนรู้บทเรียน และก้าวต่อไปอย่างเบาสบาย' },
-      { id: 'love-talking', label: 'คนคุย', promptHint: 'อ่านท่าทีและแนวโน้มพัฒนาการของความสัมพันธ์กับคนคุยในตอนนี้' },
-      { id: 'love-couple', label: 'คนมีคู่', promptHint: 'ดูแลความเข้าใจ ความไว้วางใจ และการประคองรักระยะยาวให้มั่นคง' },
-      { id: 'love-family', label: 'ครอบครัว', promptHint: 'สร้างความอบอุ่น ความเข้าใจ และคลายความตึงเครียดภายในครอบครัว' },
-      { id: 'love-relationship', label: 'ความสัมพันธ์', promptHint: 'มองภาพรวมความผูกพันและการปรับสมดุลระหว่างการให้และการรับ' },
-      {
-        id: 'love-closeones',
-        label: 'เพื่อน ญาติ พี่น้อง คนใกล้ตัว',
-        promptHint: 'อ่านพลังงานความสัมพันธ์กับเพื่อน ญาติพี่น้อง และคนรอบข้าง',
-      },
-    ],
-  },
-  {
-    id: 'health',
-    label: 'หมวดสุขภาพ',
-    subtitle: 'ปัญหาด้านสุขภาพ สุขภาพกาย สุขภาพใจ และการเดินทาง',
-    icon: HeartPulse,
-    subTopics: [
-      { id: 'health-problem', label: 'ปัญหาด้านสุขภาพ', promptHint: 'สังเกตสัญญาณเตือนของร่างกายและสิ่งที่ควรหันกลับมาดูแลอย่างจริงจัง' },
-      { id: 'health-body', label: 'สุขภาพกาย', promptHint: 'ตรวจสมดุลการพักผ่อน พละกำลัง และพฤติกรรมการดูแลร่างกาย' },
-      { id: 'health-mind', label: 'สุขภาพใจ', promptHint: 'สำรวจความเครียด ความเหนื่อยล้าทางอารมณ์ และวิธีพักใจให้กลับมาสงบ' },
-      { id: 'health-travel', label: 'การเดินทาง', promptHint: 'ดูความราบรื่นของการเดินทาง สิ่งที่ควรเตรียมพร้อม และความปลอดโปร่งใจ' },
-    ],
-  },
-  {
-    id: 'advice',
-    label: 'คำแนะนำจากจิตเดิมแท้',
-    subtitle: 'ข้อคิดเชิงปรัชญา ทางออกที่สงบใจ และการตัดสินใจสำคัญ',
-    icon: Compass,
-    subTopics: [
-      { id: 'advice-life', label: 'คำแนะนำทางออกชีวิต', promptHint: 'สรุปข้อคิดสำคัญที่จิตเดิมแท้อยากสื่อสารกับคุณในช่วงเวลานี้' },
-      { id: 'advice-decision', label: 'การตัดสินใจสำคัญ', promptHint: 'ช่วยจัดระเบียบความคิดเพื่อให้เลือกเส้นทางที่ตรงกับใจแท้ที่สุด' },
-      { id: 'advice-healing', label: 'การเยียวยาใจและปล่อยวาง', promptHint: 'คลายความยึดติดและความกังวลสะสมเพื่อกลับคืนสู่ความสงบภายใน' },
-    ],
-  },
-];
+const CATEGORY_ICONS: Record<ThreeCardCategory, React.FC<{ className?: string }>> = {
+  study: GraduationCap,
+  work: Briefcase,
+  finance: Coins,
+  love: Heart,
+  health: HeartPulse,
+  advice: Compass,
+};
+
+const CATEGORIES: CategoryMeta[] = DIVINATION_QUESTION_CATEGORIES.map((cat) => ({
+  ...cat,
+  icon: CATEGORY_ICONS[cat.id],
+}));
 
 const POSITION_META = [
   {
@@ -192,7 +124,9 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
   onShareReading,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<ThreeCardCategory | null>('work');
-  const [selectedSubTopicId, setSelectedSubTopicId] = useState<string>('work-problem');
+  const [selectedSubTopicId, setSelectedSubTopicId] = useState<string>(
+    () => CATEGORIES.find((c) => c.id === 'work')?.subTopics[0]?.id ?? 'work-apply',
+  );
   const [shuffledIds, setShuffledIds] = useState<number[]>(() => shuffleCardIds(cards));
   const [deckPhase, setDeckPhase] = useState<DeckPhase>('idle');
   const [drawnCardIds, setDrawnCardIds] = useState<number[]>([]);
@@ -730,7 +664,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                                 {activeSubTopic ? ` (${activeSubTopic.label})` : ''}
                               </p>
                               <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[#2A2352]">
-                                {card.readings[readingField]}
+                                {getCardReadingByCategory(card, readingField)}
                               </p>
                             </div>
 
@@ -821,7 +755,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                   </p>
                   <p className="mt-1.5 whitespace-pre-line">
                     พื้นฐานและเหตุการณ์ที่ผ่านมาของคุณในเรื่อง{topicHeadingLabel} สะท้อนผ่านไพ่ “{drawnCards[0].thaiName}” ที่มีความหมายว่า{' '}
-                    {drawnCards[0].cardMeaning} เมื่อพิจารณาใน{activeCategoryMeta.label}โดยตรง พบว่า {drawnCards[0].readings[readingField]}
+                    {drawnCards[0].cardMeaning} เมื่อพิจารณาใน{activeCategoryMeta.label}โดยตรง พบว่า {getCardReadingByCategory(drawnCards[0], readingField)}
                   </p>
                 </div>
 
@@ -832,7 +766,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                   <p className="mt-1.5 whitespace-pre-line">
                     สถานการณ์ปัจจุบันของคุณเชื่อมโยงเข้าสู่พลังงานของไพ่ “{drawnCards[1].thaiName}” ซึ่งสื่อถึง{' '}
                     {drawnCards[1].cardMeaning} โดยในด้าน{activeCategoryMeta.label}สำหรับเรื่อง{topicHeadingLabel} กำลังแสดงให้เห็นว่า{' '}
-                    {drawnCards[1].readings[readingField]}
+                    {getCardReadingByCategory(drawnCards[1], readingField)}
                   </p>
                 </div>
 
@@ -842,7 +776,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                   </p>
                   <p className="mt-1.5 whitespace-pre-line">
                     แนวโน้มที่จะเกิดขึ้นต่อไปในเรื่อง{topicHeadingLabel} จะเคลื่อนไปสู่พลังงานของไพ่ “{drawnCards[2].thaiName}” ที่หมายถึง{' '}
-                    {drawnCards[2].cardMeaning} ซึ่งใน{activeCategoryMeta.label}บ่งชี้ว่า {drawnCards[2].readings[readingField]}
+                    {drawnCards[2].cardMeaning} ซึ่งใน{activeCategoryMeta.label}บ่งชี้ว่า {getCardReadingByCategory(drawnCards[2], readingField)}
                   </p>
                 </div>
 

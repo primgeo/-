@@ -18,6 +18,7 @@ import {
   Lock,
   LogOut,
   MessageSquare,
+  PauseCircle,
   Receipt,
   RefreshCw,
   Save,
@@ -51,6 +52,8 @@ interface AdminBackofficeModalProps {
   isOpen: boolean;
   onClose: () => void;
   onOpenSiteEditor: () => void;
+  onAdminSessionChange?: (isAuthenticated: boolean) => void;
+  onOpenKnowledgeGuide?: () => void;
 }
 
 type AdminTab =
@@ -83,6 +86,8 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   isOpen,
   onClose,
   onOpenSiteEditor,
+  onAdminSessionChange,
+  onOpenKnowledgeGuide,
 }) => {
   // Token kept strictly in React memory (never localStorage or sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
@@ -133,7 +138,9 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const [vipNoteDrafts, setVipNoteDrafts] = useState<Record<string, string>>({});
   const [memberNoteDrafts, setMemberNoteDrafts] = useState<Record<string, string>>({});
   const [orderFilter, setOrderFilter] = useState<'all' | OrderStatus>('all');
-  const [memberTierFilter, setMemberTierFilter] = useState<'all' | MembershipTier['id']>('all');
+  const [memberTierFilter, setMemberTierFilter] = useState<
+    'all' | 'vip-paused' | MembershipTier['id']
+  >('all');
   const [reviewFilter, setReviewFilter] = useState<'all' | ReviewModerationStatus>('all');
 
   // Payout modal state (with automatic 3% WHT & month-end cutoff cycle)
@@ -260,6 +267,10 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
     },
     [syncDraftsFromStats],
   );
+
+  useEffect(() => {
+    onAdminSessionChange?.(Boolean(adminToken));
+  }, [adminToken, onAdminSessionChange]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -416,10 +427,10 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
       syncDraftsFromStats(data.stats);
       if (status === 'approved') {
         setStatusMsg(
-          `อนุมัติรายการ ${paymentCode} แล้ว — เปิดสิทธิ์ VIP ออกรหัสแนะนำส่วนตัว และคำนวณค่าแนะนำ 10% อัตโนมัติ`,
+          `อนุมัติรายการ ${paymentCode} เรียบร้อยแล้ว — เปิดสิทธิ์สมาชิก ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท และเพิ่มโบนัสแต้มให้อัตโนมัติทันที`,
         );
       } else if (status === 'rejected') {
-        setStatusMsg(`ปฏิเสธรายการสมัครสมาชิก ${paymentCode} แล้ว`);
+        setStatusMsg(`ปฏิเสธรายการสมัครสมาชิก ${paymentCode} และปรับสิทธิ์กลับเป็นสมาชิกฟรีแล้ว`);
       } else {
         setStatusMsg(`ปรับรายการ ${paymentCode} กลับเป็นสถานะรออนุมัติแล้ว`);
       }
@@ -796,6 +807,10 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const pendingReviewsCount = adminReviews.filter((r) => r.status === 'pending').length;
   const eligibleAlertsCount = stats?.eligiblePayoutAlerts.length ?? 0;
 
+  const pausedVipMembers = (stats?.members ?? []).filter(
+    (m) => m.vipRenewalStatus === 'paused',
+  );
+
   const filteredOrders =
     orderFilter === 'all' ? orders : orders.filter((o) => o.status === orderFilter);
   const filteredMembers =
@@ -803,7 +818,9 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
       ? []
       : memberTierFilter === 'all'
         ? stats.members
-        : stats.members.filter((m) => m.tierId === memberTierFilter);
+        : memberTierFilter === 'vip-paused'
+          ? pausedVipMembers
+          : stats.members.filter((m) => m.tierId === memberTierFilter);
   const filteredReviews =
     reviewFilter === 'all'
       ? adminReviews
@@ -1016,7 +1033,17 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {onOpenKnowledgeGuide && (
+                <button
+                  type="button"
+                  onClick={onOpenKnowledgeGuide}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#FCE8A6]/60 bg-white/15 px-3 text-xs font-semibold text-[#FCE8A6] hover:bg-white/25"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>อ่านคู่มือ 11 บท (สิทธิ์อาจารย์)</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => loadBackofficeData(adminToken)}
@@ -1035,6 +1062,28 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Pending Paid Membership Notification Banner (Basic 99 THB & VIP) */}
+          {pendingVipCount > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D8C5F5] bg-[#F5EEFF] px-5 py-3 text-xs text-[#3B1F6B] sm:px-6">
+              <div className="flex items-center gap-2.5">
+                <Crown className="h-4 w-4 shrink-0 text-[#6D28D9]" />
+                <div>
+                  <span className="font-bold">
+                    แจ้งเตือนรายการสมัครสมาชิกใหม่ {pendingVipCount} รายการ รอตรวจสอบสลิปและกดอนุมัติ:
+                  </span>{' '}
+                  เมื่ออาจารย์กดอนุมัติ ระบบจะปลดล็อกคู่มือหาเงิน 2027 ครบทั้ง 11 บท (ปลดรูปกุญแจทั้งหมด) ให้สมาชิกทันที
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('overview')}
+                className="rounded-lg bg-[#5B21B6] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#4C1D95]"
+              >
+                ไปตรวจสอบ &amp; กดอนุมัติ
+              </button>
+            </div>
+          )}
 
           {/* ≥ 500 THB Payout Alert Banner (Month-End Cutoff -> Pay on 10th + 3% WHT) */}
           {stats && stats.eligiblePayoutAlerts.length > 0 && (
@@ -1064,13 +1113,42 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
             </div>
           )}
 
+          {/* Paused VIP Members Alert Banner (Immediate Pause + Saved Balance & Original Code) */}
+          {pausedVipMembers.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F3D999] bg-[#FFF8E6] px-5 py-3 text-xs text-[#78350F] sm:px-6">
+              <div className="flex items-center gap-2.5">
+                <PauseCircle className="h-4 w-4 shrink-0 text-[#D97706]" />
+                <div>
+                  <span className="font-bold">
+                    สมาชิก VIP พักสิทธิ์ชั่วคราว {pausedVipMembers.length} ท่าน (ครบรอบอายุสมาชิกแล้ว):
+                  </span>{' '}
+                  ระบบพักสิทธิ์ค่าแนะนำ 10% และปรับเป็นฟรีชั่วคราวแล้ว โดยเก็บยอดสะสมเดิม (รวม ฿
+                  {pausedVipMembers
+                    .reduce((sum, m) => sum + m.unpaidCommission, 0)
+                    .toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                  ) และรหัสแนะนำเดิมไว้ครบพร้อมเปิดใช้ต่อเมื่อต่ออายุ VIP 299
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMemberTierFilter('vip-paused');
+                  setActiveTab('members');
+                }}
+                className="rounded-lg border border-[#E6C57B] bg-white px-3 py-1.5 text-xs font-semibold text-[#92400E] hover:bg-[#FEF3C7]"
+              >
+                ดูรายชื่อที่พักสิทธิ์ ({pausedVipMembers.length})
+              </button>
+            </div>
+          )}
+
           {/* Main Tabs */}
           <div className="flex gap-1.5 overflow-x-auto border-b border-[#EAE2F8] bg-[#FAF8FF] px-5 py-2.5 sm:px-6">
             {(
               [
                 {
                   id: 'overview',
-                  label: `ภาพรวม & อนุมัติ VIP${pendingVipCount > 0 ? ` (${pendingVipCount})` : ''}`,
+                  label: `ภาพรวม & อนุมัติสมาชิก${pendingVipCount > 0 ? ` (ใหม่ ${pendingVipCount})` : ''}`,
                   icon: Crown,
                 },
                 {
@@ -1201,22 +1279,22 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                   </div>
                 </div>
 
-                {/* Pending / Recent VIP Membership Payments */}
+                {/* Pending / Recent Paid Membership Payments (Basic 99 THB & VIP) */}
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <h3 className="text-base font-bold text-[#241442]">
-                        รายการแจ้งโอนสมัครสมาชิก VIP (อนุมัติเพื่อออกรหัสแนะนำ 10%)
+                        รายการแจ้งโอนสมัครสมาชิก ฿99/เดือน และ VIP (กดอนุมัติเพื่อปลดล็อกครบ 11 บททันที)
                       </h3>
                       <p className="text-xs text-[#645382]">
-                        เมื่ออาจารย์กดอนุมัติ ระบบจะปรับระดับสมาชิกเป็น VIP ออกรหัสแชร์ส่วนตัว (JDT-XXXXXX) และคำนวณค่าแนะนำ 10% ให้ผู้แนะนำอัตโนมัติ
+                        เมื่ออาจารย์ตรวจสอบสลิปและกดอนุมัติ ระบบจะปรับระดับสมาชิก ปลดรูปกุญแจคู่มือ 2027 ครบทั้ง 11 บท เติมโบนัสแต้มแรกเข้า และคำนวณค่าแนะนำ 10% อัตโนมัติค่ะ
                       </p>
                     </div>
                   </div>
 
                   {!stats || stats.membershipPayments.length === 0 ? (
                     <div className="rounded-2xl border border-[#EAE2F8] bg-[#FAF8FF] p-8 text-center text-sm text-[#645382]">
-                      ยังไม่มีรายการแจ้งโอนสมัครสมาชิก VIP
+                      ยังไม่มีรายการแจ้งโอนสมัครสมาชิก ฿99/เดือน หรือ VIP
                     </div>
                   ) : (
                     <div className="space-y-3">
@@ -1241,7 +1319,10 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                                 )}
                                 {pay.status === 'approved' && (
                                   <span className="inline-flex items-center gap-1 rounded-md bg-[#E9F9EF] px-2 py-0.5 text-[11px] font-semibold text-[#1E6B3C]">
-                                    <CheckCircle2 className="h-3 w-3" /> อนุมัติ VIP แล้ว
+                                    <CheckCircle2 className="h-3 w-3" />{' '}
+                                    {pay.tierId === 'basic'
+                                      ? 'อนุมัติแล้ว · ปลดล็อก 11 บท ✓'
+                                      : 'อนุมัติ VIP แล้ว · ปลดล็อก 11 บท ✓'}
                                   </span>
                                 )}
                                 {pay.status === 'rejected' && (
@@ -1314,10 +1395,20 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                                 onClick={() =>
                                   handleUpdateMembershipPaymentStatus(pay.paymentCode, 'approved')
                                 }
-                                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E6B3C] px-3.5 text-xs font-semibold text-white hover:bg-[#16552F]"
+                                className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs font-semibold text-white ${
+                                  pay.status === 'approved'
+                                    ? 'bg-[#166534]/85 hover:bg-[#16552F]'
+                                    : 'bg-[#1E6B3C] hover:bg-[#16552F]'
+                                }`}
                               >
                                 <CheckCircle2 className="h-3.5 w-3.5" />
-                                <span>อนุมัติ VIP &amp; ออกรหัสแชร์</span>
+                                <span>
+                                  {pay.status === 'approved'
+                                    ? 'อนุมัติเรียบร้อยแล้ว ✓'
+                                    : pay.tierId === 'basic'
+                                      ? 'อนุมัติสมาชิก ฿99 & ปลดล็อก 11 บท'
+                                      : 'อนุมัติ VIP & ออกรหัสแชร์'}
+                                </span>
                               </button>
                               <button
                                 type="button"
@@ -1558,6 +1649,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                       ['vip-monthly', `VIP รายเดือน (${stats?.memberCounts.vipMonthly ?? 0})`],
                       ['vip-yearly', `VIP รายปี (${stats?.memberCounts.vipYearly ?? 0})`],
                       ['vip-lifetime', `VIP ตลอดชีพ (${stats?.memberCounts.vipLifetime ?? 0})`],
+                      ['vip-paused', `VIP พักสิทธิ์ชั่วคราว (${pausedVipMembers.length})`],
                     ] as const
                   ).map(([val, label]) => (
                     <button
@@ -1566,8 +1658,12 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                       onClick={() => setMemberTierFilter(val)}
                       className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
                         memberTierFilter === val
-                          ? 'bg-[#4C1D95] text-white'
-                          : 'border border-[#DDD2F4] bg-[#FAF8FF] text-[#473866]'
+                          ? val === 'vip-paused'
+                            ? 'bg-[#D97706] text-white'
+                            : 'bg-[#4C1D95] text-white'
+                          : val === 'vip-paused' && pausedVipMembers.length > 0
+                            ? 'border border-[#F3D999] bg-[#FFFBEB] text-[#92400E]'
+                            : 'border border-[#DDD2F4] bg-[#FAF8FF] text-[#473866]'
                       }`}
                     >
                       {label}
@@ -1584,7 +1680,11 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                     {filteredMembers.map((m) => (
                       <div
                         key={m.memberId}
-                        className="rounded-2xl border border-[#E5DDF5] bg-[#FAF8FF] p-4 sm:p-5"
+                        className={`rounded-2xl border p-4 sm:p-5 ${
+                          m.vipRenewalStatus === 'paused'
+                            ? 'border-[#F3D999] bg-[#FFFBEB]'
+                            : 'border-[#E5DDF5] bg-[#FAF8FF]'
+                        }`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
@@ -1595,18 +1695,39 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                               <span className="rounded-md bg-[#F3EEFC] px-2 py-0.5 text-[11px] font-semibold text-[#4C1D95]">
                                 {TIER_LABELS[m.tierId]}
                               </span>
+                              {m.vipRenewalStatus === 'paused' ? (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E] border border-[#F3D999]">
+                                  <PauseCircle className="h-3 w-3 text-[#D97706]" />
+                                  พักสิทธิ์ชั่วคราว (เลยรอบ {m.vipOverdueDays ?? 1} วัน · ลดเป็นฟรีชั่วคราว)
+                                </span>
+                              ) : m.vipRenewalStatus === 'active' ? (
+                                <span className="rounded-md bg-[#E9F9EF] px-2 py-0.5 text-[11px] font-semibold text-[#1E6B3C]">
+                                  VIP ปกติ (เหลือ {m.vipDaysRemaining ?? 0} วัน)
+                                </span>
+                              ) : m.vipRenewalStatus === 'lifetime' ? (
+                                <span className="rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-semibold text-[#5B21B6]">
+                                  VIP ตลอดชีพ
+                                </span>
+                              ) : null}
                               <span className="text-[11px] tabular-nums text-[#645382]">
                                 {m.memberId}
                               </span>
                             </div>
                             <p className="mt-1 text-xs text-[#3B2A5A]">
-                              อีเมล: <strong>{m.email}</strong> · ติดต่อ: <strong>{m.contactChannel}</strong>
+                              อีเมล: <strong>{m.email || '-'}</strong> · ติดต่อ: <strong>{m.contactChannel}</strong>
                             </p>
                             <p className="mt-0.5 text-[11px] text-[#645382]">
                               วันที่สมัคร: {new Date(m.registeredAt).toLocaleString('th-TH')}
                               {m.referralCode && ` · รหัสแนะนำส่วนตัว: ${m.referralCode}`}
                               {m.referredByCode && ` · สมัครผ่านรหัส: ${m.referredByCode}`}
                             </p>
+                            {m.vipRenewalStatus === 'paused' && (
+                              <p className="mt-1 text-[11px] font-medium text-[#92400E]">
+                                หยุดคำนวณค่าแนะนำ 10% ชั่วคราว · เก็บรหัสเดิม ({m.referralCode || '-'}) และยอดสะสมเดิม ฿
+                                {m.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}{' '}
+                                ไว้ครบจนกว่าจะกลับมาต่ออายุ VIP 299
+                              </p>
+                            )}
                           </div>
 
                           <div className="text-right text-xs">
@@ -1619,7 +1740,8 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                               )}
                             </p>
                             <p className="font-semibold tabular-nums text-[#4C1D95]">
-                              ค้างจ่ายค่าแนะนำ: ฿{m.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                              {m.vipRenewalStatus === 'paused' ? 'ยอดเดิมเก็บไว้ (พักสิทธิ์): ' : 'ค้างจ่ายค่าแนะนำ: '}
+                              ฿{m.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                             </p>
                           </div>
                         </div>
@@ -1678,6 +1800,9 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                     <li>
                       • <strong>ภาษีหัก ณ ที่จ่าย 3% (ภ.ง.ด.3)</strong>: ระบบคำนวณแยกให้ครบทั้ง <strong>ยอดก่อนหัก 100%</strong>, <strong>หัก ณ ที่จ่าย 3%</strong>, และ <strong>ยอดโอนสุทธิ 97%</strong> จากบัญชี {PAYMENT_ACCOUNT_INFO.bankName} {PAYMENT_ACCOUNT_INFO.accountNumber}
                     </li>
+                    <li>
+                      • <strong>กติกา VIP รายเดือน 299 บ. พักสิทธิ์ชั่วคราว</strong>: หากครบ 30 วันแล้วไม่ต่ออายุในเดือนถัดไป ระบบจะ <strong>พักสิทธิ์รับค่าแนะนำ 10% และลดสิทธิ์ใช้งานเป็นฟรีชั่วคราวทันที</strong> โดยยังคง <strong>เก็บยอดสะสมเดิมและรหัสแนะนำเดิมไว้ครบตลอด</strong> เมื่อกลับมาต่ออายุด้วยบัญชีเดิมจะเปิดใช้งานต่อพร้อมยอดเดิมทันทีค่ะ
+                    </li>
                   </ul>
                 </div>
 
@@ -1731,6 +1856,15 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                                       {ref.referralCode}
                                     </span>
                                   )}
+                                  {ref.vipRenewalStatus === 'paused' ? (
+                                    <span className="inline-flex items-center gap-1 rounded-md border border-[#F3D999] bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                                      <PauseCircle className="h-3 w-3 text-[#D97706]" /> พักสิทธิ์ 10% ชั่วคราว (เลยรอบ {ref.vipOverdueDays ?? 1} วัน · เก็บยอดเดิมไว้ครบ)
+                                    </span>
+                                  ) : ref.vipRenewalStatus === 'active' ? (
+                                    <span className="rounded-md bg-[#E9F9EF] px-2 py-0.5 text-[11px] font-semibold text-[#1E6B3C]">
+                                      VIP ปกติ (เหลือ {ref.vipDaysRemaining ?? 0} วัน)
+                                    </span>
+                                  ) : null}
                                   {ref.eligibleForCyclePayout ? (
                                     <span className="inline-flex items-center gap-1 rounded-md bg-[#D97706] px-2 py-0.5 text-[11px] font-semibold text-white">
                                       <AlertTriangle className="h-3 w-3" /> ครบ 500 บ. พร้อมจ่ายรอบวันที่ 10!

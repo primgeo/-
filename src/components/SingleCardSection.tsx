@@ -7,6 +7,7 @@ import {
   Crown,
   ExternalLink,
   Eye,
+  GraduationCap,
   Heart,
   HeartPulse,
   Lock,
@@ -15,6 +16,10 @@ import {
   Share2,
   Sparkles,
 } from 'lucide-react';
+import {
+  DIVINATION_QUESTION_CATEGORIES,
+  getCardReadingByCategory,
+} from '../data/divinationQuestions';
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
 import { MembershipTier, OracleCard } from '../types/jitdermtae';
 import { DeckPhase, FlippingOracleCard, OracleDeckStage } from './OracleDeckStage';
@@ -32,6 +37,8 @@ interface SingleCardSectionProps {
   points?: number;
   onCardDrawn?: (card: OracleCard) => void;
   onSpendPointsForCard?: () => boolean;
+  requiresGuestRegistration?: boolean;
+  onPromptRegister?: (reason: string) => void;
   onUpgradeClick?: () => void;
   onRequestReview?: (readingType: string) => void;
   onShareReading?: (payload: {
@@ -41,10 +48,18 @@ interface SingleCardSectionProps {
   }) => void;
 }
 
-export type SingleFocusTopic = 'overview' | 'work' | 'finance' | 'love' | 'health' | 'advice';
+export type SingleFocusTopic =
+  | 'overview'
+  | 'study'
+  | 'work'
+  | 'finance'
+  | 'love'
+  | 'health'
+  | 'advice';
 
 const FOCUS_TOPICS: Array<{ id: SingleFocusTopic; label: string }> = [
   { id: 'overview', label: 'ภาพรวมทุกด้าน' },
+  { id: 'study', label: 'หมวดการเรียน' },
   { id: 'work', label: 'หมวดการงาน' },
   { id: 'finance', label: 'หมวดการเงิน' },
   { id: 'love', label: 'หมวดความรัก' },
@@ -75,6 +90,8 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
   points = 0,
   onCardDrawn,
   onSpendPointsForCard,
+  requiresGuestRegistration = false,
+  onPromptRegister,
   onUpgradeClick,
   onRequestReview,
   onShareReading,
@@ -82,6 +99,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
   const [shuffledIds, setShuffledIds] = useState<number[]>(() => shuffleIds(cards));
   const [deckPhase, setDeckPhase] = useState<DeckPhase>('idle');
   const [focusTopic, setFocusTopic] = useState<SingleFocusTopic>('overview');
+  const [selectedSubTopicId, setSelectedSubTopicId] = useState<string>('');
   const [pickedCardId, setPickedCardId] = useState<number | null>(null);
   const [unlockedExtraDraw, setUnlockedExtraDraw] = useState(false);
   const [quotaAlert, setQuotaAlert] = useState<string | null>(null);
@@ -135,6 +153,12 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
       );
       return;
     }
+    if (requiresGuestRegistration && onPromptRegister) {
+      onPromptRegister(
+        'คุณทดลองเปิดไพ่จิตเดิมแท้ฟรี 1 ครั้งแรกแล้วค่ะ ลงทะเบียนสมาชิกฟรี 10 วินาทีเพื่อรับสิทธิ์เปิดไพ่ฟรีทุกวัน ครบ 7 วัน พร้อมเก็บแต้มสะสม 300 แต้มไม่ให้หายค่ะ',
+      );
+      return;
+    }
     stopShuffleTimer();
     setPickedCardId(null);
     setQuotaAlert(null);
@@ -160,6 +184,12 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
   };
 
   const handleUnlockWithPoints = () => {
+    if (requiresGuestRegistration && onPromptRegister) {
+      onPromptRegister(
+        'ลงทะเบียนสมาชิกฟรี 10 วินาทีเพื่อเก็บแต้ม 300 แต้มไว้ในชื่อของคุณ และใช้ 50 แต้มเปิดไพ่เพิ่มได้ทันทีค่ะ',
+      );
+      return;
+    }
     if (!onSpendPointsForCard) return;
     const ok = onSpendPointsForCard();
     if (!ok) {
@@ -198,25 +228,24 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
     }
   };
 
-  const activeFocusLabel =
+  const activeCategoryDef =
+    focusTopic === 'overview'
+      ? null
+      : DIVINATION_QUESTION_CATEGORIES.find((c) => c.id === focusTopic) ?? null;
+  const activeSubTopic =
+    activeCategoryDef?.subTopics.find((st) => st.id === selectedSubTopicId) ?? null;
+
+  const baseFocusLabel =
     FOCUS_TOPICS.find((t) => t.id === focusTopic)?.label ?? 'ภาพรวมทุกด้าน';
+  const activeFocusLabel = activeSubTopic
+    ? `${baseFocusLabel} · ${activeSubTopic.label}`
+    : baseFocusLabel;
 
   const getFocusedReadingText = (card: OracleCard): string => {
-    switch (focusTopic) {
-      case 'work':
-        return card.readings.work;
-      case 'finance':
-        return card.readings.finance;
-      case 'love':
-        return card.readings.love;
-      case 'health':
-        return card.readings.health;
-      case 'advice':
-        return card.readings.advice;
-      case 'overview':
-      default:
-        return `${card.cardMeaning}\n\nด้านการงาน: ${card.readings.work}\nด้านการเงิน: ${card.readings.finance}\nด้านความรัก: ${card.readings.love}\nด้านสุขภาพ: ${card.readings.health}`;
+    if (focusTopic === 'overview') {
+      return `${card.cardMeaning}\n\nด้านการงาน / การเรียน: ${card.readings.work}\nด้านการเงิน: ${card.readings.finance}\nด้านความรัก: ${card.readings.love}\nด้านสุขภาพ: ${card.readings.health}`;
     }
+    return getCardReadingByCategory(card, focusTopic);
   };
 
   return (
@@ -254,7 +283,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
         {/* Focus Category Selector for 1-Card Reading */}
         <div className="mt-6 rounded-2xl border border-[#DDD9F2] bg-[#F8F6FE] p-4 sm:p-5">
           <p className="text-xs font-semibold text-[#3948B3]">
-            เลือกหมวดที่ต้องการให้สรุปคำทำนาย (สามารถสลับดูได้ทั้งก่อนและหลังเปิดไพ่):
+            เลือกหมวดคำถามที่ต้องการ (สามารถสลับดูได้ทั้งก่อนและหลังเปิดไพ่):
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {FOCUS_TOPICS.map((topic) => {
@@ -263,7 +292,10 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                 <button
                   key={topic.id}
                   type="button"
-                  onClick={() => setFocusTopic(topic.id)}
+                  onClick={() => {
+                    setFocusTopic(topic.id);
+                    setSelectedSubTopicId('');
+                  }}
                   className={`inline-flex h-9 items-center rounded-xl border px-3.5 text-xs font-semibold transition-all duration-150 whitespace-nowrap ${
                     active
                       ? 'prism-gradient-btn border-transparent text-white shadow-xs'
@@ -275,6 +307,49 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
               );
             })}
           </div>
+
+          {activeCategoryDef && (
+            <div className="mt-4 border-t border-[#E4DFF5] pt-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[#A83BB6]">
+                  เจาะจงคำถามใน{activeCategoryDef.label} ({activeCategoryDef.subTopics.length} หัวข้อ):
+                </p>
+                {activeSubTopic && (
+                  <p className="text-[11px] text-[#4B4376]">{activeSubTopic.promptHint}</p>
+                )}
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubTopicId('')}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    !selectedSubTopicId
+                      ? 'border-[#3948B3] bg-[#3948B3] text-white'
+                      : 'border-[#DDD7F2] bg-white text-[#473866] hover:border-[#2E98A6] hover:bg-[#EEF9FA]'
+                  }`}
+                >
+                  ภาพรวม{activeCategoryDef.label}
+                </button>
+                {activeCategoryDef.subTopics.map((st) => {
+                  const isSelected = selectedSubTopicId === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setSelectedSubTopicId(st.id)}
+                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        isSelected
+                          ? 'border-[#5846B4] bg-[#5846B4] text-white'
+                          : 'border-[#DDD7F2] bg-white text-[#352C68] hover:border-[#2E98A6] hover:bg-[#EEF9FA]'
+                      }`}
+                    >
+                      {st.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Quota & Trial Status Banner */}
@@ -503,19 +578,28 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                   </div>
                 </div>
 
-                {/* Full 4-Aspect Readings + Advice */}
+                {/* Full Aspect Readings + Advice */}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div
                     className={`rounded-xl border bg-white p-5 ${
-                      focusTopic === 'work' ? 'border-[#3948B3] ring-1 ring-[#3948B3]/25' : 'border-[#DCD7F2]'
+                      focusTopic === 'work' || focusTopic === 'study'
+                        ? 'border-[#3948B3] ring-1 ring-[#3948B3]/25'
+                        : 'border-[#DCD7F2]'
                     }`}
                   >
                     <div className="flex items-center gap-2 text-sm font-semibold text-[#2A225A]">
-                      {showIcons && <Briefcase className="h-4 w-4 text-[#3948B3]" />}
-                      <h4>การงาน</h4>
+                      {showIcons &&
+                        (focusTopic === 'study' ? (
+                          <GraduationCap className="h-4 w-4 text-[#3948B3]" />
+                        ) : (
+                          <Briefcase className="h-4 w-4 text-[#3948B3]" />
+                        ))}
+                      <h4>{focusTopic === 'study' ? 'การเรียน / การศึกษา' : 'การงาน / การเรียน'}</h4>
                     </div>
                     <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#3F376A]">
-                      {pickedCard.readings.work}
+                      {focusTopic === 'study'
+                        ? getCardReadingByCategory(pickedCard, 'study')
+                        : pickedCard.readings.work}
                     </p>
                   </div>
 
@@ -599,9 +683,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                             onShareReading({
                               card: pickedCard,
                               focusKey: focusTopic,
-                              focusLabel:
-                                FOCUS_TOPICS.find((t) => t.id === focusTopic)?.label ??
-                                'ภาพรวมทุกด้าน',
+                              focusLabel: activeFocusLabel,
                             })
                           }
                           className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#5846B4] bg-white px-3.5 text-xs font-bold text-[#2E2268] transition-colors hover:bg-[#F3EEFC] whitespace-nowrap shrink-0"

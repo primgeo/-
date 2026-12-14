@@ -32,6 +32,8 @@ interface NumerologyWheelSectionProps {
   points?: number;
   onCompletedSpin?: (code: string) => void;
   onSpendPointsForSpin?: () => boolean;
+  requiresGuestRegistration?: boolean;
+  onPromptRegister?: (reason: string) => void;
   onUpgradeClick?: () => void;
   onRequestReview?: (readingType: string) => void;
   onShareReading?: (entry: NumerologyEntry) => void;
@@ -48,6 +50,8 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   points = 0,
   onCompletedSpin,
   onSpendPointsForSpin,
+  requiresGuestRegistration = false,
+  onPromptRegister,
   onUpgradeClick,
   onRequestReview,
   onShareReading,
@@ -127,6 +131,12 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
 
   const startSpin = () => {
     if (isSpinning || entries.length === 0) return;
+    if (requiresGuestRegistration && onPromptRegister) {
+      onPromptRegister(
+        'คุณทดลองหมุนวงล้อฟรีครบ 2 ครั้งแล้วค่ะ ลงทะเบียนฟรี 10 วินาทีเพื่อหมุนต่อครั้งที่ 3 ของวันนี้ (สิทธิ์สมาชิกฟรี 3 ครั้ง/วัน) พร้อมเก็บแต้มสะสม 300 แต้มไม่ให้หายค่ะ',
+      );
+      return;
+    }
     if (isOutOfFreeSpins) {
       setQuotaAlert(
         'สิทธิ์หมุนวงล้อฟรีวันนี้ (3 ครั้ง/วัน) ครบแล้วค่ะ สามารถใช้ 30 แต้มเพื่อหมุนเพิ่ม หรือสมัครสมาชิกพื้นฐาน 99 บ./เดือน เพื่อหมุนไม่จำกัด',
@@ -138,6 +148,12 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
 
   const handleRedeemAndSpin = () => {
     if (isSpinning || entries.length === 0) return;
+    if (requiresGuestRegistration && onPromptRegister) {
+      onPromptRegister(
+        'ลงทะเบียนฟรี 10 วินาทีเพื่อยืนยันเจ้าของแต้มสะสม 300 แต้ม และใช้ 30 แต้มหมุนวงล้อเพิ่มได้ทันทีค่ะ',
+      );
+      return;
+    }
     if (!onSpendPointsForSpin) return;
     const ok = onSpendPointsForSpin();
     if (!ok) {

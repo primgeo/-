@@ -29,6 +29,7 @@ export interface NumerologyEntry {
 }
 
 export type ThreeCardCategory =
+  | 'study'
   | 'work'
   | 'finance'
   | 'love'
@@ -36,6 +37,8 @@ export type ThreeCardCategory =
   | 'advice';
 
 export interface OracleCardReadings {
+  /** การเรียน (optional override — defaults to work/achievement energy when omitted) */
+  study?: string;
   /** การงาน */
   work: string;
   /** การเงิน */
@@ -406,6 +409,22 @@ export interface MemberProfile {
   freePrivateReadingUsed?: number;
   /** Remaining free private consultation quotas available to book */
   freePrivateReadingRemaining?: number;
+  /** Effective tier currently active for site features (drops to 'free' while a monthly/yearly VIP is paused) */
+  effectiveTierId?: MembershipTier['id'];
+  /** Latest approved VIP payment ISO date (or registration date fallback for VIP) */
+  lastVipPaidAt?: string | null;
+  /** ISO date when the current VIP billing cycle ends (null for non-VIP or lifetime) */
+  vipExpiresAt?: string | null;
+  /** Days remaining in the active VIP billing cycle (0 when overdue, null for non-VIP or lifetime) */
+  vipDaysRemaining?: number | null;
+  /** Number of days elapsed since last approved VIP payment */
+  vipDaysSinceLastPayment?: number;
+  /** Number of overdue days past the VIP billing cycle (30d monthly / 365d yearly) */
+  vipOverdueDays?: number;
+  /** Retention status for VIP membership & 10% referral eligibility ('paused' immediately once overdue > 0 days; never permanently cancelled) */
+  vipRenewalStatus?: 'none' | 'active' | 'lifetime' | 'paused';
+  /** True when VIP 10% cash referral commission privilege is actively enabled */
+  referralCodeActive?: boolean;
 }
 
 export interface MembershipPaymentRecord {
@@ -505,6 +524,7 @@ export interface AdminDashboardStats {
     vipMonthly: number;
     vipYearly: number;
     vipLifetime: number;
+    vipPaused?: number;
   };
   revenue: {
     ordersTotal: number;
