@@ -69,18 +69,32 @@ export const DEFAULT_SITE_CUSTOMIZATION: SiteCustomization = {
   ],
   socialLinks: [
     {
+      id: 'social-youtube',
+      label: 'YouTube (@jitdermtae)',
+      subtitle: 'คลิปรายการพยากรณ์และข้อคิดจิตเดิมแท้',
+      url: 'https://www.youtube.com/@jitdermtae',
+      icon: 'video',
+    },
+    {
+      id: 'social-tiktok',
+      label: 'TikTok (@jitdermtae)',
+      subtitle: 'คลิปสั้นพลังบวกและคำแนะนำรายวัน',
+      url: 'https://www.tiktok.com/@jitdermtae',
+      icon: 'sparkles',
+    },
+    {
+      id: 'social-facebook',
+      label: 'Facebook (@jitdermtae)',
+      subtitle: 'ติดตามบทความและข้อคิดประจำวัน',
+      url: 'https://facebook.com/jitdermtae',
+      icon: 'globe',
+    },
+    {
       id: 'social-line',
       label: 'LINE Official (@jitdermtae)',
       subtitle: '@jitdermtae',
       url: 'https://lin.ee/5DMZK1r',
       icon: 'message',
-    },
-    {
-      id: 'social-facebook',
-      label: 'เพจจิตเดิมแท้',
-      subtitle: 'ติดตามบทความและข้อคิดประจำวัน',
-      url: 'https://www.facebook.com/share/198aRLjdU4/?mibextid=wwXIfr',
-      icon: 'globe',
     },
   ],
 };
@@ -127,7 +141,7 @@ export function loadSiteCustomization(): SiteCustomization {
         ? DEFAULT_SITE_CUSTOMIZATION.contactEmail
         : parsed.contactEmail;
 
-    const resolvedSocialLinks = Array.isArray(parsed.socialLinks)
+    const mappedSocialLinks = Array.isArray(parsed.socialLinks)
       ? parsed.socialLinks.map((link) => {
           if (
             link.id === 'social-line' &&
@@ -143,16 +157,24 @@ export function loadSiteCustomization(): SiteCustomization {
             link.id === 'social-facebook' &&
             (!link.url ||
               link.url === 'https://facebook.com' ||
-              link.url === 'https://facebook.com/')
+              link.url === 'https://facebook.com/' ||
+              link.url.includes('facebook.com/share/198aRLjdU4'))
           ) {
             return {
               ...link,
-              url: 'https://www.facebook.com/share/198aRLjdU4/?mibextid=wwXIfr',
+              label: 'Facebook (@jitdermtae)',
+              url: 'https://facebook.com/jitdermtae',
             };
           }
           return link;
         })
       : DEFAULT_SITE_CUSTOMIZATION.socialLinks;
+
+    const existingSocialIds = new Set(mappedSocialLinks.map((item) => item.id));
+    const missingDefaultSocials = DEFAULT_SITE_CUSTOMIZATION.socialLinks.filter(
+      (def) => !existingSocialIds.has(def.id),
+    );
+    const resolvedSocialLinks = [...missingDefaultSocials, ...mappedSocialLinks];
 
     return {
       ...DEFAULT_SITE_CUSTOMIZATION,

@@ -8,11 +8,13 @@ import { AdminBackofficeModal } from './components/AdminBackofficeModal';
 import { AmbientTwinkleStars } from './components/AmbientTwinkleStars';
 import { AuthModal } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
+import { CoachingCoursesSection } from './components/CoachingCoursesSection';
 import { ContactFooter } from './components/ContactFooter';
 import { HeroPhilosophy } from './components/HeroPhilosophy';
 import { KnowledgeGuideSection } from './components/KnowledgeGuideSection';
 import { LiveUsageStatsStrip, PublicSiteStats } from './components/LiveUsageStatsStrip';
 import { MembershipAndReviewsSection } from './components/MembershipAndReviewsSection';
+import { MindProgrammingSection } from './components/MindProgrammingSection';
 import { Navbar } from './components/Navbar';
 import { NumerologyWheelSection } from './components/NumerologyWheelSection';
 import { PointsHistoryModal } from './components/PointsHistoryModal';
@@ -28,6 +30,7 @@ import { ShopAndEbooksSection } from './components/ShopAndEbooksSection';
 import { SingleCardSection } from './components/SingleCardSection';
 import { SiteEditorModal } from './components/SiteEditorModal';
 import { SmartGuideOverlay } from './components/SmartGuideOverlay';
+import { TeacherProfileSection } from './components/TeacherProfileSection';
 import { ThreeCardSection } from './components/ThreeCardSection';
 import {
   buildReferralShareUrl,
@@ -87,10 +90,13 @@ const SECTION_IDS = [
   'wheel',
   'single-card',
   'three-cards',
+  'mind-programming',
   'missions',
   'knowledge-guide',
   'ebooks',
   'card-shop',
+  'about-teacher',
+  'coaching-courses',
   'private-reading',
   'membership',
   'reviews',
@@ -102,12 +108,15 @@ const SECTION_LABELS: Record<string, string> = {
   wheel: 'หมุนวงล้อ',
   'single-card': 'ไพ่จิตเดิมแท้ 1 ใบ',
   'three-cards': 'ไพ่จิตเดิมแท้ 3 ใบ',
+  'mind-programming': 'เซียมซีจิตเดิมแท้',
   'points-rules': 'กติกาแต้มสะสม',
   missions: 'ภารกิจสะสมแต้ม',
   'knowledge-guide': 'คลังความรู้ 2027',
   'referral-program': 'แชร์รับค่าแนะนำ',
   ebooks: 'Ebook',
   'card-shop': 'ร้านค้า',
+  'about-teacher': 'ประวัติอาจารย์',
+  'coaching-courses': 'คอร์ส & โค้ชชิ่ง',
   'private-reading': 'ดูดวงส่วนตัว',
   membership: 'สมาชิก',
   reviews: 'รีวิว',
@@ -410,6 +419,7 @@ export default function App() {
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [bookingRefreshKey, setBookingRefreshKey] = useState(0);
+  const [completedReadingCount, setCompletedReadingCount] = useState(0);
   const [publicStats, setPublicStats] = useState<PublicSiteStats | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -1387,6 +1397,7 @@ export default function App() {
             onPromptRegister={(reason) => openAuthModal(reason)}
             onCompletedSpin={() => {
               trackPublicStatEvent('wheel');
+              setCompletedReadingCount((c) => c + 1);
               if (!hasUnlimitedWheel) {
                 persistDailyQuota({
                   ...dailyQuota,
@@ -1428,6 +1439,7 @@ export default function App() {
             onPromptRegister={(reason) => openAuthModal(reason)}
             onCardDrawn={() => {
               trackPublicStatEvent('card');
+              setCompletedReadingCount((c) => c + 1);
               if (!isVip) {
                 persistDailyQuota({
                   ...dailyQuota,
@@ -1467,6 +1479,7 @@ export default function App() {
             points={points}
             onThreeCardsCompleted={() => {
               trackPublicStatEvent('card');
+              setCompletedReadingCount((c) => c + 1);
               if (membershipTierId === 'basic') {
                 persistDailyQuota({
                   ...dailyQuota,
@@ -1486,6 +1499,14 @@ export default function App() {
             }
           />
         )}
+
+        <MindProgrammingSection
+          membershipTierId={membershipTierId}
+          isAdminUnlocked={isAdminAuthenticated}
+          refreshTrigger={bookingRefreshKey}
+          onUpgradeClick={() => scrollToSection('membership')}
+          onNotify={(msg) => showToast(msg)}
+        />
 
         {siteConfig.visibleSections.missions && (
           <PointsMissionsSection
@@ -1528,6 +1549,10 @@ export default function App() {
             membershipTierId={membershipTierId}
           />
         )}
+
+        <TeacherProfileSection onNavigateToSection={scrollToSection} />
+
+        <CoachingCoursesSection />
 
         {siteConfig.visibleSections.privateReading && (
           <PrivateBookingSection
@@ -1742,11 +1767,16 @@ export default function App() {
         shareMissionCompleted={Boolean(missions.find((m) => m.id === 'share')?.completed)}
         reviewMissionCompleted={Boolean(missions.find((m) => m.id === 'review')?.completed)}
         hasCompletedReading={
-          dailyQuota.spinsUsed > 0 || dailyQuota.cardsUsed > 0 || dailyQuota.threeCardsUsed > 0
+          completedReadingCount > 0 ||
+          dailyQuota.spinsUsed > 0 ||
+          dailyQuota.cardsUsed > 0 ||
+          dailyQuota.threeCardsUsed > 0
         }
+        completedReadingCount={completedReadingCount}
         visibleSections={{
           wheel: siteConfig.visibleSections.wheel,
           singleCard: siteConfig.visibleSections.singleCard,
+          threeCards: siteConfig.visibleSections.threeCards,
           privateReading: siteConfig.visibleSections.privateReading,
           missions: siteConfig.visibleSections.missions,
           ebooks: siteConfig.visibleSections.ebooks,

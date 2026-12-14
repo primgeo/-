@@ -24,6 +24,7 @@ import {
   Save,
   ShieldCheck,
   SlidersHorizontal,
+  Sparkles,
   Star,
   Trash2,
   Upload,
@@ -47,6 +48,7 @@ import {
   ReviewModerationStatus,
 } from '../types/jitdermtae';
 import { AdminBookingScheduleTab } from './AdminBookingScheduleTab';
+import { AdminMindProgrammingTab } from './AdminMindProgrammingTab';
 
 interface AdminBackofficeModalProps {
   isOpen: boolean;
@@ -58,6 +60,7 @@ interface AdminBackofficeModalProps {
 
 type AdminTab =
   | 'overview'
+  | 'mind-programming'
   | 'schedule'
   | 'orders'
   | 'members'
@@ -1150,6 +1153,11 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                   id: 'overview',
                   label: `ภาพรวม & อนุมัติสมาชิก${pendingVipCount > 0 ? ` (ใหม่ ${pendingVipCount})` : ''}`,
                   icon: Crown,
+                },
+                {
+                  id: 'mind-programming',
+                  label: 'เซียมซีจิตเดิมแท้ (99 ชุด)',
+                  icon: Sparkles,
                 },
                 {
                   id: 'schedule',
@@ -2447,6 +2455,21 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                   </div>
                 )}
               </div>
+            )}
+
+            {/* ================= TAB: MIND PROGRAMMING 99 CARDS ================= */}
+            {activeTab === 'mind-programming' && adminToken && (
+              <AdminMindProgrammingTab
+                adminToken={adminToken}
+                onNotifySuccess={(msg) => {
+                  setErrorMsg('');
+                  setStatusMsg(msg);
+                }}
+                onNotifyError={(msg) => {
+                  setStatusMsg('');
+                  setErrorMsg(msg);
+                }}
+              />
             )}
 
             {/* ================= TAB: BOOKING SCHEDULE & LIVE QUEUE ================= */}

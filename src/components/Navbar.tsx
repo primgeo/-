@@ -1,10 +1,13 @@
 import React, { useRef } from 'react';
 import {
   ArrowLeft,
+  Award,
   BookOpen,
   CalendarHeart,
   Coins,
   Crown,
+  GraduationCap,
+  Heart,
   Home,
   Layers,
   MessageCircleHeart,
@@ -167,6 +170,14 @@ export const Navbar: React.FC<NavbarProps> = ({
         ]
       : []),
     {
+      id: 'mind-programming',
+      label: 'เซียมซีจิตเดิมแท้',
+      icon: Heart,
+      tone: 'teal',
+      isActive: activeSection === 'mind-programming',
+      action: () => onNavigate('mind-programming'),
+    },
+    {
       id: 'knowledge-guide',
       label: 'คลังความรู้ 2027',
       icon: BookOpen,
@@ -229,6 +240,22 @@ export const Navbar: React.FC<NavbarProps> = ({
           },
         ]
       : []),
+    {
+      id: 'coaching-courses',
+      label: 'คอร์ส & โค้ชชิ่ง',
+      icon: GraduationCap,
+      tone: 'orchid',
+      isActive: activeSection === 'coaching-courses',
+      action: () => onNavigate('coaching-courses'),
+    },
+    {
+      id: 'about-teacher',
+      label: 'ประวัติอาจารย์',
+      icon: Award,
+      tone: 'amethyst',
+      isActive: activeSection === 'about-teacher',
+      action: () => onNavigate('about-teacher'),
+    },
     {
       id: 'contact',
       label: 'ติดต่ออาจารย์',

@@ -22,6 +22,7 @@ import {
   toggleSoundEnabled,
 } from '../services/soundEffects';
 import { MembershipTier, NumerologyEntry } from '../types/jitdermtae';
+import { ReadingVoiceButton } from './ReadingVoiceButton';
 
 interface NumerologyWheelSectionProps {
   /** STRICT ISOLATION: receives ONLY Numerology 00 & 0–99 records */
@@ -409,7 +410,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
           <div className="rounded-2xl border border-[#D8D4F0] bg-white p-6 shadow-2xs sm:p-8 lg:col-span-7">
             {selectedEntry ? (
               <div>
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#ECEAF8] pb-5">
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#ECEAF8] pb-5">
                   <div>
                     <p className="text-xs font-semibold text-[#248999]">
                       คำทำนายเฉพาะฐานข้อมูลเลขศาสตร์ · หมายเลข {selectedEntry.code}
@@ -421,10 +422,24 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                       หัวใจพลังเลข: {selectedEntry.keyword} · {selectedEntry.energyTone}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="flex flex-col items-end gap-2">
                     <span className="font-display text-3xl font-bold tabular-nums text-[#3948B3]">
                       {selectedEntry.code}
                     </span>
+                    <ReadingVoiceButton
+                      readingKey={`wheel-${selectedEntry.code}`}
+                      idleLabel="ฟังเสียงอ่านคำทำนาย"
+                      getSpeechText={() =>
+                        [
+                          `คำทำนายเลขศาสตร์ หมายเลข ${selectedEntry.code} ${selectedEntry.title}`,
+                          `หัวใจพลังเลขคือ ${selectedEntry.keyword}`,
+                          `ภาพรวมและการงาน ... ${selectedEntry.overviewAndWork}`,
+                          `ด้านการเงิน ... ${selectedEntry.finance}`,
+                          `ด้านความรัก ... ${selectedEntry.love}`,
+                          `ด้านสุขภาพ ... ${selectedEntry.health}`,
+                        ].join(' ... ')
+                      }
+                    />
                   </div>
                 </div>
 

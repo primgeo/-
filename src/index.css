@@ -243,28 +243,56 @@
   scrollbar-width: none;
 }
 
-/* Subtle Ambient Twinkling Stars Across App (GPU-only, zero layout shift) */
+/* Luminous Shimmering & Gleaming Stars Across App (GPU-only, zero layout shift) */
 @keyframes ambientStarTwinkle {
   0%,
   100% {
     opacity: 0;
-    transform: scale(0.45) rotate(0deg);
+    transform: scale(0.4) rotate(0deg);
   }
   18% {
-    opacity: 0.14;
-    transform: scale(0.72) rotate(12deg);
+    opacity: 0.28;
+    transform: scale(0.78) rotate(14deg);
   }
   42% {
-    opacity: 0.78;
-    transform: scale(1.06) rotate(28deg);
+    opacity: 0.96;
+    transform: scale(1.22) rotate(32deg);
   }
-  56% {
-    opacity: 0.3;
-    transform: scale(0.84) rotate(36deg);
+  54% {
+    opacity: 0.55;
+    transform: scale(0.92) rotate(40deg);
   }
-  74% {
+  66% {
+    opacity: 0.9;
+    transform: scale(1.12) rotate(52deg);
+  }
+  84% {
     opacity: 0;
-    transform: scale(0.45) rotate(45deg);
+    transform: scale(0.42) rotate(68deg);
+  }
+}
+
+@keyframes ambientGlintShimmer {
+  0%,
+  100% {
+    opacity: 0;
+    transform: scale(0.32) rotate(0deg);
+  }
+  25% {
+    opacity: 0.45;
+    transform: scale(0.88) rotate(22deg);
+  }
+  48% {
+    opacity: 1;
+    transform: scale(1.32) rotate(45deg);
+  }
+  68% {
+    opacity: 0.35;
+    transform: scale(0.82) rotate(68deg);
+  }
+  88% {
+    opacity: 0;
+    transform: scale(0.32) rotate(90deg);
   }
 }
 
@@ -272,15 +300,23 @@
   0%,
   100% {
     opacity: 0;
-    transform: scale(0.5);
+    transform: scale(0.45);
   }
-  35% {
-    opacity: 0.62;
+  30% {
+    opacity: 0.85;
+    transform: scale(1.25);
+  }
+  55% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+  75% {
+    opacity: 0.72;
     transform: scale(1.1);
   }
-  65% {
+  92% {
     opacity: 0;
-    transform: scale(0.5);
+    transform: scale(0.45);
   }
 }
 
@@ -294,6 +330,16 @@
   animation-iteration-count: infinite;
 }
 
+.ambient-star-glint {
+  position: absolute;
+  display: block;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation-name: ambientGlintShimmer;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+}
+
 .ambient-star-dot {
   position: absolute;
   display: block;
@@ -302,6 +348,75 @@
   animation-name: ambientDotTwinkle;
   animation-timing-function: ease-in-out;
   animation-iteration-count: infinite;
+}
+
+/* Interactive Siem Si Cylinder Shake & Stick Animations */
+@keyframes siemsiCylinderShake {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  15% {
+    transform: translate3d(-8px, -10px, 0) rotate(-13deg);
+  }
+  32% {
+    transform: translate3d(7px, -4px, 0) rotate(11deg);
+  }
+  50% {
+    transform: translate3d(-9px, -13px, 0) rotate(-15deg);
+  }
+  68% {
+    transform: translate3d(8px, -6px, 0) rotate(13deg);
+  }
+  84% {
+    transform: translate3d(-5px, -11px, 0) rotate(-9deg);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+
+@keyframes siemsiStickRattle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  30% {
+    transform: translate3d(0, -14px, 0);
+  }
+  60% {
+    transform: translate3d(0, -4px, 0);
+  }
+  82% {
+    transform: translate3d(0, -11px, 0);
+  }
+}
+
+@keyframes siemsiStickRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.88);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -6px, 0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-siemsi-shake {
+  animation: siemsiCylinderShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) infinite;
+  transform-origin: 50% 82%;
+}
+
+.animate-siemsi-rattle {
+  animation: siemsiStickRattle 0.28s ease-in-out infinite;
+}
+
+.animate-siemsi-rise {
+  animation: siemsiStickRise 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Smooth GPU-only overlay animations for SmartGuideOverlay */
@@ -345,13 +460,18 @@
   .animate-shuffle-rl-delayed,
   .animate-shuffle-center,
   .animate-spread-pop,
+  .animate-siemsi-shake,
+  .animate-siemsi-rattle,
+  .animate-siemsi-rise,
   .animate-welcome-expand,
   .animate-nudge-rise,
   .ambient-star-sparkle,
+  .ambient-star-glint,
   .ambient-star-dot {
     animation: none;
   }
   .ambient-star-sparkle,
+  .ambient-star-glint,
   .ambient-star-dot {
     opacity: 0;
   }

@@ -2,10 +2,20 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowRight,
   BookOpen,
+  CalendarHeart,
+  ChevronLeft,
+  ChevronRight,
   Crown,
+  Disc3,
+  HeartHandshake,
+  Layers,
+  LayoutGrid,
   MessageSquareHeart,
   Minimize2,
+  ScrollText,
   Share2,
+  Sparkles,
+  Wand2,
   X,
 } from 'lucide-react';
 import { BRAND_ASSETS } from '../data/assets';
@@ -23,9 +33,11 @@ interface SmartGuideOverlayProps {
   shareMissionCompleted: boolean;
   reviewMissionCompleted: boolean;
   hasCompletedReading: boolean;
+  completedReadingCount: number;
   visibleSections: {
     wheel: boolean;
     singleCard: boolean;
+    threeCards?: boolean;
     privateReading: boolean;
     missions: boolean;
     ebooks: boolean;
@@ -56,13 +68,25 @@ interface GentleNudgeItem {
 }
 
 const WELCOME_SEEN_SESSION_KEY = 'jitdermtae_welcome_guide_seen_v2';
+const POST_READING_SEEN_SESSION_KEY = 'jitdermtae_post_reading_coaching_seen_v1';
 const FOCUS_SECTIONS = new Set(['wheel', 'single-card', 'three-cards']);
 const WELCOME_SHOW_DELAY_MS = 900;
 const WELCOME_AUTO_SHRINK_MS = 9000;
+const POST_READING_DELAY_MS = 3200;
 const IDLE_TRIGGER_MS = 16000;
 const NUDGE_COOLDOWN_MS = 90000;
 const NUDGE_AUTO_HIDE_MS = 14000;
 const MAX_NUDGES_PER_SESSION = 3;
+
+interface SideNavRailItem {
+  id: string;
+  label: string;
+  shortLabel?: string;
+  group: 'free-reading' | 'main';
+  gradientClass: string;
+  ringClass: string;
+  icon: React.ReactNode;
+}
 
 function isTypingInFormField(): boolean {
   if (typeof document === 'undefined') return false;
@@ -236,21 +260,31 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
   shareMissionCompleted,
   reviewMissionCompleted,
   hasCompletedReading,
+  completedReadingCount,
   visibleSections,
   onNavigate,
   onCompleteMission,
   onOpenShareQuote,
 }) => {
-  // 'hidden' (initial delay) -> 'welcome' (free-hook center spotlight) -> 'shrinking' -> 'docked' (clear floating icon)
+  // 'hidden' (initial delay) -> 'welcome' (free-hook center spotlight) -> 'shrinking' -> 'docked' (vivid vertical side rail)
   const [stage, setStage] = useState<'hidden' | 'welcome' | 'shrinking' | 'docked'>('hidden');
   const [activeNudgeId, setActiveNudgeId] = useState<GuideNudgeId | null>(null);
   const [dismissedNudges, setDismissedNudges] = useState<GuideNudgeId[]>([]);
   const [nudgeCount, setNudgeCount] = useState(0);
+  const [isPostReadingOpen, setIsPostReadingOpen] = useState(false);
+  const [isRailExpanded, setIsRailExpanded] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return window.innerWidth >= 1180;
+  });
 
   const lastActivityRef = useRef<number>(Date.now());
   const lastNudgeClosedAtRef = useRef<number>(0);
   const welcomeShrinkTimerRef = useRef<number | null>(null);
   const nudgeAutoHideTimerRef = useRef<number | null>(null);
+  const postReadingTimerRef = useRef<number | null>(null);
+  const prevReadingCountRef = useRef<number>(completedReadingCount);
+  const isAnyModalOpenRef = useRef<boolean>(isAnyModalOpen);
+  isAnyModalOpenRef.current = isAnyModalOpen;
 
   const resolvedLogo = logoUrl || BRAND_ASSETS.logoEmblem;
 
@@ -317,24 +351,75 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
     return () => clearWelcomeTimer();
   }, [stage, shrinkWelcomeToCorner]);
 
-  // Close welcome popup on Escape key
+  // Close welcome or post-reading popup on Escape key
   useEffect(() => {
-    if (stage !== 'welcome') return;
+    if (stage !== 'welcome' && !isPostReadingOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') shrinkWelcomeToCorner();
+      if (e.key === 'Escape') {
+        if (isPostReadingOpen) {
+          setIsPostReadingOpen(false);
+        } else if (stage === 'welcome') {
+          shrinkWelcomeToCorner();
+        }
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stage, shrinkWelcomeToCorner]);
+  }, [stage, isPostReadingOpen, shrinkWelcomeToCorner]);
+
+  // Trigger Post-Free-Reading Popup (Private Reading + Coaching / Unlocking Blocks) once per session after a reading completes
+  useEffect(() => {
+    if (completedReadingCount <= prevReadingCountRef.current) {
+      prevReadingCountRef.current = completedReadingCount;
+      return;
+    }
+    prevReadingCountRef.current = completedReadingCount;
+
+    let alreadyShown = false;
+    try {
+      alreadyShown = sessionStorage.getItem(POST_READING_SEEN_SESSION_KEY) === '1';
+    } catch {
+      alreadyShown = false;
+    }
+    if (alreadyShown) return;
+
+    if (postReadingTimerRef.current !== null) {
+      window.clearTimeout(postReadingTimerRef.current);
+    }
+
+    postReadingTimerRef.current = window.setTimeout(() => {
+      if (isAnyModalOpenRef.current) return;
+      try {
+        sessionStorage.setItem(POST_READING_SEEN_SESSION_KEY, '1');
+      } catch {
+        // Ignore storage errors
+      }
+      setActiveNudgeId(null);
+      setIsPostReadingOpen(true);
+    }, POST_READING_DELAY_MS);
+  }, [completedReadingCount]);
+
+  useEffect(() => {
+    return () => {
+      if (postReadingTimerRef.current !== null) {
+        window.clearTimeout(postReadingTimerRef.current);
+      }
+    };
+  }, []);
 
   // Immediately clear any gentle nudge if user enters a focus section or opens a modal
   useEffect(() => {
-    if (isAnyModalOpen || FOCUS_SECTIONS.has(activeSection) || stage === 'welcome') {
+    if (
+      isAnyModalOpen ||
+      isPostReadingOpen ||
+      FOCUS_SECTIONS.has(activeSection) ||
+      stage === 'welcome'
+    ) {
       if (activeNudgeId !== null) {
         setActiveNudgeId(null);
       }
     }
-  }, [isAnyModalOpen, activeSection, stage, activeNudgeId]);
+  }, [isAnyModalOpen, isPostReadingOpen, activeSection, stage, activeNudgeId]);
 
   // Track user interactions to detect quiet decision pauses accurately
   useEffect(() => {
@@ -483,6 +568,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
     const intervalId = window.setInterval(() => {
       if (
         isAnyModalOpen ||
+        isPostReadingOpen ||
         FOCUS_SECTIONS.has(activeSection) ||
         isTypingInFormField() ||
         availableNudges.length === 0
@@ -505,7 +591,15 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
     }, 2500);
 
     return () => window.clearInterval(intervalId);
-  }, [stage, activeNudgeId, nudgeCount, isAnyModalOpen, activeSection, availableNudges]);
+  }, [
+    stage,
+    activeNudgeId,
+    nudgeCount,
+    isAnyModalOpen,
+    isPostReadingOpen,
+    activeSection,
+    availableNudges,
+  ]);
 
   // Auto-hide gentle nudge after 14s if user doesn't interact
   useEffect(() => {
@@ -544,6 +638,105 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
     shrinkWelcomeToCorner();
     onNavigate(sectionId);
   };
+
+  const handlePostReadingNavigate = (sectionId: string) => {
+    setIsPostReadingOpen(false);
+    onNavigate(sectionId);
+  };
+
+  const sideRailItems = useMemo<SideNavRailItem[]>(() => {
+    const items: SideNavRailItem[] = [];
+
+    if (visibleSections.wheel) {
+      items.push({
+        id: 'wheel',
+        label: 'วงล้อฟรี',
+        group: 'free-reading',
+        gradientClass: 'from-[#6D28D9] to-[#4C1D95]',
+        ringClass: 'ring-[#DDD6FE]',
+        icon: <Disc3 className="h-4 w-4 shrink-0" />,
+      });
+    }
+    if (visibleSections.singleCard) {
+      items.push({
+        id: 'single-card',
+        label: 'ไพ่ 1 ใบ',
+        group: 'free-reading',
+        gradientClass: 'from-[#C026D3] to-[#86198F]',
+        ringClass: 'ring-[#F5D0FE]',
+        icon: <Layers className="h-4 w-4 shrink-0" />,
+      });
+    }
+    if (visibleSections.threeCards !== false) {
+      items.push({
+        id: 'three-cards',
+        label: 'ไพ่ 3 ใบ',
+        group: 'free-reading',
+        gradientClass: 'from-[#2563EB] to-[#1E3A8A]',
+        ringClass: 'ring-[#BFDBFE]',
+        icon: <LayoutGrid className="h-4 w-4 shrink-0" />,
+      });
+    }
+    if (visibleSections.missions) {
+      items.push({
+        id: 'points-rules',
+        label: 'กติกา',
+        group: 'main',
+        gradientClass: 'from-[#D97706] to-[#9A3412]',
+        ringClass: 'ring-[#FDE68A]',
+        icon: <ScrollText className="h-4 w-4 shrink-0" />,
+      });
+    }
+    items.push({
+      id: 'knowledge-guide',
+      label: 'คลังความรู้ 2027',
+      group: 'main',
+      gradientClass: 'from-[#0D9488] to-[#115E59]',
+      ringClass: 'ring-[#99F6E4]',
+      icon: <BookOpen className="h-4 w-4 shrink-0" />,
+    });
+    items.push({
+      id: 'mind-programming',
+      label: 'เซียมซีจิตเดิมแท้',
+      group: 'main',
+      gradientClass: 'from-[#E11D48] to-[#9F1239]',
+      ringClass: 'ring-[#FECDD3]',
+      icon: <Wand2 className="h-4 w-4 shrink-0" />,
+    });
+    if (visibleSections.membership) {
+      items.push({
+        id: 'membership',
+        label: 'สมาชิก',
+        group: 'main',
+        gradientClass: 'from-[#7C3AED] to-[#4338CA]',
+        ringClass: 'ring-[#DDD6FE]',
+        icon: <Crown className="h-4 w-4 shrink-0" />,
+      });
+    }
+    items.push({
+      id: 'coaching-courses',
+      label: 'คอร์สโค้ชชิ่ง',
+      group: 'main',
+      gradientClass: 'from-[#A21CAF] to-[#6B21A8]',
+      ringClass: 'ring-[#F5D0FE]',
+      icon: <HeartHandshake className="h-4 w-4 shrink-0" />,
+    });
+    if (visibleSections.privateReading) {
+      items.push({
+        id: 'private-reading',
+        label: 'ดูดวงส่วนตัว',
+        group: 'main',
+        gradientClass: 'from-[#0284C7] to-[#0E7490]',
+        ringClass: 'ring-[#BAE6FD]',
+        icon: <CalendarHeart className="h-4 w-4 shrink-0" />,
+      });
+    }
+
+    return items;
+  }, [visibleSections]);
+
+  const freeReadingRailItems = sideRailItems.filter((item) => item.group === 'free-reading');
+  const mainRailItems = sideRailItems.filter((item) => item.group === 'main');
 
   const secondaryShortcuts = [
     visibleSections.singleCard && {
@@ -696,12 +889,154 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
         </div>
       )}
 
-      {/* Stage 2: Gentle Context-Aware Idle Reminder Card (Bottom-Right, Polite & Clear) */}
-      {stage === 'docked' && activeNudge && !isAnyModalOpen && (
+      {/* Stage 1.5: Post-Free-Reading Transformation Popup (Private Reading + Coaching / Unlocking Blocks) */}
+      {isPostReadingOpen && !isAnyModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="แนะนำขั้นตอนถัดไปหลังดูดวงฟรี ดูดวงส่วนตัว หรือ ปลดล็อกปมปัญหา"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsPostReadingOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#18103D]/55 p-4 backdrop-blur-[2px]"
+        >
+          <div className="animate-welcome-expand w-full max-w-[540px] overflow-hidden rounded-2xl border-2 border-[#D4C7F4] bg-white shadow-2xl">
+            <div className="bg-gradient-to-r from-[#241457] via-[#6B1E9C] to-[#0E6A78] px-5 pt-5 pb-5 text-white sm:px-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-[#FFE89E]">
+                    <Sparkles className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="text-[11px] font-extrabold tracking-wide text-[#FFE89E] sm:text-xs">
+                      ก้าวต่อไปหลังดูดวงฟรี · {brandThai}
+                    </p>
+                    <h2 className="mt-0.5 font-display text-lg font-extrabold leading-snug text-white sm:text-xl">
+                      อยากเจาะลึกดวงส่วนตัว หรือปลดล็อกปมในใจไหมคะ?
+                    </h2>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsPostReadingOpen(false)}
+                  aria-label="ปิดหน้าต่างแนะนำบริการ"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15 text-white transition-colors hover:bg-white/25"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <p className="mt-2.5 text-xs font-medium leading-relaxed text-[#EBDEF9] sm:text-sm">
+                หากคำทำนายเมื่อครู่สะท้อนเรื่องที่ค้างคาในใจ คุณสามารถเลือกพูดคุยเจาะลึกแบบส่วนตัว หรือเข้ากระบวนการโค้ชปลดล็อกปมชีวิตกับอาจารย์วนีย์ณัทได้ทันทีค่ะ
+              </p>
+            </div>
+
+            <div className="p-5 sm:p-6">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                {/* Option 1: ดูดวงส่วนตัว */}
+                {visibleSections.privateReading && (
+                  <button
+                    type="button"
+                    onClick={() => handlePostReadingNavigate('private-reading')}
+                    className="group flex flex-col justify-between rounded-2xl border-2 border-[#7ED0D8] bg-gradient-to-b from-[#EDF9FA] to-white p-4 text-left transition-all hover:border-[#0E6A78] hover:shadow-md"
+                  >
+                    <div>
+                      <div className="flex items-center gap-2.5">
+                        <BookingCalendarEmblem className="h-11 w-11 shrink-0" />
+                        <span className="font-display text-base font-extrabold leading-tight text-[#0D4F59]">
+                          ดูดวงส่วนตัว
+                          <span className="block text-xs font-bold text-[#0F6E7A]">
+                            1 ต่อ 1 กับอาจารย์
+                          </span>
+                        </span>
+                      </div>
+                      <p className="mt-2.5 text-xs font-medium leading-relaxed text-[#1A4D56]">
+                        เช็คดวงชะตาเฉพาะบุคคล การงาน การเงิน ความรัก วางแผนทางออกชัดเจน พร้อมเช็คคิวว่างได้ทันที
+                      </p>
+                    </div>
+                    <span className="mt-4 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0284C7] to-[#0F6E7A] px-3 text-xs font-extrabold text-white shadow-xs transition-transform group-hover:scale-[1.01]">
+                      <span>เลือกดูดวงส่วนตัว</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                )}
+
+                {/* Option 2: ปลดล็อกปมปัญหา / คอร์สโค้ชชิ่ง */}
+                <button
+                  type="button"
+                  onClick={() => handlePostReadingNavigate('coaching-courses')}
+                  className="group flex flex-col justify-between rounded-2xl border-2 border-[#D49FE3] bg-gradient-to-b from-[#FDF4FF] to-white p-4 text-left transition-all hover:border-[#7A1FA2] hover:shadow-md"
+                >
+                  <div>
+                    <div className="flex items-center gap-2.5">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#7A1FA2] to-[#C026D3] text-[#FFE89E] shadow-xs">
+                        <HeartHandshake className="h-6 w-6" />
+                      </span>
+                      <span className="font-display text-base font-extrabold leading-tight text-[#4D126E]">
+                        ปลดล็อกปมปัญหา
+                        <span className="block text-xs font-bold text-[#7A1FA2]">
+                          โค้ชชิ่งปรับเปลี่ยนชีวิต
+                        </span>
+                      </span>
+                    </div>
+                    <p className="mt-2.5 text-xs font-medium leading-relaxed text-[#472566]">
+                      เคลียร์ปมในอดีต หยุดวงจรวนลูป เพิ่มพลังรักตัวเอง ด้วยคอร์สรักตัวเอง หลักสูตร 3 Day และ Private Coach 1:1
+                    </p>
+                  </div>
+                  <span className="mt-4 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#7A1FA2] to-[#B028A8] px-3 text-xs font-extrabold text-white shadow-xs transition-transform group-hover:scale-[1.01]">
+                    <span>ดูคอร์สปลดล็อกปม</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+              </div>
+
+              {/* Direct Course Jump Shortcuts */}
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2 border-t border-[#EEE8FA] pt-3.5">
+                <button
+                  type="button"
+                  onClick={() => handlePostReadingNavigate('course-self-love')}
+                  className="rounded-lg border border-[#D49FE3] bg-[#FDF6FF] px-3 py-1.5 text-[11px] font-bold text-[#6E188F] hover:bg-[#F4E1FA]"
+                >
+                  01 คอร์สรักตัวเอง
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePostReadingNavigate('course-three-day')}
+                  className="rounded-lg border border-[#B9A7EA] bg-[#F5F1FF] px-3 py-1.5 text-[11px] font-bold text-[#3B1578] hover:bg-[#E9E0FF]"
+                >
+                  02 หลักสูตร 3 Day
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePostReadingNavigate('course-private-coach')}
+                  className="rounded-lg border border-[#8AD3DC] bg-[#EDF9FA] px-3 py-1.5 text-[11px] font-bold text-[#0F5963] hover:bg-[#DAF3F6]"
+                >
+                  03 Private Coach 1:1
+                </button>
+              </div>
+
+              <div className="mt-3 text-center">
+                <button
+                  type="button"
+                  onClick={() => setIsPostReadingOpen(false)}
+                  className="inline-flex h-8 items-center px-3 text-xs font-semibold text-[#685E94] hover:text-[#1F1947]"
+                >
+                  อ่านผลคำทำนายต่อก่อน
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Stage 2: Gentle Context-Aware Idle Reminder Card (Shifted left of vertical side rail) */}
+      {stage === 'docked' && activeNudge && !isAnyModalOpen && !isPostReadingOpen && (
         <aside
           role="status"
           aria-live="polite"
-          className="animate-nudge-rise fixed right-4 bottom-5 z-40 w-[calc(100vw-2rem)] max-w-[370px] rounded-2xl border border-[#D8D4F0] bg-white/96 p-3.5 shadow-xl backdrop-blur-md"
+          className={`animate-nudge-rise fixed bottom-5 z-40 w-[calc(100vw-5rem)] max-w-[350px] rounded-2xl border border-[#D8D4F0] bg-white/96 p-3.5 shadow-xl backdrop-blur-md transition-all ${
+            isRailExpanded ? 'right-4 sm:right-[184px]' : 'right-[64px] sm:right-[74px]'
+          }`}
         >
           <div className="flex items-start gap-3">
             {activeNudge.renderIcon()}
@@ -748,24 +1083,111 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
         </aside>
       )}
 
-      {/* Unmistakable Docked Floating Corner Button (Fortune Wheel Icon + Clear Bold Label) */}
-      {stage === 'docked' && !activeNudge && !isAnyModalOpen && (
-        <button
-          type="button"
-          onClick={() => setStage('welcome')}
-          aria-label="ดูดวงฟรี รับเลขมงคลประจำวัน และเปิดไพ่จิตเดิมแท้"
-          className="prism-dark-surface fixed right-4 bottom-5 z-40 inline-flex h-13 items-center gap-2.5 rounded-full border-2 border-[#FCE8A6] pl-2 pr-4 text-white shadow-xl transition-transform duration-150 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4]"
+      {/* Stage 3: Vivid Vertical Side Quick-Nav Dock Rail (Right Edge, Color-Coded with Clear Icons & Labels) */}
+      {stage === 'docked' && !isAnyModalOpen && !isPostReadingOpen && (
+        <nav
+          aria-label="แถบทางลัดเมนูหลักจิตเดิมแท้"
+          className={`fixed right-1.5 top-1/2 z-40 -translate-y-1/2 transition-all duration-200 sm:right-2.5 ${
+            isRailExpanded ? 'w-[154px] sm:w-[164px]' : 'w-[48px]'
+          }`}
         >
-          <FortuneWheelEmblem className="h-9 w-9 shrink-0" />
-          <span className="flex flex-col items-start text-left leading-tight">
-            <span className="font-display text-sm font-bold text-[#FCE8A6] whitespace-nowrap">
-              ดูดวงฟรี
-            </span>
-            <span className="text-[11px] font-medium text-white/90 whitespace-nowrap">
-              เลขมงคล · ไพ่
-            </span>
-          </span>
-        </button>
+          <div className="flex max-h-[86vh] flex-col overflow-y-auto rounded-2xl border-2 border-[#D2C6F2] bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(31,20,78,0.20)] backdrop-blur-md">
+            {/* Rail Header & Expand/Collapse Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsRailExpanded((prev) => !prev)}
+              aria-label={isRailExpanded ? 'ย่อแถบทางลัดเป็นไอคอน' : 'ขยายแถบทางลัดแสดงชื่อเมนู'}
+              title={isRailExpanded ? 'ย่อเป็นแถบไอคอน' : 'ขยายดูชื่อเมนูทั้งหมด'}
+              className={`mb-1.5 flex items-center rounded-xl bg-gradient-to-r from-[#241457] via-[#4C1D95] to-[#0F6E7A] text-white transition-colors hover:opacity-95 ${
+                isRailExpanded
+                  ? 'justify-between px-2.5 py-1.5'
+                  : 'h-8 w-full justify-center'
+              }`}
+            >
+              {isRailExpanded ? (
+                <>
+                  <span className="text-[11px] font-extrabold tracking-wide text-[#FFE89E] whitespace-nowrap">
+                    ทางลัดเมนู
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#FFE89E]" />
+                </>
+              ) : (
+                <ChevronLeft className="h-4 w-4 text-[#FFE89E]" />
+              )}
+            </button>
+
+            {/* Group 1: ดูดวงฟรี (วงล้อ / ไพ่ 1 ใบ / ไพ่ 3 ใบ) */}
+            {freeReadingRailItems.length > 0 && (
+              <div className="mb-1.5 rounded-xl border border-[#DFD4F8] bg-[#F7F3FF] p-1">
+                {isRailExpanded && (
+                  <p className="px-1.5 pb-1 text-[10px] font-extrabold tracking-wide text-[#5B21B6]">
+                    ดูดวงฟรี
+                  </p>
+                )}
+                <div className="flex flex-col gap-1">
+                  {freeReadingRailItems.map((item) => {
+                    const isActive = activeSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onNavigate(item.id)}
+                        title={item.label}
+                        aria-label={`ไปที่ ${item.label}`}
+                        className={`group flex items-center rounded-lg bg-gradient-to-r ${item.gradientClass} text-white shadow-xs transition-all duration-150 hover:scale-[1.02] hover:brightness-110 ${
+                          isRailExpanded
+                            ? 'h-8 w-full gap-2 px-2 text-left'
+                            : 'h-8 w-full justify-center'
+                        } ${isActive ? `ring-2 ${item.ringClass} ring-offset-1` : ''}`}
+                      >
+                        <span className="flex shrink-0 items-center justify-center text-[#FFE89E]">
+                          {item.icon}
+                        </span>
+                        {isRailExpanded && (
+                          <span className="truncate font-display text-[11px] font-extrabold tracking-tight text-white">
+                            {item.label}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Group 2: กติกา · คลังความรู้ 2027 · เซียมซี · สมาชิก · คอร์สโค้ชชิ่ง · ดูดวงส่วนตัว */}
+            <div className="flex flex-col gap-1">
+              {mainRailItems.map((item) => {
+                const isActive =
+                  activeSection === item.id ||
+                  (item.id === 'points-rules' && activeSection === 'missions');
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onNavigate(item.id)}
+                    title={item.label}
+                    aria-label={`ไปที่ ${item.label}`}
+                    className={`group flex items-center rounded-xl bg-gradient-to-r ${item.gradientClass} text-white shadow-xs transition-all duration-150 hover:scale-[1.02] hover:brightness-110 ${
+                      isRailExpanded
+                        ? 'h-9 w-full gap-2 px-2.5 text-left'
+                        : 'h-9 w-full justify-center'
+                    } ${isActive ? `ring-2 ${item.ringClass} ring-offset-1` : ''}`}
+                  >
+                    <span className="flex shrink-0 items-center justify-center text-[#FFF3C4]">
+                      {item.icon}
+                    </span>
+                    {isRailExpanded && (
+                      <span className="truncate font-display text-[11.5px] font-extrabold tracking-tight text-white">
+                        {item.label}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </nav>
       )}
     </>
   );

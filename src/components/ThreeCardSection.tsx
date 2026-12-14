@@ -26,6 +26,7 @@ import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
 import { playCardFlipReveal, playCardShuffleRiffle } from '../services/soundEffects';
 import { MembershipTier, OracleCard, ThreeCardCategory } from '../types/jitdermtae';
 import { DeckPhase, FlippingOracleCard, OracleDeckStage } from './OracleDeckStage';
+import { ReadingVoiceButton } from './ReadingVoiceButton';
 
 interface ThreeCardSectionProps {
   /** STRICT ISOLATION: receives ONLY Oracle Cards 1–99 */
@@ -738,14 +739,29 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleResetDeck}
-                  className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#CFC9EC] bg-white px-4 text-xs font-semibold text-[#382F70] transition-colors hover:border-[#2E98A6] hover:bg-[#EAF8FA] whitespace-nowrap shrink-0"
-                >
-                  <RotateCcw className="h-3.5 w-3.5 text-[#2E98A6]" />
-                  <span>ล้างกระดานและสับใหม่</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <ReadingVoiceButton
+                    readingKey={`three-${drawnCards[0].id}-${drawnCards[1].id}-${drawnCards[2].id}-${readingField}`}
+                    idleLabel="ฟังเสียงอ่านสรุป 3 ใบ"
+                    getSpeechText={() =>
+                      [
+                        `บทสรุปคำทำนายไพ่จิตเดิมแท้ 3 ใบ ใน${activeCategoryMeta.label} เรื่อง ${topicHeadingLabel}`,
+                        `ใบที่ 1 ช่วงอดีต ไพ่ ${drawnCards[0].thaiName} ... ${getCardReadingByCategory(drawnCards[0], readingField)}`,
+                        `ใบที่ 2 ช่วงปัจจุบัน ไพ่ ${drawnCards[1].thaiName} ... ${getCardReadingByCategory(drawnCards[1], readingField)}`,
+                        `ใบที่ 3 ช่วงอนาคต ไพ่ ${drawnCards[2].thaiName} ... ${getCardReadingByCategory(drawnCards[2], readingField)}`,
+                        `แนวทางปฏิบัติจากจิตเดิมแท้ ... บทเรียนจากอดีต ${drawnCards[0].readings.advice} ... การวางใจในปัจจุบัน ${drawnCards[1].readings.advice} ... และทิศทางสู่อนาคต ${drawnCards[2].readings.advice}`,
+                      ].join(' ... ')
+                    }
+                  />
+                  <button
+                    type="button"
+                    onClick={handleResetDeck}
+                    className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#CFC9EC] bg-white px-4 text-xs font-semibold text-[#382F70] transition-colors hover:border-[#2E98A6] hover:bg-[#EAF8FA] whitespace-nowrap shrink-0"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5 text-[#2E98A6]" />
+                    <span>ล้างกระดานและสับใหม่</span>
+                  </button>
+                </div>
               </div>
 
               <div className="mt-5 space-y-4 text-sm leading-relaxed text-[#2A2352]">

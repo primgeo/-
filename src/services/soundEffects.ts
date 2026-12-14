@@ -332,3 +332,120 @@ export function playCardFlipReveal(slotIndex = 0): void {
     // Graceful no-op
   }
 }
+
+/**
+ * Realistic hollow bamboo Siem Si cylinder shaking rattle (multiple wooden sticks clacking inside).
+ */
+export function playSiemSiShakeRattle(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const noiseBuffer = getNoiseBuffer(ctx);
+    const knockCount = 4 + Math.floor(Math.random() * 3);
+
+    for (let i = 0; i < knockCount; i++) {
+      const t = now + i * 0.042 + Math.random() * 0.014;
+
+      // 1) Woody bamboo stick click (bandpass resonant oscillator)
+      const osc = ctx.createOscillator();
+      const oscFilter = ctx.createBiquadFilter();
+      const oscGain = ctx.createGain();
+
+      const woodPitch = 620 + Math.random() * 580;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(woodPitch, t);
+      osc.frequency.exponentialRampToValueAtTime(woodPitch * 0.48, t + 0.032);
+
+      oscFilter.type = 'bandpass';
+      oscFilter.frequency.setValueAtTime(woodPitch * 1.35, t);
+      oscFilter.Q.setValueAtTime(3.6, t);
+
+      const peakVol = 0.095 + Math.random() * 0.055;
+      oscGain.gain.setValueAtTime(0.0001, t);
+      oscGain.gain.linearRampToValueAtTime(peakVol, t + 0.003);
+      oscGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.038);
+
+      osc.connect(oscFilter);
+      oscFilter.connect(oscGain);
+      oscGain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.042);
+
+      // 2) Short wooden friction / hollow cylinder body rustle
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const nFilter = ctx.createBiquadFilter();
+      nFilter.type = 'bandpass';
+      nFilter.frequency.setValueAtTime(1100 + Math.random() * 900, t);
+      nFilter.Q.setValueAtTime(2.4, t);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.0001, t);
+      nGain.gain.linearRampToValueAtTime(0.065, t + 0.004);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.028);
+
+      src.connect(nFilter);
+      nFilter.connect(nGain);
+      nGain.connect(ctx.destination);
+      src.start(t, Math.random() * 0.25, 0.035);
+    }
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Distinct bamboo stick landing click + luminous crystal chime when stopping the Siem Si shake.
+ */
+export function playSiemSiStickDrop(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+
+    // 1) Two crisp wooden stick taps as the sticks pop out
+    [0, 0.075].forEach((offset, idx) => {
+      const t = now + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const f = idx === 0 ? 940 : 1120;
+      osc.frequency.setValueAtTime(f, t);
+      osc.frequency.exponentialRampToValueAtTime(f * 0.42, t + 0.045);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.14 : 0.11, t + 0.004);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.052);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.058);
+    });
+
+    // 2) Warm luminous crystal chord
+    const notes = [587.33, 739.99, 880.0, 1174.66]; // D5 - F#5 - A5 - D6 uplifting triad
+    notes.forEach((freq, idx) => {
+      const t = now + 0.14 + idx * 0.045;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.095 : 0.06, t + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.72);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.76);
+    });
+  } catch {
+    // Graceful no-op
+  }
+}
+

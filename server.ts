@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { GoogleGenAI } from '@google/genai';
 import crypto from 'crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
@@ -15,6 +16,19 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 const DATA_DIR = path.resolve(__dirname, 'data');
 const STORE_FILE = path.resolve(DATA_DIR, 'jitdermtae-store.json');
 const SHARE_CARDS_DIR = path.resolve(DATA_DIR, 'share-cards');
+const TTS_CACHE_DIR = path.resolve(DATA_DIR, 'tts-cache');
+const TEACHER_LIFETIME_PHONE = '0858363555';
+
+// Dedicated v1beta client for Gemini 3.8 TTS (speechMetadata & speechConfig require v1beta)
+const ttsAi = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  apiVersion: 'v1beta',
+  httpOptions: {
+    headers: {
+      'User-Agent': 'aistudio-build',
+    },
+  },
+});
 
 type TierId = 'free' | 'basic' | 'vip-monthly' | 'vip-yearly' | 'vip-lifetime';
 
@@ -212,6 +226,14 @@ interface StoredSiteStats {
   updatedAt: string;
 }
 
+interface StoredMindProgrammingOverride {
+  keyword?: string;
+  reflectionText?: string;
+  affirmationText?: string;
+  todayAction?: string;
+  updatedAt: string;
+}
+
 interface ServerStoreData {
   adminAuthHash?: {
     salt: string;
@@ -223,6 +245,7 @@ interface ServerStoreData {
   siteStats?: StoredSiteStats;
   ebookLinks: Record<string, string>;
   bookingSchedule: StoredBookingSchedule;
+  mindProgrammingOverrides?: Record<string, StoredMindProgrammingOverride>;
   orders: StoredOrder[];
   bookings: StoredBooking[];
   members: StoredMember[];
@@ -598,6 +621,76 @@ function normalizeSiteStats(raw: unknown): StoredSiteStats {
   };
 }
 
+function normalizeMindProgrammingOverrides(
+  raw: unknown,
+): Record<string, StoredMindProgrammingOverride> {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: Record<string, StoredMindProgrammingOverride> = {};
+  for (const [key, val] of Object.entries(raw as Record<string, unknown>)) {
+    const id = Number(key);
+    if (!Number.isInteger(id) || id < 1 || id > 99 || !val || typeof val !== 'object') continue;
+    const item = val as Partial<StoredMindProgrammingOverride>;
+    const entry: StoredMindProgrammingOverride = {
+      updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : new Date().toISOString(),
+    };
+    if (typeof item.keyword === 'string' && item.keyword.trim()) {
+      entry.keyword = item.keyword.trim().slice(0, 120);
+    }
+    if (typeof item.reflectionText === 'string' && item.reflectionText.trim()) {
+      entry.reflectionText = item.reflectionText.trim().slice(0, 1500);
+    }
+    if (typeof item.affirmationText === 'string' && item.affirmationText.trim()) {
+      entry.affirmationText = item.affirmationText.trim().slice(0, 1500);
+    }
+    if (typeof item.todayAction === 'string' && item.todayAction.trim()) {
+      entry.todayAction = item.todayAction.trim().slice(0, 1000);
+    }
+    if (entry.keyword || entry.reflectionText || entry.affirmationText || entry.todayAction) {
+      result[String(id)] = entry;
+    }
+  }
+  return result;
+}
+
+function ensureTeacherLifetimeMember(store: ServerStoreData): boolean {
+  let changed = false;
+  const teacherNorm = normalizeContactIdentifier(TEACHER_LIFETIME_PHONE);
+  const existing = store.members.find(
+    (m) => normalizeContactIdentifier(m.contactChannel) === teacherNorm,
+  );
+  if (existing) {
+    if (existing.tierId !== 'vip-lifetime') {
+      existing.tierId = 'vip-lifetime';
+      changed = true;
+    }
+    if (!existing.referralCode) {
+      existing.referralCode = generateUniqueReferralCode(store);
+      changed = true;
+    }
+    if (!existing.name || existing.name === TEACHER_LIFETIME_PHONE) {
+      existing.name = 'อาจารย์วนีย์ณัท เจริญพันธ์';
+      changed = true;
+    }
+  } else {
+    store.members.unshift({
+      memberId: 'MEM-TEACHER-0858363555',
+      name: 'อาจารย์วนีย์ณัท เจริญพันธ์',
+      email: '',
+      contactChannel: TEACHER_LIFETIME_PHONE,
+      tierId: 'vip-lifetime',
+      registeredAt: new Date().toISOString(),
+      referralCode: generateUniqueReferralCode(store),
+      referredByCode: null,
+      payoutBankName: 'ธนาคารไทยพาณิชย์ (SCB)',
+      payoutAccountName: 'วนีย์ณัท เจริญพันธ์',
+      payoutAccountNumber: '',
+      notes: 'สิทธิ์ VIP ตลอดชีพของอาจารย์วนีย์ณัท (เบอร์ 0858363555)',
+    });
+    changed = true;
+  }
+  return changed;
+}
+
 function loadStore(): ServerStoreData {
   ensureStorePathConfined(STORE_FILE);
   try {
@@ -611,6 +704,7 @@ function loadStore(): ServerStoreData {
         siteStats: normalizeSiteStats(null),
         ebookLinks: { ...DEFAULT_EBOOK_LINKS },
         bookingSchedule: createDefaultBookingSchedule(),
+        mindProgrammingOverrides: {},
         orders: [],
         bookings: [],
         members: [],
@@ -621,6 +715,7 @@ function loadStore(): ServerStoreData {
         tierWelcomeRewards: [],
         reviews: [...SEED_REVIEWS],
       };
+      ensureTeacherLifetimeMember(initial);
       fs.writeFileSync(STORE_FILE, JSON.stringify(initial, null, 2), 'utf8');
       return initial;
     }
@@ -634,13 +729,14 @@ function loadStore(): ServerStoreData {
         mergedEbookLinks[id] = savedLinks[id].trim();
       }
     }
-    return {
+    const store: ServerStoreData = {
       adminAuthHash: parsed.adminAuthHash,
       publicAppUrl: typeof parsed.publicAppUrl === 'string' ? parsed.publicAppUrl : '',
       lastReferralSeq: Math.max(0, Math.floor(Number(parsed.lastReferralSeq) || 0)),
       siteStats: normalizeSiteStats(parsed.siteStats),
       ebookLinks: mergedEbookLinks,
       bookingSchedule: normalizeBookingSchedule(parsed.bookingSchedule),
+      mindProgrammingOverrides: normalizeMindProgrammingOverrides(parsed.mindProgrammingOverrides),
       orders: Array.isArray(parsed.orders) ? parsed.orders : [],
       bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       members: Array.isArray(parsed.members) ? parsed.members : [],
@@ -655,13 +751,18 @@ function loadStore(): ServerStoreData {
       tierWelcomeRewards: Array.isArray(parsed.tierWelcomeRewards) ? parsed.tierWelcomeRewards : [],
       reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [...SEED_REVIEWS],
     };
+    if (ensureTeacherLifetimeMember(store)) {
+      fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
+    }
+    return store;
   } catch {
-    return {
+    const fallback: ServerStoreData = {
       publicAppUrl: '',
       lastReferralSeq: 0,
       siteStats: normalizeSiteStats(null),
       ebookLinks: { ...DEFAULT_EBOOK_LINKS },
       bookingSchedule: createDefaultBookingSchedule(),
+      mindProgrammingOverrides: {},
       orders: [],
       bookings: [],
       members: [],
@@ -672,6 +773,8 @@ function loadStore(): ServerStoreData {
       tierWelcomeRewards: [],
       reviews: [...SEED_REVIEWS],
     };
+    ensureTeacherLifetimeMember(fallback);
+    return fallback;
   }
 }
 
@@ -3300,6 +3403,153 @@ async function startServer() {
 </body>
 </html>`);
   });
+
+  // --- Mind Programming (99 Cards) Overrides & Server-Side Gemini Thai TTS ---
+  app.get('/api/mind-programming/overrides', (_req, res) => {
+    const store = loadStore();
+    res.json({ overrides: store.mindProgrammingOverrides ?? {} });
+  });
+
+  app.put('/api/admin/mind-programming/cards/:cardId', requireAdmin, (req, res) => {
+    const cardId = Number(req.params.cardId);
+    if (!Number.isInteger(cardId) || cardId < 1 || cardId > 99) {
+      res.status(400).json({ error: 'หมายเลขชุดข้อความไม่ถูกต้อง (ต้องอยู่ระหว่าง 1–99)' });
+      return;
+    }
+
+    const keyword = cleanText(req.body?.keyword, 120);
+    const reflectionText = cleanText(req.body?.reflectionText, 1500);
+    const affirmationText = cleanText(req.body?.affirmationText, 1500);
+    const todayAction = cleanText(req.body?.todayAction, 1000);
+
+    if (!keyword && !reflectionText && !affirmationText && !todayAction) {
+      res.status(400).json({ error: 'กรุณาระบุข้อความอย่างน้อย 1 ช่องก่อนบันทึกค่ะ' });
+      return;
+    }
+
+    const store = loadStore();
+    const overrides = { ...(store.mindProgrammingOverrides ?? {}) };
+    const nextOverride: StoredMindProgrammingOverride = {
+      updatedAt: new Date().toISOString(),
+    };
+    if (keyword) nextOverride.keyword = keyword;
+    if (reflectionText) nextOverride.reflectionText = reflectionText;
+    if (affirmationText) nextOverride.affirmationText = affirmationText;
+    if (todayAction) nextOverride.todayAction = todayAction;
+
+    overrides[String(cardId)] = nextOverride;
+    store.mindProgrammingOverrides = overrides;
+    saveStore(store);
+
+    res.json({ cardId, override: nextOverride, overrides });
+  });
+
+  app.delete('/api/admin/mind-programming/cards/:cardId', requireAdmin, (req, res) => {
+    const cardId = Number(req.params.cardId);
+    if (!Number.isInteger(cardId) || cardId < 1 || cardId > 99) {
+      res.status(400).json({ error: 'หมายเลขชุดข้อความไม่ถูกต้อง (ต้องอยู่ระหว่าง 1–99)' });
+      return;
+    }
+    const store = loadStore();
+    const overrides = { ...(store.mindProgrammingOverrides ?? {}) };
+    delete overrides[String(cardId)];
+    store.mindProgrammingOverrides = overrides;
+    saveStore(store);
+    res.json({ cardId, overrides });
+  });
+
+  const handleThaiTtsRequest = async (req: Request, res: Response) => {
+    const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const cleanedText = rawText.replace(/\s+/g, ' ').slice(0, 2800);
+    if (!cleanedText) {
+      res.status(400).json({ error: 'ไม่พบข้อความสำหรับสร้างเสียงอ่านค่ะ' });
+      return;
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(503).json({
+        error: 'ระบบเสียงอ่านอัตโนมัติบนเซิร์ฟเวอร์ยังไม่พร้อมใช้งาน',
+        fallbackToBrowser: true,
+      });
+      return;
+    }
+
+    try {
+      if (!fs.existsSync(TTS_CACHE_DIR)) {
+        fs.mkdirSync(TTS_CACHE_DIR, { recursive: true });
+      }
+
+      const hash = crypto.createHash('sha256').update(`kore-th-v1:${cleanedText}`).digest('hex');
+      const cacheFile = path.resolve(TTS_CACHE_DIR, `${hash}.wav`);
+      if (!cacheFile.startsWith(TTS_CACHE_DIR + path.sep)) {
+        res.status(400).json({ error: 'Invalid cache path' });
+        return;
+      }
+
+      if (fs.existsSync(cacheFile)) {
+        const cachedWav = fs.readFileSync(cacheFile);
+        res.setHeader('Content-Type', 'audio/wav');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.send(cachedWav);
+        return;
+      }
+
+      const response = await ttsAi.models.generateContent({
+        model: 'gemini-3.8-flash-lite-tts',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: cleanedText,
+                speechMetadata: {
+                  style:
+                    'Warm, calm, reassuring female Thai mindfulness teacher reading aloud clearly with gentle positive energy and natural pauses',
+                },
+              },
+            ],
+          },
+        ],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: 'Kore' },
+            },
+          },
+        },
+      });
+
+      const base64Audio = response.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data;
+      if (!base64Audio) {
+        res.status(502).json({
+          error: 'ไม่สามารถสร้างไฟล์เสียงอ่านได้ในขณะนี้ กรุณาลองใหม่อีกครั้งค่ะ',
+          fallbackToBrowser: true,
+        });
+        return;
+      }
+
+      const wavBuffer = Buffer.from(base64Audio, 'base64');
+      try {
+        fs.writeFileSync(cacheFile, wavBuffer);
+      } catch {
+        // Ignore cache write errors; still serve generated WAV
+      }
+
+      res.setHeader('Content-Type', 'audio/wav');
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(wavBuffer);
+    } catch (err) {
+      console.error('Gemini TTS error:', err);
+      res.status(502).json({
+        error: 'เกิดข้อผิดพลาดในการสร้างเสียงอ่าน กรุณาลองใหม่อีกครั้งค่ะ',
+        fallbackToBrowser: true,
+      });
+    }
+  };
+
+  app.post('/api/tts', handleThaiTtsRequest);
+  app.post('/api/mind-programming/tts', handleThaiTtsRequest);
 
   // --- Vite Dev Middleware or Production Static Files ---
   if (!IS_PROD) {

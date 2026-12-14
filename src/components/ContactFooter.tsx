@@ -232,6 +232,20 @@ export const ContactFooter: React.FC<ContactFooterProps> = ({
               Ebook 24 วิธี
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => onNavigate('coaching-courses')}
+            className="hover:text-[#4C1D95]"
+          >
+            คอร์ส & โค้ชชิ่ง
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('about-teacher')}
+            className="hover:text-[#4C1D95]"
+          >
+            ประวัติอาจารย์
+          </button>
           <span className="text-[#8E7EAD]">© 2026 {siteConfig.brandEn}</span>
         </div>
       </div>
