@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="prismBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#A83BB6" />
+      <stop offset="50%" stop-color="#5846B4" />
+      <stop offset="100%" stop-color="#2E98A6" />
+    </linearGradient>
+    <radialGradient id="innerGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+      <stop offset="55%" stop-color="#E9D8FD" stop-opacity="0.7" />
+      <stop offset="100%" stop-color="#5846B4" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="#FAF8FF" />
+  <circle cx="256" cy="256" r="214" fill="url(#prismBg)" />
+  <circle cx="256" cy="256" r="142" fill="#1F1947" fill-opacity="0.88" stroke="#E9D8FD" stroke-width="6" />
+  <circle cx="256" cy="256" r="110" fill="url(#innerGlow)" />
+  <path d="M256 154 L274 238 L358 256 L274 274 L256 358 L238 274 L154 256 L238 238 Z" fill="#FFFFFF" />
+  <circle cx="256" cy="256" r="22" fill="#5846B4" />
+  <circle cx="256" cy="256" r="10" fill="#FFFFFF" />
+</svg>

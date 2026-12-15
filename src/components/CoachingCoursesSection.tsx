@@ -139,7 +139,7 @@ export const CoachingCoursesSection: React.FC = () => {
                     <span>เรียนเป็นกลุ่ม (4–10 ท่าน)</span>
                   </div>
                   <p className="mt-1 font-display text-2xl font-extrabold text-[#240D48] tabular-nums">
-                    35,000 บาท <span className="text-sm font-semibold text-[#664A88]">/ ต่อครั้ง</span>
+                    45,000 บาท <span className="text-sm font-semibold text-[#664A88]">/ ต่อครั้ง</span>
                   </p>
                   <p className="mt-1 text-xs font-semibold text-[#4F3B6E]">
                     {SELF_LOVE_COURSE.groupSizeLabel}
@@ -155,7 +155,7 @@ export const CoachingCoursesSection: React.FC = () => {
                     <span>เรียนคนเดียว (ส่วนตัว 1 ท่าน)</span>
                   </div>
                   <p className="mt-1 font-display text-2xl font-extrabold text-[#1A1442] tabular-nums">
-                    25,000 บาท <span className="text-sm font-semibold text-[#55508C]">/ ท่าน</span>
+                    29,000 บาท <span className="text-sm font-semibold text-[#55508C]">/ ท่าน</span>
                   </p>
                   <p className="mt-1 text-xs font-medium leading-relaxed text-[#3F3B70]">
                     {SELF_LOVE_COURSE.soloNote}

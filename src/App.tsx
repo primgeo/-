@@ -20,6 +20,7 @@ import { NumerologyWheelSection } from './components/NumerologyWheelSection';
 import { PointsHistoryModal } from './components/PointsHistoryModal';
 import { PointsMissionsSection } from './components/PointsMissionsSection';
 import { PrivateBookingSection } from './components/PrivateBookingSection';
+import { OfflineIndicator } from './components/PWAInstallButton';
 import { ShareQuoteModal } from './components/ShareQuoteModal';
 import {
   ReadingSharePayload,
@@ -1843,6 +1844,8 @@ export default function App() {
         onCompleteMission={handleCompleteMission}
         onOpenShareQuote={() => setIsShareQuoteOpen(true)}
       />
+
+      <OfflineIndicator />
 
       {toastMessage && (
         <div

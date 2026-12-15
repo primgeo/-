@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { BRAND_ASSETS } from '../data/assets';
 import { SiteCustomization } from '../types/jitdermtae';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   siteConfig: SiteCustomization;
@@ -312,8 +313,10 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Right: Quick Points + Cart + Auth */}
+        {/* Right: Quick Install + Points + Cart + Auth */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <PWAInstallButton />
+
           {siteConfig.uiIcons.showPointsInHeader && (
             <button
               type="button"
