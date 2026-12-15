@@ -69,14 +69,16 @@ interface GentleNudgeItem {
 
 const WELCOME_SEEN_SESSION_KEY = 'jitdermtae_welcome_guide_seen_v2';
 const POST_READING_SEEN_SESSION_KEY = 'jitdermtae_post_reading_coaching_seen_v1';
-const FOCUS_SECTIONS = new Set(['wheel', 'single-card', 'three-cards']);
+const FOCUS_SECTIONS = new Set(['wheel', 'single-card', 'three-cards', 'mind-programming']);
 const WELCOME_SHOW_DELAY_MS = 900;
 const WELCOME_AUTO_SHRINK_MS = 9000;
-const POST_READING_DELAY_MS = 3200;
-const IDLE_TRIGGER_MS = 16000;
-const NUDGE_COOLDOWN_MS = 90000;
+const POST_READING_DELAY_MS = 22000;
+const POST_READING_ACTIVE_READ_DEFER_MS = 8000;
+const POST_READING_RECENT_ACTIVITY_WINDOW_MS = 5000;
+const IDLE_TRIGGER_MS = 14000;
+const NUDGE_COOLDOWN_MS = 45000;
 const NUDGE_AUTO_HIDE_MS = 14000;
-const MAX_NUDGES_PER_SESSION = 3;
+const MAX_NUDGES_PER_SESSION = 6;
 
 interface SideNavRailItem {
   id: string;
@@ -387,16 +389,33 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
       window.clearTimeout(postReadingTimerRef.current);
     }
 
-    postReadingTimerRef.current = window.setTimeout(() => {
-      if (isAnyModalOpenRef.current) return;
-      try {
-        sessionStorage.setItem(POST_READING_SEEN_SESSION_KEY, '1');
-      } catch {
-        // Ignore storage errors
-      }
-      setActiveNudgeId(null);
-      setIsPostReadingOpen(true);
-    }, POST_READING_DELAY_MS);
+    const schedulePostReadingOpen = (delayMs: number, deferCount = 0) => {
+      postReadingTimerRef.current = window.setTimeout(() => {
+        if (isAnyModalOpenRef.current) {
+          if (deferCount < 3) {
+            schedulePostReadingOpen(POST_READING_ACTIVE_READ_DEFER_MS, deferCount + 1);
+          }
+          return;
+        }
+
+        // If the user is still actively scrolling/tapping while reading the prediction, wait a bit longer
+        const msSinceLastActivity = Date.now() - lastActivityRef.current;
+        if (msSinceLastActivity < POST_READING_RECENT_ACTIVITY_WINDOW_MS && deferCount < 2) {
+          schedulePostReadingOpen(POST_READING_ACTIVE_READ_DEFER_MS, deferCount + 1);
+          return;
+        }
+
+        try {
+          sessionStorage.setItem(POST_READING_SEEN_SESSION_KEY, '1');
+        } catch {
+          // Ignore storage errors
+        }
+        setActiveNudgeId(null);
+        setIsPostReadingOpen(true);
+      }, delayMs);
+    };
+
+    schedulePostReadingOpen(POST_READING_DELAY_MS);
   }, [completedReadingCount]);
 
   useEffect(() => {
