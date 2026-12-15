@@ -126,6 +126,13 @@ interface StoredMember {
   taxId?: string;
   taxAddress?: string;
   notes: string;
+  pinSalt?: string;
+  pinHash?: string;
+  pinVersion?: number;
+  pinSetAt?: string;
+  pinLockedAt?: string;
+  pinResetRequestedAt?: string;
+  pinLockReason?: string;
 }
 
 interface StoredMembershipPayment {
@@ -1009,6 +1016,116 @@ function clearLoginAttempts(ip: string): void {
   loginAttempts.delete(ip);
 }
 
+// In-memory rate limiter for member 6-digit PIN attempts (5 attempts / 15 minutes per IP + member)
+const memberPinAttempts = new Map<string, { count: number; resetAt: number }>();
+const MAX_MEMBER_PIN_ATTEMPTS = 5;
+const MEMBER_PIN_WINDOW_MS = 15 * 60 * 1000;
+const MEMBER_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+
+function getMemberPinRateKey(ip: string, memberId: string): string {
+  return `${ip}:${memberId}`;
+}
+
+function getMemberPinRemainingAttempts(ip: string, memberId: string): number {
+  const now = Date.now();
+  const entry = memberPinAttempts.get(getMemberPinRateKey(ip, memberId));
+  if (!entry || now > entry.resetAt) return MAX_MEMBER_PIN_ATTEMPTS;
+  return Math.max(0, MAX_MEMBER_PIN_ATTEMPTS - entry.count);
+}
+
+function recordFailedMemberPin(ip: string, memberId: string): number {
+  const now = Date.now();
+  const key = getMemberPinRateKey(ip, memberId);
+  const entry = memberPinAttempts.get(key);
+  if (!entry || now > entry.resetAt) {
+    memberPinAttempts.set(key, { count: 1, resetAt: now + MEMBER_PIN_WINDOW_MS });
+    return MAX_MEMBER_PIN_ATTEMPTS - 1;
+  }
+  entry.count += 1;
+  memberPinAttempts.set(key, entry);
+  return Math.max(0, MAX_MEMBER_PIN_ATTEMPTS - entry.count);
+}
+
+function clearMemberPinAttempts(ip: string, memberId: string): void {
+  memberPinAttempts.delete(getMemberPinRateKey(ip, memberId));
+}
+
+function clearAllPinAttemptsForMember(memberId: string): void {
+  const suffix = `:${memberId}`;
+  for (const key of memberPinAttempts.keys()) {
+    if (key.endsWith(suffix)) {
+      memberPinAttempts.delete(key);
+    }
+  }
+}
+
+function isPinProtectedMember(member: StoredMember): boolean {
+  return member.tierId !== 'free' || Boolean(member.pinHash && member.pinSalt);
+}
+
+function normalizePinCode(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim();
+  return /^\d{6}$/.test(cleaned) ? cleaned : null;
+}
+
+function maskMemberName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return 'สมาชิกจิตเดิมแท้';
+  if (trimmed.length <= 2) return `${trimmed[0]}*`;
+  return `${trimmed.slice(0, 2)}${'•'.repeat(Math.min(4, trimmed.length - 2))}${trimmed.slice(-1)}`;
+}
+
+function issueMemberToken(member: StoredMember): string {
+  const expiresAt = Date.now() + MEMBER_TOKEN_TTL_MS;
+  const payload = Buffer.from(
+    JSON.stringify({
+      role: 'member',
+      memberId: member.memberId,
+      pv: member.pinVersion ?? 0,
+      exp: expiresAt,
+    }),
+    'utf8',
+  ).toString('base64url');
+  const signature = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  return `${payload}.${signature}`;
+}
+
+function verifyMemberTokenFromRequest(req: Request, member: StoredMember): boolean {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return false;
+  const token = authHeader.slice(7).trim();
+  const parts = token.split('.');
+  if (parts.length !== 2) return false;
+  const [payload, signature] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  const sigBuf = Buffer.from(signature, 'utf8');
+  const expBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return false;
+  }
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      role?: string;
+      memberId?: string;
+      pv?: number;
+      exp?: number;
+    };
+    if (decoded.role !== 'member' || decoded.memberId !== member.memberId) return false;
+    if (typeof decoded.exp !== 'number' || Date.now() > decoded.exp) return false;
+    if ((decoded.pv ?? 0) !== (member.pinVersion ?? 0)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function hashPasswordScrypt(password: string): { salt: string; hash: string } {
   const salt = crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');
@@ -1392,8 +1509,11 @@ function computeMemberProfile(member: StoredMember, store: ServerStoreData) {
     freePrivateReadingTotal - freePrivateReadingUsed,
   );
 
+  const { pinSalt: _pinSalt, pinHash: _pinHash, pinVersion: _pinVersion, ...safeMember } = member;
+  const hasPin = Boolean(_pinHash && _pinSalt);
+
   return {
-    ...member,
+    ...safeMember,
     taxId: member.taxId || '',
     taxAddress: member.taxAddress || '',
     referredCount,
@@ -1413,6 +1533,12 @@ function computeMemberProfile(member: StoredMember, store: ServerStoreData) {
     freePrivateReadingTotal,
     freePrivateReadingUsed,
     freePrivateReadingRemaining,
+    hasPin,
+    requiresPinProtection: isPinProtectedMember(member),
+    pinLocked: Boolean(member.pinLockedAt),
+    pinLockedAt: member.pinLockedAt ?? null,
+    pinResetRequestedAt: member.pinResetRequestedAt ?? null,
+    pinLockReason: member.pinLockReason || '',
     ...retention,
   };
 }
@@ -1991,6 +2117,16 @@ async function startServer() {
     }
 
     if (member) {
+      // Prevent unauthenticated hijacking or overwriting of Basic 99+ / VIP / PIN-protected accounts
+      if (isPinProtectedMember(member) && !verifyMemberTokenFromRequest(req, member)) {
+        res.status(409).json({
+          error:
+            'เบอร์โทรหรือบัญชีนี้เป็นสมาชิกที่เปิดระบบรหัส PIN 6 หลักปกป้องอยู่ กรุณากดแท็บ “เข้าสู่ระบบ” และยืนยันด้วยรหัส PIN ค่ะ',
+          requiresLogin: true,
+        });
+        return;
+      }
+
       if (name) member.name = name;
       if (hasValidEmail) member.email = email;
       if (hasValidContact) member.contactChannel = contactChannel;
@@ -2035,13 +2171,17 @@ async function startServer() {
     }
 
     saveStore(store);
-    res.json({ member: { ...computeMemberProfile(member, store), notes: '' } });
+    res.json({
+      member: { ...computeMemberProfile(member, store), notes: '' },
+      memberToken: issueMemberToken(member),
+    });
   });
 
   app.post('/api/members/profile', (req, res) => {
     const identifier = cleanText(req.body?.identifier, 160);
     const email = normalizeEmail(req.body?.email);
     const contactChannel = cleanText(req.body?.contactChannel, 160);
+    const rawPin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
 
     if (!identifier && !email && !contactChannel) {
       res.status(400).json({ error: 'กรุณากรอกเบอร์โทรศัพท์, LINE ID หรืออีเมลที่ใช้ลงทะเบียนค่ะ' });
@@ -2061,7 +2201,219 @@ async function startServer() {
       member.referralCode = generateUniqueReferralCode(store);
       saveStore(store);
     }
-    res.json({ member: { ...computeMemberProfile(member, store), notes: '' } });
+
+    // Basic 99+, VIP 299+, or any member who set a PIN must verify via active Bearer token or 6-digit PIN
+    if (isPinProtectedMember(member)) {
+      const hasValidSession = verifyMemberTokenFromRequest(req, member);
+      if (!hasValidSession) {
+        if (!member.pinHash || !member.pinSalt) {
+          res.json({
+            requiresPinSetup: true,
+            tierId: member.tierId,
+            maskedName: maskMemberName(member.name),
+          });
+          return;
+        }
+
+        if (member.pinLockedAt) {
+          res.status(423).json({
+            error:
+              'บัญชีถูกล็อกเนื่องจากกรอกรหัส PIN ผิดติดกันเกินกำหนด ระบบได้แจ้งเตือนท่านอาจารย์แล้ว และจะปลดล็อกรีเซ็ต PIN ให้ภายใน 24 ชั่วโมงค่ะ',
+            requiresPin: true,
+            pinLocked: true,
+            maskedName: maskMemberName(member.name),
+          });
+          return;
+        }
+
+        if (!rawPin) {
+          res.json({
+            requiresPin: true,
+            tierId: member.tierId,
+            maskedName: maskMemberName(member.name),
+          });
+          return;
+        }
+
+        const clientIp = req.ip || 'unknown';
+        if (getMemberPinRemainingAttempts(clientIp, member.memberId) <= 0) {
+          const nowIso = new Date().toISOString();
+          member.pinLockedAt = member.pinLockedAt || nowIso;
+          member.pinResetRequestedAt = member.pinResetRequestedAt || nowIso;
+          member.pinLockReason = 'กรอกรหัส PIN ผิดติดกันเกินกำหนด (ครบ 5 ครั้ง)';
+          saveStore(store);
+          res.status(423).json({
+            error:
+              'บัญชีถูกล็อกเนื่องจากกรอกรหัส PIN ผิดติดกันเกินกำหนด ระบบได้แจ้งเตือนท่านอาจารย์แล้ว และจะปลดล็อกรีเซ็ต PIN ให้ภายใน 24 ชั่วโมงค่ะ',
+            requiresPin: true,
+            pinLocked: true,
+            maskedName: maskMemberName(member.name),
+          });
+          return;
+        }
+
+        const cleanPin = normalizePinCode(rawPin);
+        if (!cleanPin || !verifyPasswordScrypt(cleanPin, member.pinSalt, member.pinHash)) {
+          const left = recordFailedMemberPin(clientIp, member.memberId);
+          if (left <= 0) {
+            const nowIso = new Date().toISOString();
+            member.pinLockedAt = nowIso;
+            member.pinResetRequestedAt = nowIso;
+            member.pinLockReason = 'กรอกรหัส PIN ผิดติดกันเกินกำหนด (ครบ 5 ครั้ง)';
+            saveStore(store);
+            res.status(423).json({
+              error:
+                'บัญชีถูกล็อกเนื่องจากกรอกรหัส PIN ผิดติดกันครบ 5 ครั้ง ระบบได้แจ้งเตือนท่านอาจารย์แล้ว และจะปลดล็อกรีเซ็ต PIN ให้ภายใน 24 ชั่วโมงค่ะ',
+              requiresPin: true,
+              pinLocked: true,
+              maskedName: maskMemberName(member.name),
+            });
+            return;
+          }
+          res.status(401).json({
+            error: `รหัส PIN 6 หลักไม่ถูกต้องค่ะ (เหลือโอกาสอีก ${left} ครั้ง ก่อนระบบล็อกเพื่อแจ้งอาจารย์รีเซ็ตภายใน 24 ชม.)`,
+            requiresPin: true,
+            maskedName: maskMemberName(member.name),
+          });
+          return;
+        }
+
+        clearMemberPinAttempts(clientIp, member.memberId);
+      }
+    }
+
+    res.json({
+      member: { ...computeMemberProfile(member, store), notes: '' },
+      memberToken: issueMemberToken(member),
+    });
+  });
+
+  app.post('/api/members/pin/request-reset', (req, res) => {
+    const identifier = cleanText(req.body?.identifier, 160);
+    const email = normalizeEmail(req.body?.email);
+    const contactChannel = cleanText(req.body?.contactChannel, 160);
+
+    if (!identifier && !email && !contactChannel) {
+      res.status(400).json({ error: 'กรุณาระบุเบอร์โทรศัพท์หรือบัญชีที่ต้องการขอรีเซ็ต PIN ค่ะ' });
+      return;
+    }
+
+    const store = loadStore();
+    const member = findMemberByIdentity(store, {
+      identifier: identifier || email || contactChannel,
+      email,
+      contactChannel,
+    });
+    if (!member) {
+      res.status(404).json({ error: 'ไม่พบข้อมูลสมาชิกนี้ในระบบค่ะ' });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    member.pinResetRequestedAt = nowIso;
+    if (!member.pinLockReason) {
+      member.pinLockReason = 'สมาชิกแจ้งลืมรหัส PIN ขอให้รีเซ็ตใหม่';
+    }
+    saveStore(store);
+
+    res.json({
+      ok: true,
+      message:
+        'ระบบได้แจ้งเตือนท่านอาจารย์เรียบร้อยแล้วค่ะ จะดำเนินการปลดล็อกและรีเซ็ต PIN ให้ภายใน 24 ชั่วโมง (หากเร่งด่วนทัก LINE @jitdermtae ได้เลยนะคะ)',
+    });
+  });
+
+  app.post('/api/members/pin/setup', (req, res) => {
+    const identifier = cleanText(req.body?.identifier, 160);
+    const email = normalizeEmail(req.body?.email);
+    const contactChannel = cleanText(req.body?.contactChannel, 160);
+    const newPin = normalizePinCode(req.body?.pin);
+    const currentPin = typeof req.body?.currentPin === 'string' ? req.body.currentPin.trim() : '';
+
+    if (!identifier && !email && !contactChannel) {
+      res.status(400).json({ error: 'ไม่พบข้อมูลบัญชีสมาชิกที่จะตั้งรหัส PIN ค่ะ' });
+      return;
+    }
+    if (!newPin) {
+      res.status(400).json({ error: 'กรุณากรอกรหัส PIN เป็นตัวเลข 6 หลักให้ครบถ้วนค่ะ' });
+      return;
+    }
+
+    const store = loadStore();
+    const member = findMemberByIdentity(store, {
+      identifier: identifier || email || contactChannel,
+      email,
+      contactChannel,
+    });
+    if (!member) {
+      res.status(404).json({ error: 'ไม่พบข้อมูลสมาชิกนี้ในระบบค่ะ' });
+      return;
+    }
+
+    const clientIp = req.ip || 'unknown';
+    const hasExistingPin = Boolean(member.pinHash && member.pinSalt);
+
+    if (hasExistingPin) {
+      // Changing an existing PIN requires both an active member session AND the current PIN
+      if (!verifyMemberTokenFromRequest(req, member)) {
+        res.status(401).json({ error: 'กรุณาเข้าสู่ระบบยืนยันตัวตนก่อนเปลี่ยนรหัส PIN ค่ะ' });
+        return;
+      }
+      if (member.pinLockedAt || getMemberPinRemainingAttempts(clientIp, member.memberId) <= 0) {
+        const nowIso = new Date().toISOString();
+        member.pinLockedAt = member.pinLockedAt || nowIso;
+        member.pinResetRequestedAt = member.pinResetRequestedAt || nowIso;
+        member.pinLockReason = 'กรอกรหัส PIN เดิมผิดติดกันเกินกำหนด (ครบ 5 ครั้ง)';
+        saveStore(store);
+        res.status(423).json({
+          error:
+            'กรอกรหัส PIN เดิมผิดติดกันเกินกำหนด ระบบได้แจ้งเตือนท่านอาจารย์แล้ว และจะปลดล็อกรีเซ็ต PIN ให้ภายใน 24 ชั่วโมงค่ะ',
+        });
+        return;
+      }
+      const cleanCurrentPin = normalizePinCode(currentPin);
+      if (
+        !cleanCurrentPin ||
+        !verifyPasswordScrypt(cleanCurrentPin, member.pinSalt!, member.pinHash!)
+      ) {
+        const left = recordFailedMemberPin(clientIp, member.memberId);
+        if (left <= 0) {
+          const nowIso = new Date().toISOString();
+          member.pinLockedAt = nowIso;
+          member.pinResetRequestedAt = nowIso;
+          member.pinLockReason = 'กรอกรหัส PIN เดิมผิดติดกันเกินกำหนด (ครบ 5 ครั้ง)';
+          saveStore(store);
+          res.status(423).json({
+            error:
+              'กรอกรหัส PIN เดิมผิดครบ 5 ครั้ง ระบบได้แจ้งเตือนท่านอาจารย์แล้ว และจะปลดล็อกรีเซ็ต PIN ให้ภายใน 24 ชั่วโมงค่ะ',
+          });
+          return;
+        }
+        res.status(401).json({
+          error: `รหัส PIN เดิมไม่ถูกต้องค่ะ (เหลือโอกาสอีก ${left} ครั้ง)`,
+        });
+        return;
+      }
+      clearMemberPinAttempts(clientIp, member.memberId);
+    } else if (member.tierId === 'free' && !verifyMemberTokenFromRequest(req, member)) {
+      res.status(401).json({ error: 'กรุณาเข้าสู่ระบบสมาชิกก่อนตั้งรหัส PIN ค่ะ' });
+      return;
+    }
+
+    const { salt, hash } = hashPasswordScrypt(newPin);
+    member.pinSalt = salt;
+    member.pinHash = hash;
+    member.pinVersion = (member.pinVersion ?? 0) + 1;
+    member.pinSetAt = new Date().toISOString();
+    member.pinLockedAt = undefined;
+    member.pinResetRequestedAt = undefined;
+    member.pinLockReason = undefined;
+    saveStore(store);
+
+    res.json({
+      member: { ...computeMemberProfile(member, store), notes: '' },
+      memberToken: issueMemberToken(member),
+    });
   });
 
   // --- Public Paid Membership Submission (Basic 99 & VIP Plans: SCB Transfer + Slip) ---
@@ -2509,6 +2861,26 @@ async function startServer() {
       return;
     }
     member.notes = notes;
+    saveStore(store);
+    res.json({ member: computeMemberProfile(member, store) });
+  });
+
+  app.post('/api/admin/members/:memberId/reset-pin', requireAdmin, (req, res) => {
+    const memberId = cleanText(req.params.memberId, 40).toUpperCase();
+    const store = loadStore();
+    const member = store.members.find((m) => m.memberId === memberId);
+    if (!member) {
+      res.status(404).json({ error: 'ไม่พบข้อมูลสมาชิกนี้' });
+      return;
+    }
+    member.pinSalt = undefined;
+    member.pinHash = undefined;
+    member.pinSetAt = undefined;
+    member.pinLockedAt = undefined;
+    member.pinResetRequestedAt = undefined;
+    member.pinLockReason = undefined;
+    member.pinVersion = (member.pinVersion ?? 0) + 1;
+    clearAllPinAttemptsForMember(member.memberId);
     saveStore(store);
     res.json({ member: computeMemberProfile(member, store) });
   });

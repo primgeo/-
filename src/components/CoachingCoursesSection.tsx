@@ -111,7 +111,7 @@ export const CoachingCoursesSection: React.FC = () => {
             </div>
 
             <div className="rounded-xl bg-white/15 px-4 py-2 text-right">
-              <p className="text-[11px] font-bold text-[#F5DDFB]">รูปแบบกลุ่ม (4–8 ท่าน)</p>
+              <p className="text-[11px] font-bold text-[#F5DDFB]">รูปแบบกลุ่ม (4–10 ท่าน)</p>
               <p className="font-display text-xl font-extrabold text-[#FFE89E] tabular-nums">
                 {SELF_LOVE_COURSE.groupPriceLabel}
               </p>
@@ -136,10 +136,10 @@ export const CoachingCoursesSection: React.FC = () => {
                 <div className="rounded-xl border-2 border-[#D9B6EC] bg-[#FDF7FF] p-4">
                   <div className="flex items-center gap-2 text-xs font-extrabold text-[#7A1FA2]">
                     <Users className="h-4 w-4" />
-                    <span>เรียนเป็นกลุ่ม (4–8 ท่าน)</span>
+                    <span>เรียนเป็นกลุ่ม (4–10 ท่าน)</span>
                   </div>
                   <p className="mt-1 font-display text-2xl font-extrabold text-[#240D48] tabular-nums">
-                    25,000 บาท <span className="text-sm font-semibold text-[#664A88]">/ ต่อครั้ง</span>
+                    35,000 บาท <span className="text-sm font-semibold text-[#664A88]">/ ต่อครั้ง</span>
                   </p>
                   <p className="mt-1 text-xs font-semibold text-[#4F3B6E]">
                     {SELF_LOVE_COURSE.groupSizeLabel}
@@ -155,7 +155,7 @@ export const CoachingCoursesSection: React.FC = () => {
                     <span>เรียนคนเดียว (ส่วนตัว 1 ท่าน)</span>
                   </div>
                   <p className="mt-1 font-display text-2xl font-extrabold text-[#1A1442] tabular-nums">
-                    19,000 บาท <span className="text-sm font-semibold text-[#55508C]">/ ท่าน</span>
+                    25,000 บาท <span className="text-sm font-semibold text-[#55508C]">/ ท่าน</span>
                   </p>
                   <p className="mt-1 text-xs font-medium leading-relaxed text-[#3F3B70]">
                     {SELF_LOVE_COURSE.soloNote}

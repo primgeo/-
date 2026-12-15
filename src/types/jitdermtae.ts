@@ -425,6 +425,18 @@ export interface MemberProfile {
   vipRenewalStatus?: 'none' | 'active' | 'lifetime' | 'paused';
   /** True when VIP 10% cash referral commission privilege is actively enabled */
   referralCodeActive?: boolean;
+  /** True when the member has configured a 6-digit security PIN */
+  hasPin?: boolean;
+  /** True when the account requires 6-digit PIN verification on login (Basic 99+, VIP 299+, or opt-in PIN) */
+  requiresPinProtection?: boolean;
+  /** True when the member's PIN is locked due to repeated wrong attempts */
+  pinLocked?: boolean;
+  /** ISO timestamp when the member's PIN was locked */
+  pinLockedAt?: string | null;
+  /** ISO timestamp when the member triggered or requested a PIN reset (teacher 24h alert) */
+  pinResetRequestedAt?: string | null;
+  /** Reason displayed to the teacher in the backoffice PIN alert */
+  pinLockReason?: string;
 }
 
 export interface MembershipPaymentRecord {

@@ -109,6 +109,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>('ebook-links');
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [orders, setOrders] = useState<EbookOrderRecord[]>([]);
+  const [confirmResetPinMemberId, setConfirmResetPinMemberId] = useState<string | null>(null);
   const [bookings, setBookings] = useState<PrivateBookingRecord[]>([]);
   const [ebookLinks, setEbookLinks] = useState<Record<string, string>>({});
   const [adminReviews, setAdminReviews] = useState<ReviewItem[]>([]);
@@ -510,6 +511,39 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
     }
   };
 
+  const handleResetMemberPin = async (memberId: string) => {
+    if (!adminToken) return;
+    setStatusMsg('');
+    setErrorMsg('');
+    try {
+      const res = await fetch(`/api/admin/members/${encodeURIComponent(memberId)}/reset-pin`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+        },
+      });
+      const data = (await res.json()) as { member?: MemberProfile; error?: string };
+      if (!res.ok || !data.member) {
+        setErrorMsg(data.error || 'ไม่สามารถรีเซ็ต PIN ของสมาชิกได้');
+        return;
+      }
+      setStats((prev) =>
+        prev
+          ? {
+              ...prev,
+              members: prev.members.map((m) => (m.memberId === memberId ? data.member! : m)),
+            }
+          : prev,
+      );
+      setConfirmResetPinMemberId(null);
+      setStatusMsg(
+        `รีเซ็ตรหัส PIN ของ ${data.member.name} เรียบร้อยแล้ว — สมาชิกสามารถตั้งรหัส PIN 6 หลักใหม่ได้ทันทีเมื่อเข้าสู่ระบบค่ะ`,
+      );
+    } catch {
+      setErrorMsg('เกิดข้อผิดพลาดในการรีเซ็ต PIN สมาชิก');
+    }
+  };
+
   const openPayoutModal = (member: MemberProfile) => {
     const cycleMonth =
       stats?.payoutSchedule.closedCycleMonth || new Date().toISOString().slice(0, 7);
@@ -812,6 +846,9 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
 
   const pausedVipMembers = (stats?.members ?? []).filter(
     (m) => m.vipRenewalStatus === 'paused',
+  );
+  const pinAlertMembers = (stats?.members ?? []).filter((m) =>
+    Boolean(m.pinLocked || m.pinResetRequestedAt),
   );
 
   const filteredOrders =
@@ -1171,7 +1208,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                 },
                 {
                   id: 'members',
-                  label: `สมาชิก & CRM (${stats?.memberCounts.total ?? 0})`,
+                  label: `สมาชิก & CRM (${stats?.memberCounts.total ?? 0}${pinAlertMembers.length > 0 ? ` · แจ้งเตือน PIN: ${pinAlertMembers.length}` : ''})`,
                   icon: Users,
                 },
                 {
@@ -1235,6 +1272,62 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                 className="mb-4 rounded-xl border border-[#F3C4C4] bg-[#FEF2F2] px-4 py-3 text-xs font-medium text-[#B91C1C]"
               >
                 {errorMsg}
+              </div>
+            )}
+
+            {/* Urgent Teacher Alert Banner: Members Locked / Requesting 24h PIN Reset */}
+            {pinAlertMembers.length > 0 && (
+              <div className="mb-5 rounded-2xl border-2 border-[#F59E0B] bg-gradient-to-r from-[#FFF7ED] via-[#FEF2F2] to-[#FFFBEB] p-4 shadow-xs">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#DC2626] text-white">
+                      <AlertTriangle className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-sm font-extrabold text-[#991B1B]">
+                        แจ้งเตือนอาจารย์: มีสมาชิกถูกล็อก / ขอรีเซ็ต PIN {pinAlertMembers.length} ท่าน (ต้องดำเนินการภายใน 24 ชม.)
+                      </p>
+                      <p className="mt-0.5 text-xs font-medium text-[#7F1D1D]">
+                        กดปุ่ม “ปลดล็อก & รีเซ็ต PIN ทันที” เพื่อให้สมาชิกสามารถเข้าสู่ระบบและตั้งรหัส PIN 6 หลักใหม่ได้ทันทีค่ะ
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="mt-3 space-y-2">
+                  {pinAlertMembers.map((alertMember) => (
+                    <div
+                      key={alertMember.memberId}
+                      className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#FECACA] bg-white px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="space-y-0.5">
+                        <p className="font-bold text-[#241442]">
+                          {alertMember.name}{' '}
+                          <span className="font-semibold text-[#5B21B6]">
+                            ({TIER_LABELS[alertMember.tierId]})
+                          </span>{' '}
+                          · ติดต่อ: <strong>{alertMember.contactChannel || alertMember.email}</strong>
+                        </p>
+                        <p className="text-[11px] font-medium text-[#991B1B]">
+                          สาเหตุ: {alertMember.pinLockReason || 'ถูกล็อก / ขอรีเซ็ต PIN'}
+                          {(alertMember.pinResetRequestedAt || alertMember.pinLockedAt) &&
+                            ` · เวลาแจ้ง: ${new Date(
+                              alertMember.pinResetRequestedAt || alertMember.pinLockedAt!,
+                            ).toLocaleString('th-TH')}`}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleResetMemberPin(alertMember.memberId)}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#DC2626] px-3.5 text-xs font-bold text-white shadow-xs hover:bg-[#B91C1C] whitespace-nowrap"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        <span>ปลดล็อก &amp; รีเซ็ต PIN ทันที</span>
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -1720,6 +1813,22 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                               <span className="text-[11px] tabular-nums text-[#645382]">
                                 {m.memberId}
                               </span>
+                              {(m.pinLocked || m.pinResetRequestedAt) ? (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#FEE2E2] px-2 py-0.5 text-[11px] font-extrabold text-[#991B1B] border border-[#FCA5A5]">
+                                  <AlertTriangle className="h-3 w-3 text-[#DC2626]" />
+                                  ถูกล็อก / รอรีเซ็ต PIN (24 ชม.)
+                                </span>
+                              ) : m.hasPin ? (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#E9F9EF] px-2 py-0.5 text-[11px] font-semibold text-[#1E6B3C]">
+                                  <ShieldCheck className="h-3 w-3" />
+                                  ตั้ง PIN 6 หลักแล้ว
+                                </span>
+                              ) : m.tierId !== 'free' ? (
+                                <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                                  <Lock className="h-3 w-3" />
+                                  รอตั้ง PIN ครั้งแรก
+                                </span>
+                              ) : null}
                             </div>
                             <p className="mt-1 text-xs text-[#3B2A5A]">
                               อีเมล: <strong>{m.email || '-'}</strong> · ติดต่อ: <strong>{m.contactChannel}</strong>
@@ -1770,11 +1879,41 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                           <button
                             type="button"
                             onClick={() => handleSaveMemberNote(m.memberId)}
-                            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#4C1D95] px-3.5 text-xs font-semibold text-white hover:bg-[#3B1578]"
+                            className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#4C1D95] px-3.5 text-xs font-semibold text-white hover:bg-[#3B1578] whitespace-nowrap"
                           >
                             <Save className="h-3.5 w-3.5" />
                             <span>บันทึก CRM</span>
                           </button>
+
+                          {(m.hasPin || m.pinLocked || m.pinResetRequestedAt) &&
+                            (confirmResetPinMemberId === m.memberId ? (
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleResetMemberPin(m.memberId)}
+                                  className="inline-flex h-9 items-center justify-center gap-1 rounded-lg bg-[#B91C1C] px-3 text-xs font-bold text-white hover:bg-[#991B1B] whitespace-nowrap"
+                                >
+                                  <KeyRound className="h-3.5 w-3.5" />
+                                  <span>ยืนยันรีเซ็ต PIN</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmResetPinMemberId(null)}
+                                  className="inline-flex h-9 items-center justify-center rounded-lg border border-[#DDD2F4] bg-white px-2.5 text-xs font-semibold text-[#59487A] hover:bg-[#F3EEFC]"
+                                >
+                                  ยกเลิก
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setConfirmResetPinMemberId(m.memberId)}
+                                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[#E5C5C5] bg-white px-3 text-xs font-semibold text-[#991B1B] hover:bg-[#FEF2F2] whitespace-nowrap"
+                              >
+                                <KeyRound className="h-3.5 w-3.5" />
+                                <span>รีเซ็ต PIN</span>
+                              </button>
+                            ))}
                         </div>
                       </div>
                     ))}

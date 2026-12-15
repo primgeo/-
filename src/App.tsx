@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AdminBackofficeModal } from './components/AdminBackofficeModal';
 import { AmbientTwinkleStars } from './components/AmbientTwinkleStars';
 import { AuthModal } from './components/AuthModal';
@@ -338,6 +338,14 @@ export default function App() {
   const pointsHistory = pointsState.history;
 
   const [member, setMember] = useState<MemberProfile | null>(null);
+  const [memberToken, setMemberToken] = useState<string | null>(null);
+  const memberTokenRef = useRef<string | null>(null);
+  const [pendingPinPrompt, setPendingPinPrompt] = useState<{
+    identifier: string;
+    stage: 'verify' | 'setup';
+    maskedName?: string;
+    pinLocked?: boolean;
+  } | null>(null);
   const [capturedRefCode] = useState<string>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
@@ -606,21 +614,52 @@ export default function App() {
       .catch(() => undefined);
   };
 
-  const fetchAndSyncMemberProfile = async (identifier: string): Promise<MemberProfile | null> => {
+  const fetchAndSyncMemberProfile = async (
+    identifier: string,
+    options?: { openModalOnPinChallenge?: boolean },
+  ): Promise<MemberProfile | null> => {
     try {
       const cleanId = identifier.trim();
       if (!cleanId) return null;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (memberTokenRef.current) {
+        headers.Authorization = `Bearer ${memberTokenRef.current}`;
+      }
       const res = await fetch('/api/members/profile', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           identifier: cleanId,
           email: cleanId.includes('@') ? cleanId.toLowerCase() : undefined,
         }),
       });
-      if (!res.ok) return null;
-      const data = (await res.json()) as { member?: MemberProfile };
+      if (!res.ok && res.status !== 423) return null;
+      const data = (await res.json()) as {
+        member?: MemberProfile;
+        memberToken?: string;
+        requiresPin?: boolean;
+        requiresPinSetup?: boolean;
+        pinLocked?: boolean;
+        maskedName?: string;
+      };
+      if (data.requiresPin || data.requiresPinSetup) {
+        setPendingPinPrompt({
+          identifier: cleanId,
+          stage: data.requiresPinSetup ? 'setup' : 'verify',
+          maskedName: data.maskedName,
+          pinLocked: Boolean(data.pinLocked),
+        });
+        if (options?.openModalOnPinChallenge) {
+          setIsAuthOpen(true);
+        }
+        return null;
+      }
       if (data.member) {
+        if (data.memberToken) {
+          memberTokenRef.current = data.memberToken;
+          setMemberToken(data.memberToken);
+        }
+        setPendingPinPrompt(null);
         setMember(data.member);
         setMembershipTierId(data.member.effectiveTierId ?? data.member.tierId);
         syncServerMemberBonuses(data.member);
@@ -650,7 +689,10 @@ export default function App() {
       openAuthModal('กรุณาเข้าสู่ระบบด้วยเบอร์โทรหรือ LINE ID ที่ใช้สมัคร เพื่อตรวจสอบสิทธิ์ค่ะ');
       return;
     }
-    const updated = await fetchAndSyncMemberProfile(idToCheck);
+    const updated = await fetchAndSyncMemberProfile(idToCheck, {
+      openModalOnPinChallenge: true,
+    });
+    if (!updated) return;
     if (updated && updated.vipRenewalStatus === 'paused') {
       showToast(
         `สมาชิก VIP ของคุณครบรอบแล้ว กำลังพักสิทธิ์ชั่วคราว (ยอดสะสมเดิม ฿${updated.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })} และรหัส ${updated.referralCode ?? ''} ยังเก็บไว้ครบ ต่ออายุ VIP 299 เพื่อเปิดใช้ต่อได้ทันทีค่ะ)`,
@@ -1147,8 +1189,17 @@ export default function App() {
     }
   };
 
-  const handleMemberAuthenticated = (nextMember: MemberProfile, isNewLogin: boolean) => {
+  const handleMemberAuthenticated = (
+    nextMember: MemberProfile,
+    isNewLogin: boolean,
+    nextMemberToken?: string,
+  ) => {
     const isFirstLogin = member === null && isNewLogin;
+    if (nextMemberToken) {
+      memberTokenRef.current = nextMemberToken;
+      setMemberToken(nextMemberToken);
+    }
+    setPendingPinPrompt(null);
     setMember(nextMember);
     setMembershipTierId(nextMember.effectiveTierId ?? nextMember.tierId);
     syncServerMemberBonuses(nextMember);
@@ -1669,6 +1720,8 @@ export default function App() {
       <AuthModal
         isOpen={isAuthOpen}
         member={member}
+        memberToken={memberToken}
+        pendingPinPrompt={pendingPinPrompt}
         membershipLabel={membershipDisplayLabel}
         points={points}
         capturedRefCode={capturedRefCode}
@@ -1682,12 +1735,15 @@ export default function App() {
           setAuthPromptNotice(null);
           scrollToSection('membership');
         }}
-        onMemberAuthenticated={(nextMember, isNew) => {
+        onMemberAuthenticated={(nextMember, isNew, nextToken) => {
           setAuthPromptNotice(null);
-          handleMemberAuthenticated(nextMember, isNew);
+          handleMemberAuthenticated(nextMember, isNew, nextToken);
         }}
         onRefreshMember={refreshMemberProfile}
         onLogout={() => {
+          memberTokenRef.current = null;
+          setMemberToken(null);
+          setPendingPinPrompt(null);
           setMember(null);
           setMembershipTierId('free');
           try {

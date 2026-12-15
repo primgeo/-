@@ -1,30 +1,49 @@
 import React, { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   Building2,
   Check,
   Copy,
   ExternalLink,
+  Eye,
+  EyeOff,
   Gift,
+  KeyRound,
+  Lock,
   LogOut,
   PauseCircle,
   RefreshCw,
   Share2,
+  ShieldCheck,
   User,
   X,
 } from 'lucide-react';
 import { buildReferralShareUrl, copyTextReliably } from '../services/shareLink';
 import { MemberProfile } from '../types/jitdermtae';
 
+interface PendingPinPrompt {
+  identifier: string;
+  stage: 'verify' | 'setup';
+  maskedName?: string;
+  pinLocked?: boolean;
+}
+
 interface AuthModalProps {
   isOpen: boolean;
   member: MemberProfile | null;
+  memberToken: string | null;
+  pendingPinPrompt?: PendingPinPrompt | null;
   membershipLabel: string;
   points: number;
   capturedRefCode: string;
   promptNotice?: string | null;
   onClose: () => void;
   onRenewVip?: () => void;
-  onMemberAuthenticated: (member: MemberProfile, isNewLogin: boolean) => void;
+  onMemberAuthenticated: (
+    member: MemberProfile,
+    isNewLogin: boolean,
+    memberToken?: string,
+  ) => void;
   onRefreshMember: (email: string) => Promise<void>;
   onLogout: () => void;
 }
@@ -32,6 +51,8 @@ interface AuthModalProps {
 export const AuthModal: React.FC<AuthModalProps> = ({
   isOpen,
   member,
+  memberToken,
+  pendingPinPrompt = null,
   membershipLabel,
   points,
   capturedRefCode,
@@ -43,12 +64,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onLogout,
 }) => {
   const [mode, setMode] = useState<'login' | 'register'>('register');
+  const [loginStage, setLoginStage] = useState<'identifier' | 'pin-verify' | 'pin-setup'>(
+    'identifier',
+  );
+  const [pinMaskedName, setPinMaskedName] = useState('');
   const [nameInput, setNameInput] = useState('');
   const [emailInput, setEmailInput] = useState('');
   const [contactInput, setContactInput] = useState('');
   const [refInput, setRefInput] = useState(capturedRefCode);
+  const [pinInput, setPinInput] = useState('');
+  const [confirmPinInput, setConfirmPinInput] = useState('');
+  const [showPin, setShowPin] = useState(false);
+  const [pinLocked, setPinLocked] = useState(false);
+  const [resetRequestBusy, setResetRequestBusy] = useState(false);
+  const [resetRequestMsg, setResetRequestMsg] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  // In-account PIN setup / change state
+  const [showAccountPinForm, setShowAccountPinForm] = useState(false);
+  const [accountCurrentPin, setAccountCurrentPin] = useState('');
+  const [accountNewPin, setAccountNewPin] = useState('');
+  const [accountConfirmPin, setAccountConfirmPin] = useState('');
+  const [accountPinError, setAccountPinError] = useState('');
+  const [accountPinSuccess, setAccountPinSuccess] = useState('');
+  const [accountPinBusy, setAccountPinBusy] = useState(false);
 
   // Payout bank & 50-Tawi tax details for VIP referrers
   const [bankName, setBankName] = useState('');
@@ -75,7 +115,66 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   }, [member]);
 
+  useEffect(() => {
+    if (isOpen && !member && pendingPinPrompt) {
+      setMode('login');
+      setEmailInput(pendingPinPrompt.identifier);
+      setPinMaskedName(pendingPinPrompt.maskedName || '');
+      setPinLocked(Boolean(pendingPinPrompt.pinLocked));
+      setLoginStage(pendingPinPrompt.stage === 'setup' ? 'pin-setup' : 'pin-verify');
+      setPinInput('');
+      setConfirmPinInput('');
+      setResetRequestMsg('');
+      setError('');
+    }
+  }, [isOpen, member, pendingPinPrompt]);
+
   if (!isOpen) return null;
+
+  const resetPinStep = () => {
+    setLoginStage('identifier');
+    setPinInput('');
+    setConfirmPinInput('');
+    setPinMaskedName('');
+    setPinLocked(false);
+    setResetRequestMsg('');
+    setError('');
+  };
+
+  const handleRequestPinReset = async () => {
+    const cleanedLoginId = emailInput.trim();
+    if (!cleanedLoginId) return;
+    setResetRequestBusy(true);
+    setError('');
+    setResetRequestMsg('');
+    try {
+      const isLoginEmail = cleanedLoginId.includes('@');
+      const res = await fetch('/api/members/pin/request-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: cleanedLoginId,
+          email: isLoginEmail ? cleanedLoginId.toLowerCase() : undefined,
+          contactChannel: !isLoginEmail ? cleanedLoginId : undefined,
+        }),
+      });
+      const data = (await res.json()) as { message?: string; error?: string };
+      if (!res.ok) {
+        setError(data.error || 'ไม่สามารถส่งคำขอรีเซ็ต PIN ได้ กรุณาลองใหม่ค่ะ');
+        return;
+      }
+      setResetRequestMsg(
+        data.message ||
+          'ระบบได้แจ้งเตือนท่านอาจารย์แล้วค่ะ จะปลดล็อกและรีเซ็ต PIN ให้ภายใน 24 ชั่วโมง',
+      );
+    } catch {
+      setError('ไม่สามารถเชื่อมต่อระบบแจ้งเตือนอาจารย์ได้ กรุณาลองใหม่ค่ะ');
+    } finally {
+      setResetRequestBusy(false);
+    }
+  };
+
+  const handleDigitsOnly = (val: string) => val.replace(/\D/g, '').slice(0, 6);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -93,12 +192,57 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setError('กรุณากรอกเบอร์โทรศัพท์, LINE ID หรืออีเมลที่ใช้ลงทะเบียนค่ะ');
         return;
       }
+      if (loginStage === 'pin-verify' && !/^\d{6}$/.test(pinInput)) {
+        setError('กรุณากรอกรหัส PIN ตัวเลข 6 หลักให้ครบถ้วนค่ะ');
+        return;
+      }
+      if (loginStage === 'pin-setup') {
+        if (!/^\d{6}$/.test(pinInput)) {
+          setError('กรุณาตั้งรหัส PIN เป็นตัวเลข 6 หลักค่ะ');
+          return;
+        }
+        if (pinInput !== confirmPinInput) {
+          setError('รหัส PIN ทั้ง 2 ช่องไม่ตรงกัน กรุณากรอกใหม่อีกครั้งค่ะ');
+          return;
+        }
+      }
     }
 
     setBusy(true);
     try {
-      const endpoint = mode === 'login' ? '/api/members/profile' : '/api/members/register';
       const isLoginEmail = cleanedLoginId.includes('@');
+
+      // Step 2B: First-time 6-digit PIN setup for Basic 99+ / VIP members
+      if (mode === 'login' && loginStage === 'pin-setup') {
+        const setupRes = await fetch('/api/members/pin/setup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            identifier: cleanedLoginId,
+            email: isLoginEmail ? cleanedLoginId.toLowerCase() : undefined,
+            contactChannel: !isLoginEmail ? cleanedLoginId : undefined,
+            pin: pinInput,
+          }),
+        });
+        const setupData = (await setupRes.json()) as {
+          member?: MemberProfile;
+          memberToken?: string;
+          error?: string;
+        };
+        if (!setupRes.ok || !setupData.member) {
+          setError(setupData.error || 'ไม่สามารถตั้งรหัส PIN ได้ กรุณาลองใหม่ค่ะ');
+          return;
+        }
+        onMemberAuthenticated(setupData.member, member === null, setupData.memberToken);
+        setNameInput('');
+        setEmailInput('');
+        setContactInput('');
+        resetPinStep();
+        onClose();
+        return;
+      }
+
+      const endpoint = mode === 'login' ? '/api/members/profile' : '/api/members/register';
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -108,6 +252,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 identifier: cleanedLoginId,
                 email: isLoginEmail ? cleanedLoginId.toLowerCase() : undefined,
                 contactChannel: !isLoginEmail ? cleanedLoginId : undefined,
+                pin: loginStage === 'pin-verify' ? pinInput : undefined,
               }
             : {
                 name: nameInput.trim(),
@@ -117,10 +262,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         ),
       });
 
-      let data = (await res.json()) as { member?: MemberProfile; error?: string };
+      let data = (await res.json()) as {
+        member?: MemberProfile;
+        memberToken?: string;
+        requiresPin?: boolean;
+        requiresPinSetup?: boolean;
+        requiresLogin?: boolean;
+        pinLocked?: boolean;
+        maskedName?: string;
+        error?: string;
+      };
 
-      // If login identifier not yet registered, smoothly register so user isn't blocked
-      if (mode === 'login' && res.status === 404) {
+      // If trying to register with a phone/account that already has paid/PIN protection, pivot cleanly to Login
+      if (mode === 'register' && res.status === 409 && data.requiresLogin) {
+        setMode('login');
+        setEmailInput(cleanedContact);
+        setError(data.error || 'บัญชีนี้มีระบบรหัส PIN ปกป้องอยู่ กรุณาเข้าสู่ระบบด้วยรหัส PIN ค่ะ');
+        return;
+      }
+
+      // Server asks for 6-digit PIN verification or first-time setup (Basic 99+ / VIP 299+ / opt-in PIN)
+      if (mode === 'login' && (data.requiresPin || data.requiresPinSetup)) {
+        setPinMaskedName(data.maskedName || '');
+        setPinLocked(Boolean(data.pinLocked));
+        setLoginStage(data.requiresPinSetup ? 'pin-setup' : 'pin-verify');
+        if (!res.ok && data.error) {
+          setError(data.error);
+        }
+        return;
+      }
+
+      // If login identifier not yet registered, smoothly register free account so new users aren't blocked
+      if (mode === 'login' && res.status === 404 && loginStage === 'identifier') {
         const regRes = await fetch('/api/members/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -131,7 +304,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             referredByCode: refInput.trim().toUpperCase(),
           }),
         });
-        data = (await regRes.json()) as { member?: MemberProfile; error?: string };
+        data = (await regRes.json()) as {
+          member?: MemberProfile;
+          memberToken?: string;
+          error?: string;
+        };
         if (!regRes.ok || !data.member) {
           setError(data.error || 'ไม่สามารถเข้าสู่ระบบได้');
           return;
@@ -141,15 +318,74 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
 
-      onMemberAuthenticated(data.member, member === null);
+      onMemberAuthenticated(data.member, member === null, data.memberToken);
       setNameInput('');
       setEmailInput('');
       setContactInput('');
+      resetPinStep();
       onClose();
     } catch {
       setError('ไม่สามารถเชื่อมต่อระบบสมาชิกได้ กรุณาลองใหม่');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleSaveAccountPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!member) return;
+    setAccountPinError('');
+    setAccountPinSuccess('');
+
+    if (member.hasPin && !/^\d{6}$/.test(accountCurrentPin)) {
+      setAccountPinError('กรุณากรอกรหัส PIN เดิม 6 หลักให้ครบค่ะ');
+      return;
+    }
+    if (!/^\d{6}$/.test(accountNewPin)) {
+      setAccountPinError('กรุณากรอกรหัส PIN ใหม่เป็นตัวเลข 6 หลักค่ะ');
+      return;
+    }
+    if (accountNewPin !== accountConfirmPin) {
+      setAccountPinError('รหัส PIN ใหม่ทั้ง 2 ช่องไม่ตรงกันค่ะ');
+      return;
+    }
+
+    setAccountPinBusy(true);
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (memberToken) {
+        headers.Authorization = `Bearer ${memberToken}`;
+      }
+      const res = await fetch('/api/members/pin/setup', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          identifier: member.email || member.contactChannel,
+          email: member.email || undefined,
+          contactChannel: member.contactChannel !== '-' ? member.contactChannel : undefined,
+          currentPin: member.hasPin ? accountCurrentPin : undefined,
+          pin: accountNewPin,
+        }),
+      });
+      const data = (await res.json()) as {
+        member?: MemberProfile;
+        memberToken?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.member) {
+        setAccountPinError(data.error || 'ไม่สามารถบันทึกรหัส PIN ได้');
+        return;
+      }
+      onMemberAuthenticated(data.member, false, data.memberToken);
+      setAccountCurrentPin('');
+      setAccountNewPin('');
+      setAccountConfirmPin('');
+      setShowAccountPinForm(false);
+      setAccountPinSuccess('บันทึกรหัส PIN 6 หลักเรียบร้อยแล้วค่ะ บัญชีของคุณได้รับการปกป้องแล้ว');
+    } catch {
+      setAccountPinError('ไม่สามารถเชื่อมต่อระบบเพื่อบันทึกรหัส PIN ได้');
+    } finally {
+      setAccountPinBusy(false);
     }
   };
 
@@ -159,9 +395,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setBankSavedMsg('');
     setBusy(true);
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (memberToken) {
+        headers.Authorization = `Bearer ${memberToken}`;
+      }
       const res = await fetch('/api/members/register', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           email: member.email,
           name: member.name,
@@ -173,9 +413,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           taxAddress: taxAddress.trim(),
         }),
       });
-      const data = (await res.json()) as { member?: MemberProfile };
+      const data = (await res.json()) as { member?: MemberProfile; memberToken?: string };
       if (res.ok && data.member) {
-        onMemberAuthenticated(data.member, false);
+        onMemberAuthenticated(data.member, false, data.memberToken);
         setBankSavedMsg('บันทึกบัญชีรับโอนและข้อมูลหัก ณ ที่จ่ายเรียบร้อยแล้ว');
       }
     } finally {
@@ -543,6 +783,142 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               )}
             </div>
 
+            {/* Account Security: 6-Digit PIN Management (Mandatory for Basic 99+ & VIP, Optional for Free) */}
+            <div className="rounded-xl border border-[#DFD2F7] bg-[#FAF8FF] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#241442]">
+                  <ShieldCheck className="h-4 w-4 text-[#0F6E7A]" />
+                  <span>ความปลอดภัยบัญชี (รหัส PIN 6 หลัก)</span>
+                </div>
+                {member.hasPin ? (
+                  <span className="rounded-md bg-[#E9F9EF] px-2 py-0.5 text-[11px] font-semibold text-[#1E6B3C]">
+                    เปิดล็อก PIN แล้ว
+                  </span>
+                ) : member.tierId !== 'free' ? (
+                  <span className="rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
+                    แนะนำให้ตั้ง PIN 6 หลักทันที
+                  </span>
+                ) : (
+                  <span className="rounded-md bg-[#F3EEFC] px-2 py-0.5 text-[11px] font-semibold text-[#59487A]">
+                    ยังไม่ตั้ง PIN (ตั้งฟรีได้)
+                  </span>
+                )}
+              </div>
+
+              <p className="text-xs leading-relaxed text-[#59487A]">
+                {member.hasPin
+                  ? 'บัญชีของคุณได้รับการปกป้องด้วยรหัส PIN ส่วนตัว 6 หลัก ผู้อื่นไม่สามารถนำเบอร์โทรไปแอบอ้างเข้าใช้งานแทนได้ค่ะ'
+                  : 'ตั้งรหัส PIN ตัวเลข 6 หลักส่วนตัว (ฟรี 0 บาท) เพื่อป้องกันผู้อื่นนำเบอร์โทรไปเข้าใช้งานสิทธิ์สมาชิกหรือดูยอดสะสมแทนคุณ'}
+              </p>
+
+              {accountPinSuccess && (
+                <p className="rounded-lg bg-[#E9F9EF] px-3 py-2 text-xs font-semibold text-[#1E6B3C]">
+                  {accountPinSuccess}
+                </p>
+              )}
+
+              {!showAccountPinForm ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAccountPinError('');
+                    setAccountPinSuccess('');
+                    setShowAccountPinForm(true);
+                  }}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#CFC0EE] bg-white px-3.5 text-xs font-bold text-[#4C1D95] hover:bg-[#F3EEFC]"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span>{member.hasPin ? 'เปลี่ยนรหัส PIN 6 หลัก' : 'ตั้งรหัส PIN 6 หลักตอนนี้'}</span>
+                </button>
+              ) : (
+                <form
+                  onSubmit={handleSaveAccountPin}
+                  className="space-y-2.5 rounded-xl border border-[#DFD2F7] bg-white p-3.5"
+                >
+                  {member.hasPin && (
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#3B1F6B]">
+                        รหัส PIN เดิม (6 หลัก) *
+                      </label>
+                      <input
+                        type={showPin ? 'text' : 'password'}
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={accountCurrentPin}
+                        onChange={(e) => setAccountCurrentPin(handleDigitsOnly(e.target.value))}
+                        placeholder="••••••"
+                        className="mt-1 h-10 w-full rounded-lg border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-center font-display text-base font-bold tracking-[0.4em] text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  )}
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#3B1F6B]">
+                        รหัส PIN ใหม่ (6 หลัก) *
+                      </label>
+                      <input
+                        type={showPin ? 'text' : 'password'}
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={accountNewPin}
+                        onChange={(e) => setAccountNewPin(handleDigitsOnly(e.target.value))}
+                        placeholder="••••••"
+                        className="mt-1 h-10 w-full rounded-lg border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-center font-display text-base font-bold tracking-[0.4em] text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-[#3B1F6B]">
+                        ยืนยัน PIN ใหม่อีกครั้ง *
+                      </label>
+                      <input
+                        type={showPin ? 'text' : 'password'}
+                        inputMode="numeric"
+                        maxLength={6}
+                        value={accountConfirmPin}
+                        onChange={(e) => setAccountConfirmPin(handleDigitsOnly(e.target.value))}
+                        placeholder="••••••"
+                        className="mt-1 h-10 w-full rounded-lg border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-center font-display text-base font-bold tracking-[0.4em] text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setShowPin((s) => !s)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#59487A] hover:text-[#241442]"
+                    >
+                      {showPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      <span>{showPin ? 'ซ่อนตัวเลข' : 'แสดงตัวเลข'}</span>
+                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowAccountPinForm(false);
+                          setAccountPinError('');
+                        }}
+                        className="h-9 rounded-lg px-3 text-xs font-semibold text-[#59487A] hover:bg-[#F3EEFC]"
+                      >
+                        ยกเลิก
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={accountPinBusy}
+                        className="h-9 rounded-lg bg-[#0F6E7A] px-4 text-xs font-bold text-white hover:bg-[#0B5560] disabled:opacity-60"
+                      >
+                        {accountPinBusy ? 'กำลังบันทึก...' : 'บันทึกรหัส PIN'}
+                      </button>
+                    </div>
+                  </div>
+                  {accountPinError && (
+                    <p className="text-xs font-medium text-[#B91C1C]" role="alert">
+                      {accountPinError}
+                    </p>
+                  )}
+                </form>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={() => {
@@ -569,7 +945,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F3EEFC] p-1">
               <button
                 type="button"
-                onClick={() => setMode('register')}
+                onClick={() => {
+                  setMode('register');
+                  resetPinStep();
+                }}
                 className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
                   mode === 'register' ? 'bg-white text-[#241442] shadow-xs' : 'text-[#59487A]'
                 }`}
@@ -578,7 +957,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setMode('login')}
+                onClick={() => {
+                  setMode('login');
+                  setError('');
+                }}
                 className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
                   mode === 'login' ? 'bg-white text-[#241442] shadow-xs' : 'text-[#59487A]'
                 }`}
@@ -614,7 +996,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                   />
                   <p className="mt-1 text-[11px] text-[#645382]">
-                    ใช้สำหรับจดจำแต้มสะสมและเข้าสู่ระบบครั้งถัดไป (ไม่ต้องใส่อีเมลหรือรหัสผ่าน)
+                    สมาชิกฟรีเข้าใช้งานได้ทันที และเมื่ออัปเกรดเป็นสมาชิก 99 บาท / VIP จะมีระบบรหัส PIN 6 หลักช่วยปกป้องบัญชีให้ฟรีค่ะ
                   </p>
                 </div>
 
@@ -631,7 +1013,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   />
                 </div>
               </>
-            ) : (
+            ) : loginStage === 'identifier' ? (
               <div>
                 <label className="block text-xs font-medium text-[#3B1F6B]">
                   เบอร์โทรศัพท์, LINE ID หรือ อีเมล ที่เคยลงทะเบียน *
@@ -643,6 +1025,182 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   placeholder="เช่น 081-234-5678 หรือ @arisa"
                   className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                 />
+                <p className="mt-1.5 text-[11px] text-[#645382]">
+                  สมาชิกพื้นฐาน 99 บาท และ VIP ขึ้นไป จะมีหน้าจอยืนยันตัวตนด้วยรหัส PIN ส่วนตัว 6 หลักเพื่อป้องกันผู้อื่นแอบอ้างเข้าใช้งานแทนค่ะ
+                </p>
+              </div>
+            ) : loginStage === 'pin-verify' ? (
+              <div className="space-y-3.5 rounded-xl border-2 border-[#D4C7F4] bg-[#FAF8FF] p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#4C1D95] text-[#FFE89E]">
+                      <Lock className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-extrabold text-[#241442]">
+                        ยืนยันตัวตนด้วยรหัส PIN 6 หลัก
+                      </p>
+                      <p className="text-[11px] text-[#59487A]">
+                        บัญชี: <strong>{pinMaskedName || emailInput}</strong> ({emailInput})
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetPinStep}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#5B21B6] hover:bg-white"
+                  >
+                    <ArrowLeft className="h-3 w-3" />
+                    <span>เปลี่ยนเบอร์</span>
+                  </button>
+                </div>
+
+                {pinLocked ? (
+                  <div className="space-y-2.5 rounded-xl border-2 border-[#F5B7B1] bg-[#FFF5F5] p-3.5 text-xs leading-relaxed text-[#7F1D1D]">
+                    <p className="font-extrabold text-[#991B1B]">
+                      บัญชีถูกล็อกชั่วคราว · ระบบปลดล็อกรีเซ็ต PIN ภายใน 24 ชั่วโมง
+                    </p>
+                    <p>
+                      เนื่องจากมีการกรอกรหัส PIN ผิดติดกันเกินกำหนด ระบบได้ส่งการแจ้งเตือนถึงท่านอาจารย์ในระบบหลังบ้านเรียบร้อยแล้ว เพื่อดำเนินการปลดล็อกและรีเซ็ต PIN ให้คุณภายใน <strong>24 ชั่วโมง</strong> ค่ะ
+                    </p>
+                    <a
+                      href="https://lin.ee/5DMZK1r"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0F6E7A] px-3.5 text-xs font-bold text-white hover:bg-[#0B5560]"
+                    >
+                      <span>ทัก LINE @jitdermtae แจ้งอาจารย์ปลดล็อกด่วน</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <label className="block text-xs font-semibold text-[#3B1F6B]">
+                          กรอกรหัส PIN ส่วนตัว 6 หลัก *
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setShowPin((s) => !s)}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#59487A] hover:text-[#241442]"
+                        >
+                          {showPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                          <span>{showPin ? 'ซ่อน' : 'แสดงตัวเลข'}</span>
+                        </button>
+                      </div>
+                      <input
+                        type={showPin ? 'text' : 'password'}
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        autoFocus
+                        value={pinInput}
+                        onChange={(e) => setPinInput(handleDigitsOnly(e.target.value))}
+                        placeholder="••••••"
+                        className="mt-1.5 h-12 w-full rounded-xl border-2 border-[#C8B9EE] bg-white px-4 text-center font-display text-xl font-extrabold tracking-[0.45em] text-[#241442] focus:border-[#5B21B6] focus:outline-none"
+                      />
+                    </div>
+
+                    {resetRequestMsg && (
+                      <div className="rounded-lg border border-[#B7E4C7] bg-[#ECFDF3] px-3 py-2 text-[11px] font-semibold leading-relaxed text-[#14532D]">
+                        {resetRequestMsg}
+                      </div>
+                    )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px] text-[#59487A]">
+                      <button
+                        type="button"
+                        disabled={resetRequestBusy}
+                        onClick={handleRequestPinReset}
+                        className="font-bold text-[#7A1FA2] underline hover:text-[#5B21B6] disabled:opacity-60"
+                      >
+                        {resetRequestBusy
+                          ? 'กำลังส่งแจ้งเตือนอาจารย์...'
+                          : 'ลืมรหัส PIN? กดแจ้งอาจารย์ขอรีเซ็ตภายใน 24 ชม.'}
+                      </button>
+                      <a
+                        href="https://lin.ee/5DMZK1r"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[#0F6E7A] underline"
+                      >
+                        ทัก LINE @jitdermtae
+                      </a>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3.5 rounded-xl border-2 border-[#7ED0D8] bg-[#ECF9FA] p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0F6E7A] text-[#FFE89E]">
+                      <ShieldCheck className="h-4 w-4" />
+                    </span>
+                    <div>
+                      <p className="text-xs font-extrabold text-[#0E3F47]">
+                        ตั้งรหัส PIN ส่วนตัว 6 หลัก (ครั้งแรกครั้งเดียว)
+                      </p>
+                      <p className="text-[11px] text-[#1D5B65]">
+                        บัญชีสมาชิก: <strong>{pinMaskedName || emailInput}</strong>
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetPinStep}
+                    className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#0F6E7A] hover:bg-white"
+                  >
+                    <ArrowLeft className="h-3 w-3" />
+                    <span>เปลี่ยนเบอร์</span>
+                  </button>
+                </div>
+
+                <p className="text-[11px] leading-relaxed text-[#144B54]">
+                  เพื่อความปลอดภัยของสิทธิ์สมาชิก 99 บาท / VIP และยอดสะสมของคุณ กรุณาตั้งรหัสตัวเลข 6 หลักที่จำง่าย (ใช้งานฟรี ไม่มีค่าใช้จ่าย SMS) เพื่อป้องกันผู้อื่นนำเบอร์โทรไปเข้าใช้งานแทนค่ะ
+                </p>
+
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#0E3F47]">
+                      ตั้งรหัส PIN 6 หลัก *
+                    </label>
+                    <input
+                      type={showPin ? 'text' : 'password'}
+                      inputMode="numeric"
+                      maxLength={6}
+                      autoFocus
+                      value={pinInput}
+                      onChange={(e) => setPinInput(handleDigitsOnly(e.target.value))}
+                      placeholder="••••••"
+                      className="mt-1 h-11 w-full rounded-xl border-2 border-[#8AD3DC] bg-white px-3 text-center font-display text-lg font-extrabold tracking-[0.4em] text-[#113940] focus:border-[#0F6E7A] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#0E3F47]">
+                      ยืนยัน PIN อีกครั้ง *
+                    </label>
+                    <input
+                      type={showPin ? 'text' : 'password'}
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={confirmPinInput}
+                      onChange={(e) => setConfirmPinInput(handleDigitsOnly(e.target.value))}
+                      placeholder="••••••"
+                      className="mt-1 h-11 w-full rounded-xl border-2 border-[#8AD3DC] bg-white px-3 text-center font-display text-lg font-extrabold tracking-[0.4em] text-[#113940] focus:border-[#0F6E7A] focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowPin((s) => !s)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0F6E7A] hover:underline"
+                >
+                  {showPin ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                  <span>{showPin ? 'ซ่อนตัวเลข PIN' : 'แสดงตัวเลข PIN'}</span>
+                </button>
               </div>
             )}
 
@@ -652,17 +1210,23 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </p>
             )}
 
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#4C1D95] text-sm font-semibold text-white hover:bg-[#3B1578] disabled:opacity-60"
-            >
-              {busy
-                ? 'กำลังดำเนินการ...'
-                : mode === 'login'
-                  ? 'เข้าสู่ระบบสมาชิกทันที'
-                  : 'ลงทะเบียนฟรี · เก็บแต้มและใช้งานต่อทันที'}
-            </button>
+            {!(mode === 'login' && loginStage === 'pin-verify' && pinLocked) && (
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#4C1D95] text-sm font-semibold text-white hover:bg-[#3B1578] disabled:opacity-60"
+              >
+                {busy
+                  ? 'กำลังดำเนินการ...'
+                  : mode === 'register'
+                    ? 'ลงทะเบียนฟรี · เก็บแต้มและใช้งานต่อทันที'
+                    : loginStage === 'pin-verify'
+                      ? 'ยืนยันรหัส PIN และเข้าสู่ระบบ'
+                      : loginStage === 'pin-setup'
+                        ? 'บันทึกรหัส PIN 6 หลัก และเข้าสู่ระบบ'
+                        : 'ถัดไป / เข้าสู่ระบบสมาชิก'}
+              </button>
+            )}
           </form>
         )}
       </div>
