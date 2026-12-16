@@ -43,6 +43,7 @@ import {
   playLotusOrbsRevealChime,
   subscribeSoundPreference,
   toggleSoundEnabled,
+  unlockAudioEngine,
 } from '../services/soundEffects';
 import { MembershipTier } from '../types/jitdermtae';
 import { ReadingVoiceButton } from './ReadingVoiceButton';
@@ -1010,6 +1011,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
       return;
     }
 
+    unlockAudioEngine();
     stopShakeTimers();
     setCandidateStickIds([]);
     setBreathElapsedMs(0);

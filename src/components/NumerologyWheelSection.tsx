@@ -23,6 +23,7 @@ import {
   playSiemSiStickDrop,
   subscribeSoundPreference,
   toggleSoundEnabled,
+  unlockAudioEngine,
 } from '../services/soundEffects';
 import { MembershipTier, NumerologyEntry } from '../types/jitdermtae';
 
@@ -306,6 +307,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   }, []);
 
   const beginCylinderShake = () => {
+    unlockAudioEngine();
     stopShakeSoundLoop();
     setIsShaking(true);
     setCandidateEntries([]);
@@ -315,7 +317,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
     playSiemSiShakeRattle();
     shakeIntervalRef.current = window.setInterval(() => {
       playSiemSiShakeRattle();
-    }, 370);
+    }, 280);
   };
 
   const startShake = () => {
@@ -356,6 +358,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
 
   const stopShakeAndDropSticks = () => {
     if (!isShaking || entries.length === 0) return;
+    unlockAudioEngine();
     stopShakeSoundLoop();
     setIsShaking(false);
 
@@ -365,6 +368,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   };
 
   const handleChooseStick = (entry: NumerologyEntry, slotIndex: number) => {
+    unlockAudioEngine();
     playCardFlipReveal(slotIndex);
     setCandidateEntries([]);
     setDisplayCode(entry.code);
@@ -454,7 +458,12 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
 
               <button
                 type="button"
-                onClick={() => toggleSoundEnabled()}
+                onClick={() => {
+                  const enabled = toggleSoundEnabled();
+                  if (enabled) {
+                    playSiemSiShakeRattle();
+                  }
+                }}
                 aria-label={soundOn ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
                 title={soundOn ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
                 className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#DCD6F2] bg-[#FAF8FF] px-2.5 text-[11px] font-semibold text-[#4B4376] transition-colors hover:border-[#2E98A6] hover:text-[#185B68]"

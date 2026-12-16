@@ -7,6 +7,7 @@ import {
   playCardSpreadFan,
   subscribeSoundPreference,
   toggleSoundEnabled,
+  unlockAudioEngine,
 } from '../services/soundEffects';
 import { OracleCard } from '../types/jitdermtae';
 import { OracleCardBack, OracleCardFace } from './OracleCardFace';
@@ -60,21 +61,24 @@ export const OracleDeckStage: React.FC<OracleDeckStageProps> = ({
     const timer = window.setInterval(() => {
       setShufflePassCount((prev) => prev + 1);
       playCardShuffleRiffle();
-    }, 260);
+    }, 230);
     return () => window.clearInterval(timer);
   }, [phase]);
 
   const handleStartWithSound = () => {
+    unlockAudioEngine();
     playCardShuffleRiffle();
     onStartShuffle();
   };
 
   const handleStopWithSound = () => {
+    unlockAudioEngine();
     playCardSpreadFan();
     onStopShuffle();
   };
 
   const handlePickWithSound = (card: OracleCard) => {
+    unlockAudioEngine();
     playCardFlipReveal(selectedCardIds.length);
     onPickCard(card);
   };
