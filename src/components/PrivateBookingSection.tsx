@@ -586,15 +586,15 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
   return (
     <section
       id="private-reading"
-      className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16"
+      className="theme-private scroll-mt-28 border-b-2 border-[#76C6D4] py-16"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <div className="max-w-2xl">
           <p className="text-sm font-semibold text-[#3948B3]">
-            สนทนาแบบส่วนตัว 1 ต่อ 1 · ตรวจสอบคิวว่าง-คิวจองแล้วแบบเรียลไทม์
+            สนทนาส่วนตัวผ่าน LINE Call เสียง · ตรวจสอบคิวว่าง-คิวจองแล้วแบบเรียลไทม์
           </p>
           <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
-            ดูดวงส่วนตัว กับอาจารย์
+            ดูดวงส่วนตัว กับอาจารย์ (LINE Call เสียง)
           </h2>
           <p className="mt-2 text-base text-[#4B4376]">
             เลือกดูวันและเวลาที่อาจารย์เปิดรับจองด้านล่างได้ทันที ช่วงเวลาที่มีผู้จองและชำระเงินแล้วระบบจะล็อกแสดงว่า{' '}
@@ -775,7 +775,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   {selectedPkg.title}
                 </h3>
                 <p className="mt-0.5 text-xs text-[#645382]">
-                  {selectedPkg.duration} · ค่าครูปกติ ฿{selectedPkg.price.toLocaleString('th-TH')}
+                  {selectedPkg.duration} · สนทนาส่วนตัวผ่าน LINE Call เสียง · ค่าครูปกติ ฿{selectedPkg.price.toLocaleString('th-TH')}
                 </p>
               </div>
               <button
@@ -808,6 +808,9 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   </p>
                   <p className="mt-0.5 font-semibold">
                     เวลา: {confirmedInfo.preferredSlot} (ระบบล็อกเวลานี้ให้คุณแล้ว)
+                  </p>
+                  <p className="mt-0.5 font-semibold text-[#0F5963]">
+                    ช่องทาง: สนทนาส่วนตัวผ่าน LINE Call เสียง
                   </p>
                   <p className="mt-1 tabular-nums">
                     ยอดค่าครูสุทธิ:{' '}

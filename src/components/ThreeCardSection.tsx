@@ -320,7 +320,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
   return (
     <section
       id="three-cards"
-      className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16"
+      className="theme-divination scroll-mt-28 border-b-2 border-[#A9B5F0] py-16"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <div className="max-w-2xl">

@@ -4,6 +4,17 @@
   --font-display: "Prompt", "Noto Sans Thai", sans-serif;
   --font-body: "Noto Sans Thai", "Prompt", sans-serif;
   --font-serif-en: "Cormorant Garamond", Georgia, serif;
+  /* Enlarged Thai-friendly typography scale for effortless mobile & app readability */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.55;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.65;
+  --text-base: 1.125rem;
+  --text-base--line-height: 1.75;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.65;
+  --text-xl: 1.4rem;
+  --text-xl--line-height: 1.5;
 }
 
 :root {
@@ -13,11 +24,11 @@
   --prism-indigo: #3947b2;
   --prism-teal: #2e98a6;
   --prism-aqua-soft: #e8f7f9;
-  --prism-canvas: #f5f3fc;
+  --prism-canvas: #f3effc;
   --prism-surface: #ffffff;
-  --prism-ink: #1f1947;
-  --prism-ink-muted: #4b4376;
-  --prism-border: #dcd7f2;
+  --prism-ink: #1b1440;
+  --prism-ink-muted: #42396e;
+  --prism-border: #d4cbf0;
 }
 
 @layer base {
@@ -26,6 +37,12 @@
     font-family: var(--font-body);
     color: var(--prism-ink);
     background-color: var(--prism-canvas);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-size: 1rem;
+    line-height: 1.7;
   }
 
   h1,
@@ -37,7 +54,7 @@
   }
 }
 
-/* Prismatic Brand Surface Helpers (easily revertible theme layer) */
+/* Prismatic Brand Surface Helpers */
 .prism-gradient-btn {
   background: linear-gradient(105deg, #b041bd 0%, #5846b4 52%, #2c96a6 100%);
 }
@@ -49,9 +66,9 @@
   background-image:
     linear-gradient(
       145deg,
-      rgba(241, 224, 253, 0.56) 0%,
-      rgba(229, 232, 253, 0.62) 50%,
-      rgba(215, 241, 246, 0.6) 100%
+      rgba(232, 206, 255, 0.72) 0%,
+      rgba(216, 224, 255, 0.76) 50%,
+      rgba(196, 238, 245, 0.74) 100%
     ),
     url('/assets/aistudio/Ebook__________8435d6cf.jpg');
   background-size: cover;
@@ -62,9 +79,9 @@
   background-image:
     linear-gradient(
       160deg,
-      rgba(240, 225, 253, 0.62) 0%,
-      rgba(227, 232, 253, 0.66) 52%,
-      rgba(214, 242, 247, 0.64) 100%
+      rgba(233, 214, 255, 0.78) 0%,
+      rgba(218, 226, 255, 0.8) 52%,
+      rgba(202, 238, 245, 0.78) 100%
     ),
     url('/assets/aistudio/Ebook__________8435d6cf.jpg');
   background-size: cover;
@@ -75,13 +92,86 @@
   background-image:
     linear-gradient(
       160deg,
-      rgba(247, 238, 255, 0.72) 0%,
-      rgba(238, 241, 254, 0.74) 52%,
-      rgba(228, 246, 250, 0.72) 100%
+      rgba(243, 226, 255, 0.82) 0%,
+      rgba(230, 235, 255, 0.84) 52%,
+      rgba(215, 243, 249, 0.82) 100%
     ),
     url('/assets/aistudio/Ebook__________8435d6cf.jpg');
   background-size: cover;
   background-position: center;
+}
+
+/* === Distinctive Story-Themed Section Palettes (Vibrant, Clear, High-Contrast) === */
+
+/* 1. โทนดูดวง & พยากรณ์ (วงล้อ / ไพ่ 1 ใบ / ไพ่ 3 ใบ): Royal Mystical Violet-Indigo */
+.theme-divination {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(168, 59, 182, 0.2) 0%, transparent 42%),
+    radial-gradient(circle at 88% 85%, rgba(57, 72, 179, 0.2) 0%, transparent 46%),
+    linear-gradient(155deg, #ece0ff 0%, #e1e6ff 52%, #e9dcff 100%);
+}
+
+.theme-divination-alt {
+  background:
+    radial-gradient(circle at 88% 12%, rgba(192, 38, 211, 0.18) 0%, transparent 42%),
+    radial-gradient(circle at 10% 88%, rgba(79, 70, 229, 0.18) 0%, transparent 46%),
+    linear-gradient(155deg, #f3e0ff 0%, #e5e0ff 50%, #dce7ff 100%);
+}
+
+/* 2. โทนเซียมซีจิตเดิมแท้ & โปรแกรมจิต: Warm Sacred Rose-Coral & Gold */
+.theme-siemsi {
+  background:
+    radial-gradient(circle at 14% 12%, rgba(225, 29, 72, 0.16) 0%, transparent 44%),
+    radial-gradient(circle at 88% 82%, rgba(217, 119, 6, 0.2) 0%, transparent 46%),
+    linear-gradient(155deg, #ffe8ee 0%, #fff0dc 52%, #ffe9f2 100%);
+}
+
+/* 3. โทนกติกา แต้มสะสม & ภารกิจ: Warm Golden Honey & Amber */
+.theme-missions {
+  background:
+    radial-gradient(circle at 12% 14%, rgba(217, 119, 6, 0.2) 0%, transparent 44%),
+    radial-gradient(circle at 88% 86%, rgba(168, 85, 247, 0.14) 0%, transparent 44%),
+    linear-gradient(155deg, #fff2cc 0%, #ffefc2 48%, #f8ebff 100%);
+}
+
+/* 4. โทนคลังความรู้ 2027: Emerald Jade & Ocean Mint */
+.theme-knowledge {
+  background:
+    radial-gradient(circle at 12% 12%, rgba(13, 148, 136, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 90% 84%, rgba(2, 132, 199, 0.18) 0%, transparent 46%),
+    linear-gradient(155deg, #d5f5f2 0%, #dcf4fa 52%, #d9f3e8 100%);
+}
+
+/* 5. โทนร้านค้า & Ebook: Royal Sapphire & Periwinkle Blue */
+.theme-shop {
+  background:
+    radial-gradient(circle at 15% 15%, rgba(37, 99, 235, 0.18) 0%, transparent 45%),
+    radial-gradient(circle at 86% 84%, rgba(99, 102, 241, 0.18) 0%, transparent 45%),
+    linear-gradient(155deg, #dce8ff 0%, #e5ecff 50%, #d8f0ff 100%);
+}
+
+/* 6. โทนประวัติอาจารย์ & คอร์สโค้ชชิ่ง: Velvet Orchid, Magenta-Plum & Rose Pearl */
+.theme-coaching {
+  background:
+    radial-gradient(circle at 10% 10%, rgba(162, 28, 175, 0.2) 0%, transparent 44%),
+    radial-gradient(circle at 90% 85%, rgba(219, 39, 119, 0.18) 0%, transparent 46%),
+    linear-gradient(155deg, #fae0f6 0%, #f3dfff 50%, #ffe2ee 100%);
+}
+
+/* 7. โทนดูดวงส่วนตัว 1 ต่อ 1: Exclusive Peacock Teal & Luminous Aqua */
+.theme-private {
+  background:
+    radial-gradient(circle at 14% 12%, rgba(14, 116, 144, 0.22) 0%, transparent 45%),
+    radial-gradient(circle at 86% 84%, rgba(245, 158, 11, 0.14) 0%, transparent 44%),
+    linear-gradient(155deg, #d0f0f5 0%, #dbf3fb 52%, #d6f5ee 100%);
+}
+
+/* 8. โทนสมาชิก VIP & รีวิวชุมชน: Royal Champagne-Violet & Gold */
+.theme-vip {
+  background:
+    radial-gradient(circle at 12% 14%, rgba(124, 58, 237, 0.2) 0%, transparent 44%),
+    radial-gradient(circle at 88% 82%, rgba(217, 119, 6, 0.2) 0%, transparent 46%),
+    linear-gradient(155deg, #efe2ff 0%, #fff0d1 52%, #eadcff 100%);
 }
 
 .prism-dark-surface {

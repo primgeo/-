@@ -212,7 +212,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   const customSafeLink = sanitizeLinkUrl(selectedEntry?.linkUrl);
 
   return (
-    <section id="wheel" className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16">
+    <section id="wheel" className="theme-divination scroll-mt-28 border-b-2 border-[#B9A4EC] py-16">
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <div className="max-w-2xl">
           <p className="text-sm font-semibold text-[#248999]">

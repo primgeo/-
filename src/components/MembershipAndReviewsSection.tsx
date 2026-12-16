@@ -243,7 +243,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
     <>
       {/* เลือกสมาชิกที่เหมาะกับคุณ */}
       {showMembership && (
-      <section id="membership" className="prism-section-backdrop-alt scroll-mt-28 border-b border-[#CFC9EC] py-16">
+      <section id="membership" className="theme-vip scroll-mt-28 border-b-2 border-[#CFAEEB] py-16">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
           <div className="max-w-2xl">
             <p className="text-sm font-semibold text-[#A83BB6]">
@@ -722,7 +722,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
 
       {/* รีวิวจากชุมชนจิตเดิมแท้ */}
       {showReviews && (
-      <section id="reviews" className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16">
+      <section id="reviews" className="theme-vip scroll-mt-28 border-b-2 border-[#D4B8EE] py-16">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">

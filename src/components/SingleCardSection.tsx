@@ -251,7 +251,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
   return (
     <section
       id="single-card"
-      className="prism-section-backdrop-alt scroll-mt-28 border-b border-[#CFC9EC] py-16"
+      className="theme-divination-alt scroll-mt-28 border-b-2 border-[#C7A6EC] py-16"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">

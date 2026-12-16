@@ -31,7 +31,7 @@ export const CoachingCoursesSection: React.FC = () => {
   return (
     <section
       id="coaching-courses"
-      className="scroll-mt-28 border-b-2 border-[#D4CBF0] bg-gradient-to-b from-[#FAF8FF] via-white to-[#F0F9FA] py-16 sm:py-20"
+      className="theme-coaching scroll-mt-28 border-b-2 border-[#D792D2] py-16 sm:py-20"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         {/* Section Header Banner */}

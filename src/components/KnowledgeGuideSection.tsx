@@ -173,7 +173,7 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
   return (
     <section
       id="knowledge-guide"
-      className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16"
+      className="theme-knowledge scroll-mt-28 border-b-2 border-[#80CFCF] py-16"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         {/* Hero Banner Card */}

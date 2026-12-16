@@ -85,9 +85,12 @@ export const PointsHistoryModal: React.FC<PointsHistoryModalProps> = ({
           <div className="rounded-2xl border border-[#EAE2F8] bg-white p-4">
             <div className="flex items-center gap-2 text-xs font-bold text-[#3B1F6B]">
               <Info className="h-4 w-4 text-[#6D28D9]" />
-              <span>กติกาการใช้แต้มสะสมจิตเดิมแท้</span>
+              <span>กติกาการใช้งาน &amp; การใช้แต้มสะสมจิตเดิมแท้</span>
             </div>
             <ul className="mt-2.5 space-y-1.5 text-xs leading-relaxed text-[#4E3E6E]">
+              <li>
+                • <strong>เข้าแอปครั้งแรก (ก่อนลงทะเบียน):</strong> ทดลองหมุนวงล้อเลขศาสตร์ได้ฟรี <strong>2 ครั้ง</strong> และเปิดไพ่จิตเดิมแท้ฟรี <strong>1 ใบ</strong> (ลงทะเบียนฟรีเพื่อรับแต้มต้อนรับ 300 แต้มและสิทธิ์สมาชิกฟรีต่อเนื่อง)
+              </li>
               <li>
                 • <strong>100 แต้ม เท่ากับ 1 บาท</strong> สามารถนำมาใช้เป็นส่วนลดเพิ่มเติมในการจองดูดวงส่วนตัว หรือสั่งซื้อสินค้า (Ebook และชุดไพ่)
               </li>
@@ -108,6 +111,19 @@ export const PointsHistoryModal: React.FC<PointsHistoryModalProps> = ({
                 • หลังจากนำแต้มไปใช้เป็นส่วนลดหรือแลกสิทธิ์ในกิจกรรม แต้มสะสมจะลดลงจากยอดคงเหลือตามจริงทันที
               </li>
             </ul>
+
+            <div className="mt-4 border-t border-[#EAE2F8] pt-3.5">
+              <p className="text-sm font-bold text-[#3B1F6B]">
+                สรุปสิทธิ์สมาชิกแต่ละระดับ:
+              </p>
+              <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-[#4E3E6E]">
+                <li>• <strong>สมาชิกฟรี:</strong> รับ 300 แต้ม · หมุนวงล้อ 3 ครั้ง/วัน · ไพ่ 1 ใบฟรี 7 วัน · ทดลองเซียมซี 3 ครั้ง · คลังความรู้บทนำ+บทที่ 1</li>
+                <li>• <strong>พื้นฐาน (99 บ./เดือน):</strong> รับ 1,000 แต้ม · หมุนวงล้อไม่จำกัด · ไพ่ 1 ใบฟรีทุกวัน · ทดลองไพ่ 3 ใบ 7 วัน · เปิดเซียมซีฟรี 7 ครั้ง · คลังความรู้ครบ 11 บท</li>
+                <li>• <strong>VIP รายเดือน (299 บ./เดือน):</strong> รับ 2,000 แต้ม · ปลดล็อกทุกการดูดวง + เซียมซี 99 ชุดไม่จำกัด · แต้ม x2 · ลด 10% · ค่าแนะนำ 10%</li>
+                <li>• <strong>VIP รายปี (2,999 บ./ปี):</strong> รับ 5,000 แต้ม · ปลดล็อกครบตลอดปี · ฟรี Ebook เล่ม 1 · ลด 20% · ดูดวงส่วนตัวฟรี 1 ครั้ง · ค่าแนะนำ 10%</li>
+                <li>• <strong>VIP ตลอดชีพ (9,999 บ.):</strong> รับ 5,000 แต้ม · ปลดล็อกตลอดชีพ · ฟรี Ebook เล่ม 1–4 · ลด 30% · ดูดวงส่วนตัวฟรี 3 ครั้ง · ค่าแนะนำ 10%</li>
+              </ul>
+            </div>
           </div>
 
           {/* Transaction History */}

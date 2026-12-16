@@ -65,11 +65,13 @@ interface DailyMindHistoryItem {
 
 type ShakerPhase = 'step1-focus' | 'step2-ready' | 'step2-shaking' | 'step2-pick' | 'step3-result';
 
-const TRIAL_USED_STORAGE_KEY = 'jitdermtae_mind_programming_trials_v1';
+const FREE_TRIAL_USED_STORAGE_KEY = 'jitdermtae_mind_programming_trials_v1';
+const BASIC_TRIAL_USED_STORAGE_KEY = 'jitdermtae_mind_programming_basic_trials_v1';
 const PRACTICE_DAYS_STORAGE_KEY = 'jitdermtae_mind_programming_practice_days_v1';
 const SAVED_CARD_STORAGE_KEY = 'jitdermtae_mind_programming_active_card_v1';
 const DAILY_HISTORY_STORAGE_KEY = 'jitdermtae_mind_programming_history_v1';
-const MAX_FREE_BASIC_TRIALS = 3;
+const MAX_FREE_TRIALS = 3;
+const MAX_BASIC_TRIALS = 7;
 
 const THAI_SHORT_MONTHS = [
   'ม.ค.',
@@ -103,9 +105,9 @@ function formatThaiDateTime(iso: string): string {
   return `${day} ${month} ${thaiYear} · ${hh}:${mm} น.`;
 }
 
-function loadTrialCount(): number {
+function loadTrialCount(storageKey: string): number {
   try {
-    const raw = localStorage.getItem(TRIAL_USED_STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     const n = Number(raw);
     return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
   } catch {
@@ -371,7 +373,12 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
     [overrides],
   );
 
-  const [trialsUsed, setTrialsUsed] = useState<number>(() => loadTrialCount());
+  const [freeTrialsUsed, setFreeTrialsUsed] = useState<number>(() =>
+    loadTrialCount(FREE_TRIAL_USED_STORAGE_KEY),
+  );
+  const [basicTrialsUsed, setBasicTrialsUsed] = useState<number>(() =>
+    loadTrialCount(BASIC_TRIAL_USED_STORAGE_KEY),
+  );
   const [practiceDays, setPracticeDays] = useState<string[]>(() => loadPracticeDays());
   const [dailyHistory, setDailyHistory] = useState<DailyMindHistoryItem[]>(() =>
     loadDailyHistory(),
@@ -440,7 +447,10 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
 
   const todayKey = getThailandDateKey();
   const practicedToday = practiceDays.includes(todayKey);
-  const trialsRemaining = Math.max(0, MAX_FREE_BASIC_TRIALS - trialsUsed);
+  const isBasicTier = membershipTierId === 'basic';
+  const maxTrialsForTier = isBasicTier ? MAX_BASIC_TRIALS : MAX_FREE_TRIALS;
+  const activeTrialsUsed = isBasicTier ? basicTrialsUsed : freeTrialsUsed;
+  const trialsRemaining = Math.max(0, maxTrialsForTier - activeTrialsUsed);
   const isLockedForNewDraw = !isVipUnlocked && trialsRemaining === 0;
 
   const activeCategory = useMemo(
@@ -475,6 +485,11 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
 
   const handleProceedToShaker = () => {
     if (isLockedForNewDraw) {
+      onNotify?.(
+        isBasicTier
+          ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีเซียมซีจิตเดิมแท้ครบ 7 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ'
+          : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองเซียมซีจิตเดิมแท้ครบ 3 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ',
+      );
       onUpgradeClick();
       return;
     }
@@ -487,6 +502,11 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
 
   const handleStartShaking = () => {
     if (isLockedForNewDraw) {
+      onNotify?.(
+        isBasicTier
+          ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีเซียมซีจิตเดิมแท้ครบ 7 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ'
+          : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองเซียมซีจิตเดิมแท้ครบ 3 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ',
+      );
       onUpgradeClick();
       return;
     }
@@ -552,12 +572,32 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
     persistHistory([historyEntry, ...dailyHistory].slice(0, 60));
 
     if (!isVipUnlocked) {
-      const nextTrials = Math.min(MAX_FREE_BASIC_TRIALS, trialsUsed + 1);
-      setTrialsUsed(nextTrials);
-      try {
-        localStorage.setItem(TRIAL_USED_STORAGE_KEY, String(nextTrials));
-      } catch {
-        // Ignore storage errors
+      if (isBasicTier) {
+        const nextTrials = Math.min(MAX_BASIC_TRIALS, basicTrialsUsed + 1);
+        setBasicTrialsUsed(nextTrials);
+        try {
+          localStorage.setItem(BASIC_TRIAL_USED_STORAGE_KEY, String(nextTrials));
+        } catch {
+          // Ignore storage errors
+        }
+        if (nextTrials >= MAX_BASIC_TRIALS) {
+          onNotify?.(
+            'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีเซียมซีจิตเดิมแท้ครบ 7 ครั้งแล้วค่ะ อัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อเปิดใช้งานครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ',
+          );
+        }
+      } else {
+        const nextTrials = Math.min(MAX_FREE_TRIALS, freeTrialsUsed + 1);
+        setFreeTrialsUsed(nextTrials);
+        try {
+          localStorage.setItem(FREE_TRIAL_USED_STORAGE_KEY, String(nextTrials));
+        } catch {
+          // Ignore storage errors
+        }
+        if (nextTrials >= MAX_FREE_TRIALS) {
+          onNotify?.(
+            'คุณใช้สิทธิ์สมาชิกฟรีทดลองเซียมซีจิตเดิมแท้ครบ 3 ครั้งแล้วค่ะ อัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อเปิดใช้งานครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ',
+          );
+        }
       }
     }
   };
@@ -659,7 +699,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
   return (
     <section
       id="mind-programming"
-      className="scroll-mt-28 border-y-2 border-[#D4CBF0] bg-gradient-to-b from-[#F8F5FF] via-white to-[#EEF8FA] py-16 sm:py-20"
+      className="theme-siemsi scroll-mt-28 border-y-2 border-[#E8AEAD] py-16 sm:py-20"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         {/* Highlighted Section Header */}
@@ -734,16 +774,28 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
               <p className="font-bold text-[#0E5661]">
                 สิทธิ์สมาชิก VIP เปิดใช้งานสมบูรณ์ — เขย่าเซียมซีรับข้อความโปรแกรมจิต 99 ชุดได้ไม่จำกัดทุกวันค่ะ
               </p>
-            ) : (
+            ) : isBasicTier ? (
               <div className="space-y-1">
                 <p className="font-bold text-[#1F1947]">
-                  สิทธิ์ทดลองชิมลาง (สมาชิกฟรีและสมาชิก 99 บาท):{' '}
-                  <span className="rounded-lg bg-[#5B2EA8] px-2.5 py-0.5 text-sm font-extrabold text-[#FFE89E] tabular-nums">
-                    เหลือ {trialsRemaining} / {MAX_FREE_BASIC_TRIALS} ครั้ง
+                  สิทธิ์สมาชิกพื้นฐาน (฿99/เดือน) เปิดฟรีเซียมซีจิตเดิมแท้ 99 ชุด:{' '}
+                  <span className="rounded-lg bg-[#0F6E7A] px-2.5 py-0.5 text-sm font-extrabold text-[#FFE89E] tabular-nums">
+                    เหลือ {trialsRemaining} / {MAX_BASIC_TRIALS} ครั้ง
                   </span>
                 </p>
                 <p className="text-xs font-medium text-[#4F457D] sm:text-sm">
-                  หลังจากครบ 3 ครั้ง ปลดล็อกใช้งานไม่จำกัดทุกวันด้วยสมาชิก VIP รายเดือน ฿299 ขึ้นไปค่ะ
+                  เปิดฟรีได้ 7 ครั้ง จากนั้นอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดทุกวันค่ะ
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-1">
+                <p className="font-bold text-[#1F1947]">
+                  สิทธิ์สมาชิกฟรี ทดลองเซียมซีจิตเดิมแท้:{' '}
+                  <span className="rounded-lg bg-[#5B2EA8] px-2.5 py-0.5 text-sm font-extrabold text-[#FFE89E] tabular-nums">
+                    เหลือ {trialsRemaining} / {MAX_FREE_TRIALS} ครั้ง
+                  </span>
+                </p>
+                <p className="text-xs font-medium text-[#4F457D] sm:text-sm">
+                  ทดลองฟรีได้ 3 ครั้ง จากนั้นอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกครบ 99 ชุดไม่จำกัดทุกวันค่ะ
                 </p>
               </div>
             )}
@@ -986,10 +1038,12 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                       <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[#8B1F9E]" />
                       <div className="text-sm leading-relaxed text-[#35265E]">
                         <p className="font-extrabold text-[#1F1554]">
-                          คุณทดลองชิมลางครบ 3 ครั้งแล้วค่ะ
+                          {isBasicTier
+                            ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีครบ 7 ครั้งแล้วค่ะ'
+                            : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองครบ 3 ครั้งแล้วค่ะ'}
                         </p>
                         <p className="mt-1">
-                          อัปเกรดเป็น <strong className="text-[#8B1F9E]">VIP รายเดือน ฿299</strong> เพื่อปลดล็อกกระบอกเซียมซีจิตเดิมแท้ครบทั้ง 99 ชุดข้อความ เขย่าและฟังเสียงอ่านได้ทุกวันไม่จำกัด พร้อมสิทธิ์เปิดไพ่ไม่จำกัดค่ะ
+                          อัปเกรดเป็น <strong className="text-[#8B1F9E]">VIP รายเดือน 299 บาท/เดือน</strong> เพื่อปลดล็อกกระบอกเซียมซีจิตเดิมแท้ครบทั้ง 99 ชุดข้อความ เขย่าและฟังเสียงอ่านได้ทุกวันไม่จำกัด พร้อมสิทธิ์เปิดไพ่ไม่จำกัดค่ะ
                         </p>
                       </div>
                     </div>
@@ -999,7 +1053,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                       className="prism-gradient-btn mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition-transform hover:scale-[1.01] whitespace-nowrap"
                     >
                       <Crown className="h-4 w-4" />
-                      <span>อัปเกรดเป็น VIP ฿299 เพื่อปลดล็อก 99 ชุดข้อความ</span>
+                      <span>อัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน</span>
                     </button>
                   </div>
                 ) : (
@@ -1164,7 +1218,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                       )}
                     </button>
 
-                    {!isLockedForNewDraw && (
+                    {!isLockedForNewDraw ? (
                       <button
                         type="button"
                         onClick={handleProceedToShaker}
@@ -1173,8 +1227,30 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                         <RefreshCw className="h-4 w-4" />
                         <span>เขย่ากระบอกเซียมซีเปิดใหม่</span>
                       </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={onUpgradeClick}
+                        className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition-transform hover:scale-[1.01] whitespace-nowrap"
+                      >
+                        <Crown className="h-4 w-4" />
+                        <span>อัปเกรด VIP รายเดือน 299 บ./เดือน</span>
+                      </button>
                     )}
                   </div>
+
+                  {isLockedForNewDraw && (
+                    <div className="rounded-xl border-2 border-[#D49FE3] bg-[#FDF5FF] px-4 py-3.5 text-sm text-[#35265E]">
+                      <p className="font-extrabold text-[#6E188F]">
+                        {isBasicTier
+                          ? 'ครบสิทธิ์สมาชิกพื้นฐานเปิดฟรี 7 ครั้งแล้วค่ะ'
+                          : 'ครบสิทธิ์สมาชิกฟรีทดลอง 3 ครั้งแล้วค่ะ'}
+                      </p>
+                      <p className="mt-1 leading-relaxed">
+                        ต้องการเขย่าเซียมซีจิตเดิมแท้ครบทั้ง 99 ชุดข้อความและฟังเสียงอ่านนำต่อทุกวันไม่จำกัด แนะนำอัปเกรดเป็น <strong>VIP รายเดือน 299 บาท/เดือน</strong> ได้เลยค่ะ
+                      </p>
+                    </div>
+                  )}
                 </div>
               </article>
             ) : (

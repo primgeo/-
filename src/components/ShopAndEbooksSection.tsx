@@ -186,7 +186,7 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
     <>
       {/* Ebook 24 วิธีแก้ปมปัญหาในใจ */}
       {showEbooks && (
-        <section id="ebooks" className="prism-section-backdrop scroll-mt-28 border-b border-[#CFC9EC] py-16">
+        <section id="ebooks" className="theme-shop scroll-mt-28 border-b-2 border-[#9EBCEB] py-16">
           <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
             <div className="max-w-2xl">
               <p className="text-sm font-semibold text-[#248999]">
@@ -430,7 +430,7 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
 
       {/* ร้านค้าไพ่ */}
       {showCardShop && (
-        <section id="card-shop" className="prism-section-backdrop-alt scroll-mt-28 border-b border-[#CFC9EC] py-16">
+        <section id="card-shop" className="theme-shop scroll-mt-28 border-b-2 border-[#95B2E6] py-16">
           <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
             <div className="max-w-2xl">
               <p className="text-sm font-semibold text-[#A83BB6]">

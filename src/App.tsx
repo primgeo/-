@@ -6,6 +6,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AdminBackofficeModal } from './components/AdminBackofficeModal';
 import { AmbientTwinkleStars } from './components/AmbientTwinkleStars';
+import {
+  AppSubTabId,
+  AppZoneId,
+  HomeZoneSelectorHub,
+  resolveSectionTarget,
+  ZoneSubNavHeader,
+} from './components/AppZoneHub';
 import { AuthModal } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
 import { CoachingCoursesSection } from './components/CoachingCoursesSection';
@@ -86,26 +93,12 @@ import {
   SiteImageSlot,
 } from './types/jitdermtae';
 
-const SECTION_IDS = [
-  'home',
-  'wheel',
-  'single-card',
-  'three-cards',
-  'mind-programming',
-  'missions',
-  'knowledge-guide',
-  'ebooks',
-  'card-shop',
-  'about-teacher',
-  'coaching-courses',
-  'private-reading',
-  'membership',
-  'reviews',
-  'contact',
-];
-
 const SECTION_LABELS: Record<string, string> = {
   home: 'หน้าหลัก',
+  'zone-divination': 'โซนดูดวง',
+  'zone-coaching': 'โซนโค้ชชิ่ง',
+  'zone-membership': 'โซนสมาชิก & กติกา',
+  'zone-knowledge': 'โซนความรู้ & ร้านค้า',
   wheel: 'หมุนวงล้อ',
   'single-card': 'ไพ่จิตเดิมแท้ 1 ใบ',
   'three-cards': 'ไพ่จิตเดิมแท้ 3 ใบ',
@@ -404,6 +397,8 @@ export default function App() {
   const [preselectedReadingType, setPreselectedReadingType] = useState<string | undefined>(
     undefined,
   );
+  const [activeZone, setActiveZone] = useState<AppZoneId>('home');
+  const [activeSubTab, setActiveSubTab] = useState<AppSubTabId>('wheel');
   const [activeSection, setActiveSection] = useState<string>('home');
   const [navHistory, setNavHistory] = useState<string[]>(['home']);
   const [guestUsage, setGuestUsage] = useState<{ spins: number; cards: number }>(() =>
@@ -794,28 +789,50 @@ export default function App() {
     }
   }, [dataConfig]);
 
-  // Lightweight scroll-spy
+  // Sync activeSection cleanly with current Zone / Sub-Tab
   useEffect(() => {
-    const handleScroll = () => {
-      const scrollPos = window.scrollY + 140;
-      for (let i = SECTION_IDS.length - 1; i >= 0; i--) {
-        const el = document.getElementById(SECTION_IDS[i]);
-        if (el && el.offsetTop <= scrollPos) {
-          setActiveSection(SECTION_IDS[i]);
-          break;
-        }
-      }
-    };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+    setActiveSection(activeZone === 'home' ? 'home' : activeSubTab);
+  }, [activeZone, activeSubTab]);
 
   const performScrollTo = (sectionId: string) => {
-    setActiveSection(sectionId);
-    const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Contact footer is always visible at the bottom of every zone
+    if (sectionId === 'contact') {
+      const contactEl = document.getElementById('contact');
+      if (contactEl) {
+        contactEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      return;
     }
+
+    const target = resolveSectionTarget(sectionId);
+    setActiveZone(target.zone);
+    if (target.subTab) {
+      setActiveSubTab(target.subTab);
+      setActiveSection(target.subTab);
+    } else {
+      setActiveSection('home');
+    }
+
+    const deepAnchors = new Set([
+      'points-rules',
+      'course-self-love',
+      'course-three-day',
+      'course-private-coach',
+      'coaching-video-reviews',
+    ]);
+
+    window.requestAnimationFrame(() => {
+      window.setTimeout(() => {
+        if (deepAnchors.has(target.anchorId)) {
+          const el = document.getElementById(target.anchorId);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            return;
+          }
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 60);
+    });
   };
 
   const scrollToSection = (sectionId: string) => {
@@ -835,14 +852,14 @@ export default function App() {
       performScrollTo(targetId);
       return;
     }
-    if (activeSection !== 'home') {
+    if (activeZone !== 'home') {
       performScrollTo('home');
     }
   };
 
-  const canGoBack = navHistory.length > 1 || activeSection !== 'home';
+  const canGoBack = navHistory.length > 1 || activeZone !== 'home';
   const previousSectionId =
-    navHistory.length > 1 ? navHistory[navHistory.length - 2] : activeSection !== 'home' ? 'home' : null;
+    navHistory.length > 1 ? navHistory[navHistory.length - 2] : activeZone !== 'home' ? 'home' : null;
   const previousSectionLabel = previousSectionId ? (SECTION_LABELS[previousSectionId] ?? 'หน้าหลัก') : null;
 
   const handleShareReferralLink = async () => {
@@ -1368,6 +1385,7 @@ export default function App() {
         userName={member?.name ?? null}
         membershipLabel={membershipDisplayLabel}
         activeSection={activeSection}
+        activeZone={activeZone}
         canGoBack={canGoBack}
         previousSectionLabel={previousSectionLabel}
         onGoBack={handleGoBackMenu}
@@ -1415,232 +1433,387 @@ export default function App() {
       )}
 
       <main>
-        <HeroPhilosophy
-          siteConfig={siteConfig}
-          heroImageUrl={siteImages.hero}
-          onStartDivination={() =>
-            scrollToSection(
-              siteConfig.visibleSections.wheel
-                ? 'wheel'
-                : siteConfig.visibleSections.singleCard
-                  ? 'single-card'
-                  : 'three-cards',
-            )
-          }
-          onContactTeacher={() => scrollToSection('contact')}
-          onJumpTo={scrollToSection}
-        />
+        {/* === HOME HUB SCREEN: 4 Big Color-Coded Zones + Brand Philosophy + Stats + Social Proof === */}
+        {activeZone === 'home' && (
+          <>
+            <HomeZoneSelectorHub
+              visibleSections={{
+                wheel: siteConfig.visibleSections.wheel,
+                singleCard: siteConfig.visibleSections.singleCard,
+                threeCards: siteConfig.visibleSections.threeCards,
+                missions: siteConfig.visibleSections.missions,
+                ebooks: siteConfig.visibleSections.ebooks,
+                cardShop: siteConfig.visibleSections.cardShop,
+                privateReading: siteConfig.visibleSections.privateReading,
+                membership: siteConfig.visibleSections.membership,
+                reviews: siteConfig.visibleSections.reviews,
+              }}
+              onSelectTarget={scrollToSection}
+            />
 
-        <LiveUsageStatsStrip
-          stats={publicStats}
-          fallbackReviewCount={reviews.length}
-          onJumpToWheel={() => scrollToSection('wheel')}
-          onOpenAuth={() => openAuthModal()}
-        />
-
-        {siteConfig.visibleSections.wheel && (
-          <NumerologyWheelSection
-            entries={numerologyEntries}
-            showIcons={siteConfig.uiIcons.showCardSectionIcons}
-            membershipTierId={membershipTierId}
-            freeSpinsLeft={hasUnlimitedWheel ? 99 : freeSpinsLeft}
-            points={points}
-            requiresGuestRegistration={isUnregisteredGuest && guestUsage.spins >= 2}
-            onPromptRegister={(reason) => openAuthModal(reason)}
-            onCompletedSpin={() => {
-              trackPublicStatEvent('wheel');
-              setCompletedReadingCount((c) => c + 1);
-              if (!hasUnlimitedWheel) {
-                persistDailyQuota({
-                  ...dailyQuota,
-                  spinsUsed: dailyQuota.spinsUsed + 1,
-                });
+            <HeroPhilosophy
+              siteConfig={siteConfig}
+              heroImageUrl={siteImages.hero}
+              hideShortcutCards
+              onStartDivination={() =>
+                scrollToSection(
+                  siteConfig.visibleSections.wheel
+                    ? 'wheel'
+                    : siteConfig.visibleSections.singleCard
+                      ? 'single-card'
+                      : 'three-cards',
+                )
               }
-              if (isUnregisteredGuest) {
-                persistGuestUsage({
-                  ...guestUsage,
-                  spins: guestUsage.spins + 1,
-                });
-              }
-            }}
-            onSpendPointsForSpin={handleSpendPointsForSpin}
-            onUpgradeClick={() => scrollToSection('membership')}
-            onRequestReview={handleRequestReview}
-            onShareReading={(entry) =>
-              setReadingShareState({
-                isOpen: true,
-                payload: { mode: 'wheel', entry },
-                allowTemplateSwitcher: false,
-              })
-            }
-          />
+              onContactTeacher={() => scrollToSection('contact')}
+              onJumpTo={scrollToSection}
+            />
+
+            <LiveUsageStatsStrip
+              stats={publicStats}
+              fallbackReviewCount={reviews.length}
+              onJumpToWheel={() => scrollToSection('wheel')}
+              onOpenAuth={() => openAuthModal()}
+            />
+
+            {siteConfig.visibleSections.reviews && (
+              <MembershipAndReviewsSection
+                currentTierId={membershipTierId}
+                member={member}
+                capturedRefCode={capturedRefCode}
+                reviews={reviews}
+                myPendingReviews={myReviews.filter((r) => r.status === 'pending')}
+                preselectedReadingType={preselectedReadingType}
+                showMembership={false}
+                showReviews={true}
+                onSelectMembership={handleSelectMembership}
+                onMembershipPaymentSubmitted={handleMembershipPaymentSubmitted}
+                onRefreshMembershipStatus={handleManualRefreshMembershipStatus}
+                onSubmitReview={handleSubmitReview}
+                onOpenShareSamples={() =>
+                  setReadingShareState({
+                    isOpen: true,
+                    payload: numerologyEntries[0]
+                      ? { mode: 'wheel', entry: numerologyEntries[19] ?? numerologyEntries[0] }
+                      : null,
+                    allowTemplateSwitcher: true,
+                  })
+                }
+              />
+            )}
+          </>
         )}
 
-        {siteConfig.visibleSections.singleCard && (
-          <SingleCardSection
-            cards={oracleCards}
-            customImages={customImages}
-            customCardBackUrl={siteImages.cardBack}
-            showIcons={siteConfig.uiIcons.showCardSectionIcons}
-            membershipTierId={membershipTierId}
-            freeCardsLeft={isVip ? 99 : freeCardsLeft}
-            freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
-            isFreeTrialExpired={isFreeTrialExpired}
-            points={points}
-            requiresGuestRegistration={isUnregisteredGuest && guestUsage.cards >= 1}
-            onPromptRegister={(reason) => openAuthModal(reason)}
-            onCardDrawn={() => {
-              trackPublicStatEvent('card');
-              setCompletedReadingCount((c) => c + 1);
-              if (!isVip) {
-                persistDailyQuota({
-                  ...dailyQuota,
-                  cardsUsed: dailyQuota.cardsUsed + 1,
-                });
-              }
-              if (isUnregisteredGuest) {
-                persistGuestUsage({
-                  ...guestUsage,
-                  cards: guestUsage.cards + 1,
-                });
-              }
-            }}
-            onSpendPointsForCard={handleSpendPointsForCard}
-            onUpgradeClick={() => scrollToSection('membership')}
-            onRequestReview={handleRequestReview}
-            onShareReading={(payload) =>
-              setReadingShareState({
-                isOpen: true,
-                payload: { mode: 'single-card', ...payload },
-                allowTemplateSwitcher: false,
-              })
-            }
-          />
-        )}
+        {/* === FOCUSED ZONE SCREEN: Colored Zone Header + Sub-Menu Switcher + Active Tool === */}
+        {activeZone !== 'home' && (
+          <>
+            <ZoneSubNavHeader
+              zoneId={activeZone}
+              activeSubTab={activeSubTab}
+              visibleSections={{
+                wheel: siteConfig.visibleSections.wheel,
+                singleCard: siteConfig.visibleSections.singleCard,
+                threeCards: siteConfig.visibleSections.threeCards,
+                missions: siteConfig.visibleSections.missions,
+                ebooks: siteConfig.visibleSections.ebooks,
+                cardShop: siteConfig.visibleSections.cardShop,
+                privateReading: siteConfig.visibleSections.privateReading,
+                membership: siteConfig.visibleSections.membership,
+                reviews: siteConfig.visibleSections.reviews,
+              }}
+              onGoHome={() => scrollToSection('home')}
+              onSelectSubTab={(subId) => scrollToSection(subId)}
+            />
 
-        {siteConfig.visibleSections.threeCards && (
-          <ThreeCardSection
-            cards={oracleCards}
-            customImages={customImages}
-            customCardBackUrl={siteImages.cardBack}
-            showIcons={siteConfig.uiIcons.showCardSectionIcons}
-            membershipTierId={membershipTierId}
-            basicThreeCardsLeft={isVip ? 99 : basicThreeCardsLeft}
-            basicThreeCardTrialDaysUsed={Math.min(7, basicThreeCardTrialDaysUsed)}
-            isBasicThreeCardTrialExpired={isBasicThreeCardTrialExpired}
-            points={points}
-            onThreeCardsCompleted={() => {
-              trackPublicStatEvent('card');
-              setCompletedReadingCount((c) => c + 1);
-              if (membershipTierId === 'basic') {
-                persistDailyQuota({
-                  ...dailyQuota,
-                  threeCardsUsed: dailyQuota.threeCardsUsed + 1,
-                });
-              }
-            }}
-            onSpendPointsForThreeCards={handleSpendPointsForThreeCards}
-            onUpgradeClick={() => scrollToSection('membership')}
-            onRequestReview={handleRequestReview}
-            onShareReading={(payload) =>
-              setReadingShareState({
-                isOpen: true,
-                payload: { mode: 'three-cards', ...payload },
-                allowTemplateSwitcher: false,
-              })
-            }
-          />
-        )}
+            {/* Zone 1: ดูดวง & พยากรณ์ */}
+            {activeZone === 'divination' && activeSubTab === 'wheel' && siteConfig.visibleSections.wheel && (
+              <NumerologyWheelSection
+                entries={numerologyEntries}
+                showIcons={siteConfig.uiIcons.showCardSectionIcons}
+                membershipTierId={membershipTierId}
+                freeSpinsLeft={hasUnlimitedWheel ? 99 : freeSpinsLeft}
+                points={points}
+                requiresGuestRegistration={isUnregisteredGuest && guestUsage.spins >= 2}
+                onPromptRegister={(reason) => openAuthModal(reason)}
+                onCompletedSpin={() => {
+                  trackPublicStatEvent('wheel');
+                  setCompletedReadingCount((c) => c + 1);
+                  if (!hasUnlimitedWheel) {
+                    persistDailyQuota({
+                      ...dailyQuota,
+                      spinsUsed: dailyQuota.spinsUsed + 1,
+                    });
+                  }
+                  if (isUnregisteredGuest) {
+                    persistGuestUsage({
+                      ...guestUsage,
+                      spins: guestUsage.spins + 1,
+                    });
+                  }
+                }}
+                onSpendPointsForSpin={handleSpendPointsForSpin}
+                onUpgradeClick={() => scrollToSection('membership')}
+                onRequestReview={handleRequestReview}
+                onShareReading={(entry) =>
+                  setReadingShareState({
+                    isOpen: true,
+                    payload: { mode: 'wheel', entry },
+                    allowTemplateSwitcher: false,
+                  })
+                }
+              />
+            )}
 
-        <MindProgrammingSection
-          membershipTierId={membershipTierId}
-          isAdminUnlocked={isAdminAuthenticated}
-          refreshTrigger={bookingRefreshKey}
-          onUpgradeClick={() => scrollToSection('membership')}
-          onNotify={(msg) => showToast(msg)}
-        />
+            {activeZone === 'divination' && activeSubTab === 'single-card' && siteConfig.visibleSections.singleCard && (
+              <SingleCardSection
+                cards={oracleCards}
+                customImages={customImages}
+                customCardBackUrl={siteImages.cardBack}
+                showIcons={siteConfig.uiIcons.showCardSectionIcons}
+                membershipTierId={membershipTierId}
+                freeCardsLeft={isVip ? 99 : freeCardsLeft}
+                freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
+                isFreeTrialExpired={isFreeTrialExpired}
+                points={points}
+                requiresGuestRegistration={isUnregisteredGuest && guestUsage.cards >= 1}
+                onPromptRegister={(reason) => openAuthModal(reason)}
+                onCardDrawn={() => {
+                  trackPublicStatEvent('card');
+                  setCompletedReadingCount((c) => c + 1);
+                  if (!isVip) {
+                    persistDailyQuota({
+                      ...dailyQuota,
+                      cardsUsed: dailyQuota.cardsUsed + 1,
+                    });
+                  }
+                  if (isUnregisteredGuest) {
+                    persistGuestUsage({
+                      ...guestUsage,
+                      cards: guestUsage.cards + 1,
+                    });
+                  }
+                }}
+                onSpendPointsForCard={handleSpendPointsForCard}
+                onUpgradeClick={() => scrollToSection('membership')}
+                onRequestReview={handleRequestReview}
+                onShareReading={(payload) =>
+                  setReadingShareState({
+                    isOpen: true,
+                    payload: { mode: 'single-card', ...payload },
+                    allowTemplateSwitcher: false,
+                  })
+                }
+              />
+            )}
 
-        {siteConfig.visibleSections.missions && (
-          <PointsMissionsSection
-            points={points}
-            membershipLabel={currentTier.name}
-            freeSpinsLeft={hasUnlimitedWheel ? 99 : freeSpinsLeft}
-            freeCardsLeft={isVip ? 99 : freeCardsLeft}
-            isFreeTrialExpired={isFreeTrialExpired}
-            freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
-            checkedInDates={checkedInDates}
-            todayDateKey={todayDateKey}
-            lastCheckinBanner={lastCheckinBanner}
-            referralPointRewardsCount={member?.referralPointRewardsCount ?? 0}
-            missions={missions}
-            onCompleteMission={handleCompleteMission}
-            onOpenPointsHistory={() => setIsPointsHistoryOpen(true)}
-          />
-        )}
+            {activeZone === 'divination' && activeSubTab === 'three-cards' && siteConfig.visibleSections.threeCards && (
+              <ThreeCardSection
+                cards={oracleCards}
+                customImages={customImages}
+                customCardBackUrl={siteImages.cardBack}
+                showIcons={siteConfig.uiIcons.showCardSectionIcons}
+                membershipTierId={membershipTierId}
+                basicThreeCardsLeft={isVip ? 99 : basicThreeCardsLeft}
+                basicThreeCardTrialDaysUsed={Math.min(7, basicThreeCardTrialDaysUsed)}
+                isBasicThreeCardTrialExpired={isBasicThreeCardTrialExpired}
+                points={points}
+                onThreeCardsCompleted={() => {
+                  trackPublicStatEvent('card');
+                  setCompletedReadingCount((c) => c + 1);
+                  if (membershipTierId === 'basic') {
+                    persistDailyQuota({
+                      ...dailyQuota,
+                      threeCardsUsed: dailyQuota.threeCardsUsed + 1,
+                    });
+                  }
+                }}
+                onSpendPointsForThreeCards={handleSpendPointsForThreeCards}
+                onUpgradeClick={() => scrollToSection('membership')}
+                onRequestReview={handleRequestReview}
+                onShareReading={(payload) =>
+                  setReadingShareState({
+                    isOpen: true,
+                    payload: { mode: 'three-cards', ...payload },
+                    allowTemplateSwitcher: false,
+                  })
+                }
+              />
+            )}
 
-        <KnowledgeGuideSection
-          logoUrl={siteImages.logo}
-          referralCode={member?.referralCode}
-          membershipTierId={membershipTierId}
-          isAdminUnlocked={isAdminAuthenticated}
-          memberEmail={member ? getMemberIdentifier(member) : null}
-          onUpgradeClick={() => scrollToSection('membership')}
-          onOpenAuth={(reason) => openAuthModal(reason)}
-          onRefreshMembershipStatus={handleManualRefreshMembershipStatus}
-          onShareSuccess={(msg) => showToast(msg)}
-        />
+            {activeZone === 'divination' && activeSubTab === 'private-reading' && siteConfig.visibleSections.privateReading && (
+              <PrivateBookingSection
+                availablePoints={points}
+                membershipTierId={membershipTierId}
+                member={member}
+                refreshTrigger={bookingRefreshKey}
+                onRefreshMemberProfile={refreshMemberProfile}
+                onBookingConfirmed={handleBookingConfirmed}
+              />
+            )}
 
-        {(siteConfig.visibleSections.ebooks || siteConfig.visibleSections.cardShop) && (
-          <ShopAndEbooksSection
-            onAddToCart={handleAddToCart}
-            ebookCoverUrl={siteImages.ebookCover}
-            shopDeckUrl={siteImages.shopDeck}
-            showEbooks={siteConfig.visibleSections.ebooks}
-            showCardShop={siteConfig.visibleSections.cardShop}
-            recentOrderCodes={recentOrderCodes}
-            membershipTierId={membershipTierId}
-          />
-        )}
+            {/* Zone 2: โค้ชชิ่ง & ปลดล็อกใจ */}
+            {activeZone === 'coaching' && activeSubTab === 'mind-programming' && (
+              <MindProgrammingSection
+                membershipTierId={membershipTierId}
+                isAdminUnlocked={isAdminAuthenticated}
+                refreshTrigger={bookingRefreshKey}
+                onUpgradeClick={() => scrollToSection('membership')}
+                onNotify={(msg) => showToast(msg)}
+              />
+            )}
 
-        <TeacherProfileSection onNavigateToSection={scrollToSection} />
+            {activeZone === 'coaching' && activeSubTab === 'coaching-courses' && (
+              <CoachingCoursesSection />
+            )}
 
-        <CoachingCoursesSection />
+            {activeZone === 'coaching' && activeSubTab === 'about-teacher' && (
+              <TeacherProfileSection onNavigateToSection={scrollToSection} />
+            )}
 
-        {siteConfig.visibleSections.privateReading && (
-          <PrivateBookingSection
-            availablePoints={points}
-            membershipTierId={membershipTierId}
-            member={member}
-            refreshTrigger={bookingRefreshKey}
-            onRefreshMemberProfile={refreshMemberProfile}
-            onBookingConfirmed={handleBookingConfirmed}
-          />
-        )}
+            {/* Zone 3: สมาชิก กติกา & แต้มสะสม */}
+            {activeZone === 'membership' && activeSubTab === 'missions' && siteConfig.visibleSections.missions && (
+              <PointsMissionsSection
+                points={points}
+                membershipLabel={currentTier.name}
+                freeSpinsLeft={hasUnlimitedWheel ? 99 : freeSpinsLeft}
+                freeCardsLeft={isVip ? 99 : freeCardsLeft}
+                isFreeTrialExpired={isFreeTrialExpired}
+                freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
+                checkedInDates={checkedInDates}
+                todayDateKey={todayDateKey}
+                lastCheckinBanner={lastCheckinBanner}
+                referralPointRewardsCount={member?.referralPointRewardsCount ?? 0}
+                missions={missions}
+                onCompleteMission={handleCompleteMission}
+                onOpenPointsHistory={() => setIsPointsHistoryOpen(true)}
+              />
+            )}
 
-        {(siteConfig.visibleSections.membership || siteConfig.visibleSections.reviews) && (
-          <MembershipAndReviewsSection
-            currentTierId={membershipTierId}
-            member={member}
-            capturedRefCode={capturedRefCode}
-            reviews={reviews}
-            myPendingReviews={myReviews.filter((r) => r.status === 'pending')}
-            preselectedReadingType={preselectedReadingType}
-            showMembership={siteConfig.visibleSections.membership}
-            showReviews={siteConfig.visibleSections.reviews}
-            onSelectMembership={handleSelectMembership}
-            onMembershipPaymentSubmitted={handleMembershipPaymentSubmitted}
-            onRefreshMembershipStatus={handleManualRefreshMembershipStatus}
-            onSubmitReview={handleSubmitReview}
-            onOpenShareSamples={() =>
-              setReadingShareState({
-                isOpen: true,
-                payload: numerologyEntries[0]
-                  ? { mode: 'wheel', entry: numerologyEntries[19] ?? numerologyEntries[0] }
-                  : null,
-                allowTemplateSwitcher: true,
-              })
-            }
-          />
+            {activeZone === 'membership' && activeSubTab === 'membership' && siteConfig.visibleSections.membership && (
+              <MembershipAndReviewsSection
+                currentTierId={membershipTierId}
+                member={member}
+                capturedRefCode={capturedRefCode}
+                reviews={reviews}
+                myPendingReviews={myReviews.filter((r) => r.status === 'pending')}
+                preselectedReadingType={preselectedReadingType}
+                showMembership={true}
+                showReviews={false}
+                onSelectMembership={handleSelectMembership}
+                onMembershipPaymentSubmitted={handleMembershipPaymentSubmitted}
+                onRefreshMembershipStatus={handleManualRefreshMembershipStatus}
+                onSubmitReview={handleSubmitReview}
+                onOpenShareSamples={() =>
+                  setReadingShareState({
+                    isOpen: true,
+                    payload: numerologyEntries[0]
+                      ? { mode: 'wheel', entry: numerologyEntries[19] ?? numerologyEntries[0] }
+                      : null,
+                    allowTemplateSwitcher: true,
+                  })
+                }
+              />
+            )}
+
+            {activeZone === 'membership' && activeSubTab === 'reviews' && siteConfig.visibleSections.reviews && (
+              <MembershipAndReviewsSection
+                currentTierId={membershipTierId}
+                member={member}
+                capturedRefCode={capturedRefCode}
+                reviews={reviews}
+                myPendingReviews={myReviews.filter((r) => r.status === 'pending')}
+                preselectedReadingType={preselectedReadingType}
+                showMembership={false}
+                showReviews={true}
+                onSelectMembership={handleSelectMembership}
+                onMembershipPaymentSubmitted={handleMembershipPaymentSubmitted}
+                onRefreshMembershipStatus={handleManualRefreshMembershipStatus}
+                onSubmitReview={handleSubmitReview}
+                onOpenShareSamples={() =>
+                  setReadingShareState({
+                    isOpen: true,
+                    payload: numerologyEntries[0]
+                      ? { mode: 'wheel', entry: numerologyEntries[19] ?? numerologyEntries[0] }
+                      : null,
+                    allowTemplateSwitcher: true,
+                  })
+                }
+              />
+            )}
+
+            {/* Zone 4: คลังความรู้ & ร้านค้า */}
+            {activeZone === 'knowledge' && activeSubTab === 'knowledge-guide' && (
+              <KnowledgeGuideSection
+                logoUrl={siteImages.logo}
+                referralCode={member?.referralCode}
+                membershipTierId={membershipTierId}
+                isAdminUnlocked={isAdminAuthenticated}
+                memberEmail={member ? getMemberIdentifier(member) : null}
+                onUpgradeClick={() => scrollToSection('membership')}
+                onOpenAuth={(reason) => openAuthModal(reason)}
+                onRefreshMembershipStatus={handleManualRefreshMembershipStatus}
+                onShareSuccess={(msg) => showToast(msg)}
+              />
+            )}
+
+            {activeZone === 'knowledge' && activeSubTab === 'ebooks' && siteConfig.visibleSections.ebooks && (
+              <ShopAndEbooksSection
+                onAddToCart={handleAddToCart}
+                ebookCoverUrl={siteImages.ebookCover}
+                shopDeckUrl={siteImages.shopDeck}
+                showEbooks={true}
+                showCardShop={false}
+                recentOrderCodes={recentOrderCodes}
+                membershipTierId={membershipTierId}
+              />
+            )}
+
+            {activeZone === 'knowledge' && activeSubTab === 'card-shop' && siteConfig.visibleSections.cardShop && (
+              <ShopAndEbooksSection
+                onAddToCart={handleAddToCart}
+                ebookCoverUrl={siteImages.ebookCover}
+                shopDeckUrl={siteImages.shopDeck}
+                showEbooks={false}
+                showCardShop={true}
+                recentOrderCodes={recentOrderCodes}
+                membershipTierId={membershipTierId}
+              />
+            )}
+            {/* Bottom Return-to-4-Zones Strip so users can switch zones without scrolling back up */}
+            <div className="border-t border-[#D8CFF2] bg-gradient-to-r from-[#F6F0FF] via-[#F2F6FF] to-[#EEF9FA] py-6">
+              <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
+                <p className="text-sm font-semibold text-[#3C2F72]">
+                  ต้องการสลับไปใช้งานโซนอื่นของแอปจิตเดิมแท้ไหมคะ?
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => scrollToSection('home')}
+                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#241457] px-5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-[#3B1E8A]"
+                  >
+                    <span>← กลับหน้าหลัก 4 โซน</span>
+                  </button>
+                  {activeZone !== 'divination' && (
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('zone-divination')}
+                      className="inline-flex h-11 items-center rounded-xl border border-[#C6B6F0] bg-white px-4 text-sm font-bold text-[#4C1D95] hover:bg-[#F5F0FF]"
+                    >
+                      ไปโซนดูดวง
+                    </button>
+                  )}
+                  {activeZone !== 'coaching' && (
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('zone-coaching')}
+                      className="inline-flex h-11 items-center rounded-xl border border-[#E5B3DE] bg-white px-4 text-sm font-bold text-[#86198F] hover:bg-[#FDF2FA]"
+                    >
+                      ไปโซนโค้ชชิ่ง
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </>
         )}
       </main>
 
@@ -1805,6 +1978,7 @@ export default function App() {
       <SmartGuideOverlay
         brandThai={siteConfig.brandThai}
         logoUrl={siteImages.logo}
+        activeZone={activeZone}
         activeSection={activeSection}
         isAnyModalOpen={
           isCartOpen ||

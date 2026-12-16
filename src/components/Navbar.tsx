@@ -1,26 +1,20 @@
 import React, { useRef } from 'react';
 import {
   ArrowLeft,
-  Award,
   BookOpen,
-  CalendarHeart,
   Coins,
   Crown,
-  GraduationCap,
-  Heart,
+  HeartHandshake,
   Home,
-  Layers,
   MessageCircleHeart,
-  RotateCw,
-  ScrollText,
   Share2,
   ShoppingBag,
   Sparkles,
-  Store,
   User,
 } from 'lucide-react';
 import { BRAND_ASSETS } from '../data/assets';
 import { SiteCustomization } from '../types/jitdermtae';
+import { AppZoneId } from './AppZoneHub';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
@@ -30,6 +24,7 @@ interface NavbarProps {
   cartCount: number;
   userName: string | null;
   membershipLabel: string;
+  activeZone?: AppZoneId;
   activeSection: string;
   canGoBack: boolean;
   previousSectionLabel: string | null;
@@ -42,7 +37,7 @@ interface NavbarProps {
   onOpenAdminBackoffice: () => void;
 }
 
-type ShortcutTone = 'orchid' | 'amethyst' | 'indigo' | 'teal';
+type ShortcutTone = 'orchid' | 'amethyst' | 'indigo' | 'teal' | 'amber';
 
 interface ShortcutItem {
   id: string;
@@ -62,13 +57,13 @@ const TONE_STYLES: Record<
   }
 > = {
   orchid: {
-    idleIcon: 'bg-[#F6E4FA] text-[#9E2FAD]',
-    activeWrap: 'border-[#B847C4] bg-[#FAF0FC] text-[#7D248A] shadow-xs',
-    hoverWrap: 'hover:border-[#D99EE3] hover:bg-[#FCF5FE]',
+    idleIcon: 'bg-[#F8E2F5] text-[#9D174D]',
+    activeWrap: 'border-[#B8329F] bg-[#FDF2FA] text-[#7D156B] shadow-xs',
+    hoverWrap: 'hover:border-[#DF9DD4] hover:bg-[#FFF7FD]',
   },
   amethyst: {
-    idleIcon: 'bg-[#EFE8FC] text-[#5834A4]',
-    activeWrap: 'border-[#6A45BA] bg-[#F3EEFD] text-[#45248A] shadow-xs',
+    idleIcon: 'bg-[#EFE8FC] text-[#5B21B6]',
+    activeWrap: 'border-[#6D28D9] bg-[#F3EEFD] text-[#3B1578] shadow-xs',
     hoverWrap: 'hover:border-[#B9A4EB] hover:bg-[#F8F5FE]',
   },
   indigo: {
@@ -77,9 +72,14 @@ const TONE_STYLES: Record<
     hoverWrap: 'hover:border-[#A4B0ED] hover:bg-[#F5F7FF]',
   },
   teal: {
-    idleIcon: 'bg-[#E1F5F8] text-[#1E7E8E]',
-    activeWrap: 'border-[#2E98A6] bg-[#E8F8FA] text-[#175C68] shadow-xs',
+    idleIcon: 'bg-[#E1F5F8] text-[#0F766E]',
+    activeWrap: 'border-[#0E7490] bg-[#E8F8FA] text-[#0E525C] shadow-xs',
     hoverWrap: 'hover:border-[#8FD4DD] hover:bg-[#F1FAFB]',
+  },
+  amber: {
+    idleIcon: 'bg-[#FEF3C7] text-[#B45309]',
+    activeWrap: 'border-[#D97706] bg-[#FFFBEB] text-[#78350F] shadow-xs',
+    hoverWrap: 'hover:border-[#F3CA68] hover:bg-[#FFFDF2]',
   },
 };
 
@@ -89,6 +89,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   points,
   cartCount,
   userName,
+  activeZone = 'home',
   activeSection,
   canGoBack,
   previousSectionLabel,
@@ -124,80 +125,66 @@ export const Navbar: React.FC<NavbarProps> = ({
     }, 3500);
   };
 
-  // Streamlined compact top shortcuts (removed duplicate Points, Cart, plus Ebook, Reviews, Missions)
+  // Streamlined 4-Zone Mobile App Shortcut Bar
+  const hasDivinationZone =
+    siteConfig.visibleSections.wheel ||
+    siteConfig.visibleSections.singleCard ||
+    siteConfig.visibleSections.threeCards ||
+    siteConfig.visibleSections.privateReading;
+  const hasMembershipZone =
+    siteConfig.visibleSections.missions ||
+    siteConfig.visibleSections.membership ||
+    siteConfig.visibleSections.reviews;
+
   const shortcuts: ShortcutItem[] = [
     {
       id: 'home',
       label: 'หน้าหลัก',
       icon: Home,
-      tone: 'amethyst',
-      isActive: activeSection === 'home',
+      tone: 'indigo',
+      isActive: activeZone === 'home',
       action: () => onNavigate('home'),
     },
-    ...(siteConfig.visibleSections.wheel
+    ...(hasDivinationZone
       ? [
           {
-            id: 'wheel',
-            label: 'หมุนวงล้อ',
-            icon: RotateCw,
-            tone: 'teal' as ShortcutTone,
-            isActive: activeSection === 'wheel',
-            action: () => onNavigate('wheel'),
-          },
-        ]
-      : []),
-    ...(siteConfig.visibleSections.singleCard
-      ? [
-          {
-            id: 'single-card',
-            label: 'ไพ่ 1 ใบ',
+            id: 'zone-divination',
+            label: 'ดูดวง & พยากรณ์',
             icon: Sparkles,
-            tone: 'orchid' as ShortcutTone,
-            isActive: activeSection === 'single-card',
-            action: () => onNavigate('single-card'),
+            tone: 'amethyst' as ShortcutTone,
+            isActive: activeZone === 'divination',
+            action: () => onNavigate('zone-divination'),
           },
         ]
       : []),
-    ...(siteConfig.visibleSections.threeCards
+    {
+      id: 'zone-coaching',
+      label: 'โค้ชชิ่ง & ปลดล็อกใจ',
+      icon: HeartHandshake,
+      tone: 'orchid',
+      isActive: activeZone === 'coaching',
+      action: () => onNavigate('zone-coaching'),
+    },
+    ...(hasMembershipZone
       ? [
           {
-            id: 'three-cards',
-            label: 'ไพ่ 3 ใบ',
-            icon: Layers,
-            tone: 'indigo' as ShortcutTone,
-            isActive: activeSection === 'three-cards',
-            action: () => onNavigate('three-cards'),
+            id: 'zone-membership',
+            label: 'สมาชิก & กติกา',
+            icon: Crown,
+            tone: 'amber' as ShortcutTone,
+            isActive: activeZone === 'membership',
+            action: () => onNavigate('zone-membership'),
           },
         ]
       : []),
     {
-      id: 'mind-programming',
-      label: 'เซียมซีจิตเดิมแท้',
-      icon: Heart,
-      tone: 'teal',
-      isActive: activeSection === 'mind-programming',
-      action: () => onNavigate('mind-programming'),
-    },
-    {
-      id: 'knowledge-guide',
-      label: 'คลังความรู้ 2027',
+      id: 'zone-knowledge',
+      label: 'ความรู้ & ร้านค้า',
       icon: BookOpen,
-      tone: 'amethyst',
-      isActive: activeSection === 'knowledge-guide',
-      action: () => onNavigate('knowledge-guide'),
+      tone: 'teal',
+      isActive: activeZone === 'knowledge',
+      action: () => onNavigate('zone-knowledge'),
     },
-    ...(siteConfig.visibleSections.missions
-      ? [
-          {
-            id: 'points-rules',
-            label: 'กติกา',
-            icon: ScrollText,
-            tone: 'indigo' as ShortcutTone,
-            isActive: activeSection === 'points-rules',
-            action: () => onNavigate('points-rules'),
-          },
-        ]
-      : []),
     {
       id: 'share-link',
       label: 'แชร์รับค่าแนะนำ',
@@ -205,63 +192,11 @@ export const Navbar: React.FC<NavbarProps> = ({
       tone: 'orchid',
       action: onShareReferral,
     },
-    ...(siteConfig.visibleSections.membership
-      ? [
-          {
-            id: 'membership',
-            label: 'สมาชิก',
-            icon: Crown,
-            tone: 'amethyst' as ShortcutTone,
-            isActive: activeSection === 'membership',
-            action: () => onNavigate('membership'),
-          },
-        ]
-      : []),
-    ...(siteConfig.visibleSections.cardShop
-      ? [
-          {
-            id: 'card-shop',
-            label: 'ร้านค้า',
-            icon: Store,
-            tone: 'teal' as ShortcutTone,
-            isActive: activeSection === 'card-shop',
-            action: () => onNavigate('card-shop'),
-          },
-        ]
-      : []),
-    ...(siteConfig.visibleSections.privateReading
-      ? [
-          {
-            id: 'private-reading',
-            label: 'ดูดวงส่วนตัว',
-            icon: CalendarHeart,
-            tone: 'indigo' as ShortcutTone,
-            isActive: activeSection === 'private-reading',
-            action: () => onNavigate('private-reading'),
-          },
-        ]
-      : []),
-    {
-      id: 'coaching-courses',
-      label: 'คอร์ส & โค้ชชิ่ง',
-      icon: GraduationCap,
-      tone: 'orchid',
-      isActive: activeSection === 'coaching-courses',
-      action: () => onNavigate('coaching-courses'),
-    },
-    {
-      id: 'about-teacher',
-      label: 'ประวัติอาจารย์',
-      icon: Award,
-      tone: 'amethyst',
-      isActive: activeSection === 'about-teacher',
-      action: () => onNavigate('about-teacher'),
-    },
     {
       id: 'contact',
       label: 'ติดต่ออาจารย์',
       icon: MessageCircleHeart,
-      tone: 'teal',
+      tone: 'indigo',
       isActive: activeSection === 'contact',
       action: () => onNavigate('contact'),
     },
@@ -398,7 +333,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   key={item.id}
                   type="button"
                   onClick={item.action}
-                  className={`group inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-[11px] font-semibold transition-all duration-150 hover:-translate-y-0.5 whitespace-nowrap ${
+                  className={`group inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-semibold transition-all duration-150 hover:-translate-y-0.5 whitespace-nowrap ${
                     item.isActive
                       ? style.activeWrap
                       : `border-[#DDD8F2] bg-white/92 text-[#2A225A] ${style.hoverWrap}`

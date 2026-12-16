@@ -6,24 +6,22 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
-  Disc3,
   HeartHandshake,
-  Layers,
-  LayoutGrid,
+  Home,
   MessageSquareHeart,
   Minimize2,
-  ScrollText,
   Share2,
   Sparkles,
-  Wand2,
   X,
 } from 'lucide-react';
 import { BRAND_ASSETS } from '../data/assets';
 import { MembershipTier, MissionItem } from '../types/jitdermtae';
+import { AppZoneId } from './AppZoneHub';
 
 interface SmartGuideOverlayProps {
   brandThai: string;
   logoUrl?: string;
+  activeZone?: AppZoneId;
   activeSection: string;
   isAnyModalOpen: boolean;
   points: number;
@@ -83,8 +81,8 @@ const MAX_NUDGES_PER_SESSION = 6;
 interface SideNavRailItem {
   id: string;
   label: string;
-  shortLabel?: string;
-  group: 'free-reading' | 'main';
+  group: 'zone' | 'quick';
+  zoneMatch?: AppZoneId;
   gradientClass: string;
   ringClass: string;
   icon: React.ReactNode;
@@ -253,6 +251,7 @@ function GiftPointsEmblem({ className = 'h-11 w-11' }: { className?: string }) {
 export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
   brandThai,
   logoUrl,
+  activeZone = 'home',
   activeSection,
   isAnyModalOpen,
   points,
@@ -664,87 +663,73 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
   };
 
   const sideRailItems = useMemo<SideNavRailItem[]>(() => {
-    const items: SideNavRailItem[] = [];
+    const items: SideNavRailItem[] = [
+      {
+        id: 'home',
+        label: 'หน้าหลัก 4 โซน',
+        group: 'zone',
+        zoneMatch: 'home',
+        gradientClass: 'from-[#312E81] to-[#1E1B4B]',
+        ringClass: 'ring-[#C7D2FE]',
+        icon: <Home className="h-4 w-4 shrink-0" />,
+      },
+    ];
 
-    if (visibleSections.wheel) {
+    const hasDivination =
+      visibleSections.wheel ||
+      visibleSections.singleCard ||
+      visibleSections.threeCards !== false ||
+      visibleSections.privateReading;
+
+    if (hasDivination) {
       items.push({
-        id: 'wheel',
-        label: 'วงล้อฟรี',
-        group: 'free-reading',
-        gradientClass: 'from-[#6D28D9] to-[#4C1D95]',
+        id: 'zone-divination',
+        label: 'ดูดวง & พยากรณ์',
+        group: 'zone',
+        zoneMatch: 'divination',
+        gradientClass: 'from-[#5B21B6] to-[#3730A3]',
         ringClass: 'ring-[#DDD6FE]',
-        icon: <Disc3 className="h-4 w-4 shrink-0" />,
+        icon: <Sparkles className="h-4 w-4 shrink-0" />,
       });
     }
-    if (visibleSections.singleCard) {
-      items.push({
-        id: 'single-card',
-        label: 'ไพ่ 1 ใบ',
-        group: 'free-reading',
-        gradientClass: 'from-[#C026D3] to-[#86198F]',
-        ringClass: 'ring-[#F5D0FE]',
-        icon: <Layers className="h-4 w-4 shrink-0" />,
-      });
-    }
-    if (visibleSections.threeCards !== false) {
-      items.push({
-        id: 'three-cards',
-        label: 'ไพ่ 3 ใบ',
-        group: 'free-reading',
-        gradientClass: 'from-[#2563EB] to-[#1E3A8A]',
-        ringClass: 'ring-[#BFDBFE]',
-        icon: <LayoutGrid className="h-4 w-4 shrink-0" />,
-      });
-    }
-    if (visibleSections.missions) {
-      items.push({
-        id: 'points-rules',
-        label: 'กติกา',
-        group: 'main',
-        gradientClass: 'from-[#D97706] to-[#9A3412]',
-        ringClass: 'ring-[#FDE68A]',
-        icon: <ScrollText className="h-4 w-4 shrink-0" />,
-      });
-    }
+
     items.push({
-      id: 'knowledge-guide',
-      label: 'คลังความรู้ 2027',
-      group: 'main',
-      gradientClass: 'from-[#0D9488] to-[#115E59]',
-      ringClass: 'ring-[#99F6E4]',
-      icon: <BookOpen className="h-4 w-4 shrink-0" />,
-    });
-    items.push({
-      id: 'mind-programming',
-      label: 'เซียมซีจิตเดิมแท้',
-      group: 'main',
-      gradientClass: 'from-[#E11D48] to-[#9F1239]',
-      ringClass: 'ring-[#FECDD3]',
-      icon: <Wand2 className="h-4 w-4 shrink-0" />,
-    });
-    if (visibleSections.membership) {
-      items.push({
-        id: 'membership',
-        label: 'สมาชิก',
-        group: 'main',
-        gradientClass: 'from-[#7C3AED] to-[#4338CA]',
-        ringClass: 'ring-[#DDD6FE]',
-        icon: <Crown className="h-4 w-4 shrink-0" />,
-      });
-    }
-    items.push({
-      id: 'coaching-courses',
-      label: 'คอร์สโค้ชชิ่ง',
-      group: 'main',
-      gradientClass: 'from-[#A21CAF] to-[#6B21A8]',
+      id: 'zone-coaching',
+      label: 'โค้ชชิ่ง & ปลดล็อก',
+      group: 'zone',
+      zoneMatch: 'coaching',
+      gradientClass: 'from-[#9D174D] to-[#86198F]',
       ringClass: 'ring-[#F5D0FE]',
       icon: <HeartHandshake className="h-4 w-4 shrink-0" />,
     });
+
+    if (visibleSections.missions || visibleSections.membership || visibleSections.reviews) {
+      items.push({
+        id: 'zone-membership',
+        label: 'สมาชิก & กติกา',
+        group: 'zone',
+        zoneMatch: 'membership',
+        gradientClass: 'from-[#B45309] to-[#92400E]',
+        ringClass: 'ring-[#FDE68A]',
+        icon: <Crown className="h-4 w-4 shrink-0" />,
+      });
+    }
+
+    items.push({
+      id: 'zone-knowledge',
+      label: 'ความรู้ & ร้านค้า',
+      group: 'zone',
+      zoneMatch: 'knowledge',
+      gradientClass: 'from-[#0F766E] to-[#1D4ED8]',
+      ringClass: 'ring-[#99F6E4]',
+      icon: <BookOpen className="h-4 w-4 shrink-0" />,
+    });
+
     if (visibleSections.privateReading) {
       items.push({
         id: 'private-reading',
-        label: 'ดูดวงส่วนตัว',
-        group: 'main',
+        label: 'ดูดวงส่วนตัว 1:1',
+        group: 'quick',
         gradientClass: 'from-[#0284C7] to-[#0E7490]',
         ringClass: 'ring-[#BAE6FD]',
         icon: <CalendarHeart className="h-4 w-4 shrink-0" />,
@@ -754,8 +739,8 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
     return items;
   }, [visibleSections]);
 
-  const freeReadingRailItems = sideRailItems.filter((item) => item.group === 'free-reading');
-  const mainRailItems = sideRailItems.filter((item) => item.group === 'main');
+  const zoneRailItems = sideRailItems.filter((item) => item.group === 'zone');
+  const quickRailItems = sideRailItems.filter((item) => item.group === 'quick');
 
   const secondaryShortcuts = [
     visibleSections.singleCard && {
@@ -1102,12 +1087,12 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
         </aside>
       )}
 
-      {/* Stage 3: Vivid Vertical Side Quick-Nav Dock Rail (Right Edge, Color-Coded with Clear Icons & Labels) */}
+      {/* Stage 3: Streamlined 4-Zone Vertical Side Quick-Nav Dock Rail */}
       {stage === 'docked' && !isAnyModalOpen && !isPostReadingOpen && (
         <nav
-          aria-label="แถบทางลัดเมนูหลักจิตเดิมแท้"
+          aria-label="แถบทางลัด 4 โซนหลักจิตเดิมแท้"
           className={`fixed right-1.5 top-1/2 z-40 -translate-y-1/2 transition-all duration-200 sm:right-2.5 ${
-            isRailExpanded ? 'w-[154px] sm:w-[164px]' : 'w-[48px]'
+            isRailExpanded ? 'w-[158px] sm:w-[168px]' : 'w-[48px]'
           }`}
         >
           <div className="flex max-h-[86vh] flex-col overflow-y-auto rounded-2xl border-2 border-[#D2C6F2] bg-white/95 p-1.5 shadow-[0_12px_32px_rgba(31,20,78,0.20)] backdrop-blur-md">
@@ -1115,8 +1100,8 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
             <button
               type="button"
               onClick={() => setIsRailExpanded((prev) => !prev)}
-              aria-label={isRailExpanded ? 'ย่อแถบทางลัดเป็นไอคอน' : 'ขยายแถบทางลัดแสดงชื่อเมนู'}
-              title={isRailExpanded ? 'ย่อเป็นแถบไอคอน' : 'ขยายดูชื่อเมนูทั้งหมด'}
+              aria-label={isRailExpanded ? 'ย่อแถบทางลัดเป็นไอคอน' : 'ขยายแถบทางลัดแสดงชื่อโซน'}
+              title={isRailExpanded ? 'ย่อเป็นแถบไอคอน' : 'ขยายดูชื่อโซนทั้งหมด'}
               className={`mb-1.5 flex items-center rounded-xl bg-gradient-to-r from-[#241457] via-[#4C1D95] to-[#0F6E7A] text-white transition-colors hover:opacity-95 ${
                 isRailExpanded
                   ? 'justify-between px-2.5 py-1.5'
@@ -1126,7 +1111,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
               {isRailExpanded ? (
                 <>
                   <span className="text-[11px] font-extrabold tracking-wide text-[#FFE89E] whitespace-nowrap">
-                    ทางลัดเมนู
+                    ทางลัด 4 โซน
                   </span>
                   <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#FFE89E]" />
                 </>
@@ -1135,51 +1120,12 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
               )}
             </button>
 
-            {/* Group 1: ดูดวงฟรี (วงล้อ / ไพ่ 1 ใบ / ไพ่ 3 ใบ) */}
-            {freeReadingRailItems.length > 0 && (
-              <div className="mb-1.5 rounded-xl border border-[#DFD4F8] bg-[#F7F3FF] p-1">
-                {isRailExpanded && (
-                  <p className="px-1.5 pb-1 text-[10px] font-extrabold tracking-wide text-[#5B21B6]">
-                    ดูดวงฟรี
-                  </p>
-                )}
-                <div className="flex flex-col gap-1">
-                  {freeReadingRailItems.map((item) => {
-                    const isActive = activeSection === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => onNavigate(item.id)}
-                        title={item.label}
-                        aria-label={`ไปที่ ${item.label}`}
-                        className={`group flex items-center rounded-lg bg-gradient-to-r ${item.gradientClass} text-white shadow-xs transition-all duration-150 hover:scale-[1.02] hover:brightness-110 ${
-                          isRailExpanded
-                            ? 'h-8 w-full gap-2 px-2 text-left'
-                            : 'h-8 w-full justify-center'
-                        } ${isActive ? `ring-2 ${item.ringClass} ring-offset-1` : ''}`}
-                      >
-                        <span className="flex shrink-0 items-center justify-center text-[#FFE89E]">
-                          {item.icon}
-                        </span>
-                        {isRailExpanded && (
-                          <span className="truncate font-display text-[11px] font-extrabold tracking-tight text-white">
-                            {item.label}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Group 2: กติกา · คลังความรู้ 2027 · เซียมซี · สมาชิก · คอร์สโค้ชชิ่ง · ดูดวงส่วนตัว */}
-            <div className="flex flex-col gap-1">
-              {mainRailItems.map((item) => {
+            {/* Primary 4 Zones + Home */}
+            <div className="flex flex-col gap-1.5">
+              {zoneRailItems.map((item) => {
                 const isActive =
-                  activeSection === item.id ||
-                  (item.id === 'points-rules' && activeSection === 'missions');
+                  item.zoneMatch === activeZone &&
+                  !(item.zoneMatch === 'divination' && activeSection === 'private-reading');
                 return (
                   <button
                     key={item.id}
@@ -1193,11 +1139,11 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
                         : 'h-9 w-full justify-center'
                     } ${isActive ? `ring-2 ${item.ringClass} ring-offset-1` : ''}`}
                   >
-                    <span className="flex shrink-0 items-center justify-center text-[#FFF3C4]">
+                    <span className="flex shrink-0 items-center justify-center text-[#FFE89E]">
                       {item.icon}
                     </span>
                     {isRailExpanded && (
-                      <span className="truncate font-display text-[11.5px] font-extrabold tracking-tight text-white">
+                      <span className="truncate font-display text-xs font-extrabold tracking-tight text-white">
                         {item.label}
                       </span>
                     )}
@@ -1205,6 +1151,38 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
                 );
               })}
             </div>
+
+            {/* 1-Tap Quick Highlight: ดูดวงส่วนตัว 1:1 */}
+            {quickRailItems.length > 0 && (
+              <div className="mt-2 border-t border-[#E3DCF6] pt-2">
+                {quickRailItems.map((item) => {
+                  const isActive = activeSection === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onNavigate(item.id)}
+                      title={item.label}
+                      aria-label={`ไปที่ ${item.label}`}
+                      className={`group flex items-center rounded-xl bg-gradient-to-r ${item.gradientClass} text-white shadow-xs transition-all duration-150 hover:scale-[1.02] hover:brightness-110 ${
+                        isRailExpanded
+                          ? 'h-9 w-full gap-2 px-2.5 text-left'
+                          : 'h-9 w-full justify-center'
+                      } ${isActive ? `ring-2 ${item.ringClass} ring-offset-1` : ''}`}
+                    >
+                      <span className="flex shrink-0 items-center justify-center text-[#FFF3C4]">
+                        {item.icon}
+                      </span>
+                      {isRailExpanded && (
+                        <span className="truncate font-display text-xs font-extrabold tracking-tight text-white">
+                          {item.label}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </nav>
       )}

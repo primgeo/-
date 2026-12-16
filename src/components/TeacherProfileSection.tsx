@@ -95,7 +95,7 @@ export const TeacherProfileSection: React.FC<TeacherProfileSectionProps> = ({
   return (
     <section
       id="about-teacher"
-      className="scroll-mt-28 border-y border-[#D8D3F0] bg-white py-16 sm:py-20"
+      className="theme-coaching scroll-mt-28 border-y-2 border-[#DFA0DA] py-16 sm:py-20"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         {/* Editorial Section Header */}

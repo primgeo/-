@@ -8,6 +8,7 @@ import { DynamicIcon } from './DynamicIcon';
 interface HeroPhilosophyProps {
   siteConfig: SiteCustomization;
   heroImageUrl?: string;
+  hideShortcutCards?: boolean;
   onStartDivination: () => void;
   onContactTeacher: () => void;
   onJumpTo: (sectionId: string) => void;
@@ -37,6 +38,7 @@ const SHORTCUT_CARD_ACCENTS = [
 export const HeroPhilosophy: React.FC<HeroPhilosophyProps> = ({
   siteConfig,
   heroImageUrl,
+  hideShortcutCards = false,
   onStartDivination,
   onContactTeacher,
   onJumpTo,
@@ -119,7 +121,7 @@ export const HeroPhilosophy: React.FC<HeroPhilosophyProps> = ({
         </div>
 
         {/* Dynamic Shortcut Cards (Harmonized with Orchid / Indigo / Teal palette) */}
-        {siteConfig.shortcutLinks.length > 0 && (
+        {!hideShortcutCards && siteConfig.shortcutLinks.length > 0 && (
           <div
             className={`mt-10 grid gap-4 ${
               siteConfig.shortcutLinks.length === 1
