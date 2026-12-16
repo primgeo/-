@@ -10,13 +10,14 @@ import {
   Home,
   MessageSquareHeart,
   Minimize2,
+  ScrollText,
   Share2,
   Sparkles,
   X,
 } from 'lucide-react';
 import { BRAND_ASSETS } from '../data/assets';
 import { MembershipTier, MissionItem } from '../types/jitdermtae';
-import { AppZoneId } from './AppZoneHub';
+import { APP_ZONES, AppZoneId } from './AppZoneHub';
 
 interface SmartGuideOverlayProps {
   brandThai: string;
@@ -65,11 +66,11 @@ interface GentleNudgeItem {
   onAction: () => void;
 }
 
-const WELCOME_SEEN_SESSION_KEY = 'jitdermtae_welcome_guide_seen_v2';
+const WELCOME_SEEN_SESSION_KEY = 'jitdermtae_welcome_guide_seen_v3';
 const POST_READING_SEEN_SESSION_KEY = 'jitdermtae_post_reading_coaching_seen_v1';
 const FOCUS_SECTIONS = new Set(['wheel', 'single-card', 'three-cards', 'mind-programming']);
-const WELCOME_SHOW_DELAY_MS = 900;
-const WELCOME_AUTO_SHRINK_MS = 9000;
+const WELCOME_SHOW_DELAY_MS = 800;
+const WELCOME_AUTO_SHRINK_MS = 14000;
 const POST_READING_DELAY_MS = 22000;
 const POST_READING_ACTIVE_READ_DEFER_MS = 8000;
 const POST_READING_RECENT_ACTIVITY_WINDOW_MS = 5000;
@@ -126,62 +127,6 @@ function FortuneWheelEmblem({ className = 'h-12 w-12' }: { className?: string })
         99
       </text>
       <polygon points="32,14 25,3 39,3" fill="#F8C94C" stroke="#5C2D91" strokeWidth="1.5" />
-    </svg>
-  );
-}
-
-/** Unmistakable Oracle Card Fan SVG Emblem (3 fanned tarot/oracle cards with gold star) */
-function OracleCardsEmblem({ className = 'h-11 w-11' }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className={className}>
-      <g transform="rotate(-14 32 38)">
-        <rect
-          x="16"
-          y="12"
-          width="24"
-          height="36"
-          rx="4.5"
-          fill="#6B3FA8"
-          stroke="#FCE8A6"
-          strokeWidth="2"
-        />
-      </g>
-      <g transform="rotate(14 32 38)">
-        <rect
-          x="24"
-          y="12"
-          width="24"
-          height="36"
-          rx="4.5"
-          fill="#248999"
-          stroke="#FCE8A6"
-          strokeWidth="2"
-        />
-      </g>
-      <rect
-        x="20"
-        y="10"
-        width="24"
-        height="38"
-        rx="5"
-        fill="#3B1F6B"
-        stroke="#FCE8A6"
-        strokeWidth="2.4"
-      />
-      <rect
-        x="23.5"
-        y="13.5"
-        width="17"
-        height="31"
-        rx="2.5"
-        stroke="#FCE8A6"
-        strokeOpacity="0.65"
-        strokeWidth="1.2"
-      />
-      <path
-        d="M32 21 L34.2 26.8 L40 29 L34.2 31.2 L32 37 L29.8 31.2 L24 29 L29.8 26.8 Z"
-        fill="#FCE8A6"
-      />
     </svg>
   );
 }
@@ -742,150 +687,174 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
   const zoneRailItems = sideRailItems.filter((item) => item.group === 'zone');
   const quickRailItems = sideRailItems.filter((item) => item.group === 'quick');
 
-  const secondaryShortcuts = [
-    visibleSections.singleCard && {
-      id: 'single-card',
-      title: 'ไพ่จิตเดิมแท้',
-      subtitle: 'เปิดฟรี 1 ใบ',
-      renderIcon: () => <OracleCardsEmblem className="h-11 w-11" />,
-    },
-    visibleSections.privateReading && {
-      id: 'private-reading',
-      title: 'ดูดวงส่วนตัว',
-      subtitle: 'เช็คคิวว่าง',
-      renderIcon: () => <BookingCalendarEmblem className="h-11 w-11" />,
-    },
-    (visibleSections.missions || visibleSections.membership) && {
-      id: visibleSections.missions ? 'missions' : 'membership',
-      title: 'รับแต้มฟรี',
-      subtitle: 'ภารกิจ · VIP',
-      renderIcon: () => <GiftPointsEmblem className="h-11 w-11" />,
-    },
-  ].filter(Boolean) as Array<{
-    id: string;
-    title: string;
-    subtitle: string;
-    renderIcon: () => React.ReactNode;
-  }>;
+  const welcomeZones = useMemo(() => {
+    const hasDivination =
+      visibleSections.wheel ||
+      visibleSections.singleCard ||
+      visibleSections.threeCards !== false ||
+      visibleSections.privateReading;
+    const hasMembership =
+      visibleSections.missions || visibleSections.membership || visibleSections.reviews;
+
+    return APP_ZONES.filter((z) => {
+      if (z.id === 'divination') return hasDivination;
+      if (z.id === 'membership') return hasMembership;
+      return true;
+    }).map((zone) => {
+      const quickSummary =
+        zone.id === 'divination'
+          ? 'วงล้อฟรี · ไพ่ 1–3 ใบ · ดูดวงส่วนตัว LINE Call เสียง'
+          : zone.id === 'coaching'
+            ? 'เซียมซี 99 ชุด · คอร์สรักตัวเอง · หลักสูตร 3 Day'
+            : zone.id === 'membership'
+              ? 'กติกา 5 ระดับ · เช็คอินรับแต้ม · รีวิวจริง'
+              : 'คลังความรู้ 2027 · Ebook 4 เล่ม · ร้านค้าชุดไพ่';
+      return { ...zone, quickSummary };
+    });
+  }, [visibleSections]);
 
   if (stage === 'hidden') return null;
 
   return (
     <>
-      {/* Stage 1: Free-Hook Hero Welcome Popup (Bold & Unmistakable -> Auto-Shrinks to Corner) */}
+      {/* Stage 1: Branded 4-Zone First-Visit Welcome Popup with Prominent Logo & Important Bottom Strip */}
       {(stage === 'welcome' || stage === 'shrinking') && !isAnyModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="ดูดวงฟรี รับเลขมงคลประจำวัน จิตเดิมแท้"
+          aria-label="ยินดีต้อนรับสู่ จิตเดิมแท้ 4 โซนบริการหลัก"
           onClick={(e) => {
             if (e.target === e.currentTarget) shrinkWelcomeToCorner();
           }}
-          className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-200 ${
+          className={`fixed inset-0 z-50 flex items-center justify-center p-3 transition-opacity duration-200 sm:p-4 ${
             stage === 'shrinking'
               ? 'bg-[#18103D]/0 opacity-0 pointer-events-none'
-              : 'bg-[#18103D]/45 backdrop-blur-[2px] opacity-100'
+              : 'bg-[#18103D]/55 backdrop-blur-[3px] opacity-100'
           }`}
         >
           <div
-            className={`w-full max-w-[440px] overflow-hidden rounded-2xl border border-[#D8D4F0] bg-white shadow-2xl transition-all duration-200 ${
+            className={`max-h-[92vh] w-full max-w-[540px] overflow-y-auto rounded-3xl border-2 border-[#D4C7F4] bg-white shadow-2xl transition-all duration-200 ${
               stage === 'shrinking'
                 ? 'translate-x-10 translate-y-16 scale-75 opacity-0'
                 : 'animate-welcome-expand scale-100 opacity-100'
             }`}
           >
-            {/* Prominent Free-Hook Spotlight Hero */}
-            <div className="prism-dark-surface relative px-5 pt-5 pb-6 text-white sm:px-6">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
+            {/* Top Brand Hero with Prominent Circular Logo */}
+            <div className="prism-dark-surface relative px-5 pt-5 pb-5 text-white sm:px-6">
+              <button
+                type="button"
+                onClick={shrinkWelcomeToCorner}
+                aria-label="ปิดหน้าต่างต้อนรับ"
+                className="absolute top-3.5 right-3.5 flex h-10 w-10 items-center justify-center rounded-xl bg-white/14 text-white transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCE8A6]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+
+              <div className="flex items-center gap-4 pr-10">
+                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-[#FCE8A6] bg-white shadow-lg ring-4 ring-[#FCE8A6]/20 sm:h-18 sm:w-18">
                   <img
                     src={resolvedLogo}
-                    alt={brandThai}
+                    alt={`โลโก้ ${brandThai}`}
                     referrerPolicy="no-referrer"
-                    className="h-8 w-8 shrink-0 rounded-full border border-[#FCE8A6]/70 object-cover"
+                    className={`h-full w-full object-cover object-center ${
+                      logoUrl ? '' : 'scale-[1.92]'
+                    }`}
                   />
-                  <span className="font-display text-xs font-semibold tracking-wide text-[#FCE8A6]">
-                    {brandThai} · สิทธิ์ทดลองฟรีสำหรับคุณ
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={shrinkWelcomeToCorner}
-                  aria-label="ปิดหน้าต่างต้อนรับ"
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/12 text-white transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCE8A6]"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              {/* Bold Unmistakable Free Wheel Offer */}
-              <div className="mt-4 flex items-center gap-4">
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-[#FCE8A6]/45">
-                  <FortuneWheelEmblem className="h-16 w-16" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h2 className="font-display text-xl font-bold leading-snug text-white sm:text-2xl">
-                    ดูดวงฟรี!
-                    <span className="block text-[#FCE8A6]">รับเลขมงคลประจำวัน</span>
+                  <p className="font-serif-en text-xs font-bold tracking-[0.16em] text-[#FCE8A6] uppercase">
+                    JITDERMTAE · ยินดีต้อนรับ
+                  </p>
+                  <h2 className="mt-0.5 font-display text-2xl font-extrabold leading-tight text-white sm:text-[26px]">
+                    4 โซนบริการหลัก {brandThai}
                   </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[#E9E2FA] sm:text-sm">
-                    เพียงหมุนวงล้อ 0–99,00 ฟรีวันละ 3 ครั้ง
+                  <p className="mt-1 text-xs font-medium leading-snug text-[#EAE3FB] sm:text-sm">
+                    เลือกแตะโซนที่สนใจเพื่อเริ่มต้นใช้งานได้ทันทีค่ะ
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Center Body: 4 Vivid Color-Coded Main Service Zones */}
+            <div className="bg-[#FAF8FF] p-4 sm:p-5">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {welcomeZones.map((zone) => {
+                  const ZoneIcon = zone.icon;
+                  return (
+                    <button
+                      key={zone.id}
+                      type="button"
+                      onClick={() => handleShortcutClick(`zone-${zone.id}`)}
+                      className={`group flex flex-col justify-between overflow-hidden rounded-2xl border-2 ${zone.cardBorder} bg-white text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4]`}
+                    >
+                      <div
+                        className={`flex items-center justify-between gap-2.5 bg-gradient-to-r ${zone.headerGradient} px-3.5 py-3 text-white`}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/18 text-[#FFE89E] ring-1 ring-white/25 transition-transform group-hover:scale-105">
+                            <ZoneIcon className="h-5 w-5" />
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold leading-none text-[#FFE89E]">
+                              {zone.numberLabel}
+                            </p>
+                            <p className="mt-1 font-display text-base font-extrabold leading-tight text-white">
+                              {zone.title}
+                            </p>
+                          </div>
+                        </div>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-white/90 transition-transform group-hover:translate-x-0.5" />
+                      </div>
+                      <div className="px-3.5 py-2.5">
+                        <p className="text-xs font-semibold leading-relaxed text-[#3F356E]">
+                          {zone.quickSummary}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Bottom Important Notice Strip (First-Time Free Trial + Welcome Points + Rules CTA) */}
+            <div className="border-t-2 border-[#E6C260] bg-gradient-to-r from-[#FFF9E6] via-[#FFF3CC] to-[#FFF8E8] px-4 py-4 sm:px-5">
+              <div className="flex items-start gap-3">
+                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#B45309] to-[#D97706] text-white shadow-xs">
+                  <ScrollText className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-extrabold tracking-wide text-[#9A4B04]">
+                    เรื่องสำคัญสำหรับผู้เข้าใช้งานครั้งแรก
+                  </p>
+                  <p className="mt-0.5 font-display text-sm font-extrabold leading-snug text-[#4E2202] sm:text-base">
+                    ทดลองฟรีทันที: หมุนวงล้อ 2 ครั้ง + เปิดไพ่จิตเดิมแท้ 1 ใบ
+                  </p>
+                  <p className="mt-1 text-xs font-medium leading-relaxed text-[#6E3B0E]">
+                    ลงทะเบียนฟรีรับแต้มต้อนรับทันที{' '}
+                    <strong className="tabular-nums text-[#8A3B00]">
+                      {points.toLocaleString('th-TH')} แต้ม
+                    </strong>{' '}
+                    และดูดวงส่วนตัวผ่าน LINE Call เสียงได้ทุกวันค่ะ
                   </p>
                 </div>
               </div>
 
-              {/* Unmistakable Primary Action Button */}
-              {visibleSections.wheel && (
+              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#EBD28C] pt-3">
                 <button
                   type="button"
-                  onClick={() => handleShortcutClick('wheel')}
-                  className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#FCE8A6] px-5 font-display text-base font-bold text-[#241442] shadow-md transition-transform duration-150 hover:scale-[1.01] hover:bg-[#FDE084] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  onClick={() => handleShortcutClick('points-rules')}
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#92400E] px-4 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#78350F] whitespace-nowrap sm:flex-none sm:text-sm"
                 >
-                  <span>กดหมุนวงล้อรับเลขมงคลฟรีเลย</span>
-                  <ArrowRight className="h-4 w-4 shrink-0" />
+                  <ScrollText className="h-4 w-4 text-[#FFE89E]" />
+                  <span>อ่านกติกา &amp; สิทธิ์สมาชิก 5 ระดับ</span>
                 </button>
-              )}
-            </div>
-
-            {/* Secondary Clear-Icon Services Row */}
-            <div className="p-5">
-              <p className="text-xs font-semibold text-[#5C5388]">
-                หรือเลือกดูดวงและสิทธิพิเศษอื่นๆ ได้ทันที
-              </p>
-
-              <div className="mt-3 grid grid-cols-3 gap-2.5">
-                {secondaryShortcuts.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => handleShortcutClick(item.id)}
-                    className="group flex flex-col items-center rounded-xl border border-[#E5E0F6] bg-[#FAF9FE] px-2 py-3 text-center transition-all duration-150 hover:border-[#6B48C4] hover:bg-white hover:shadow-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4]"
-                  >
-                    <div className="transition-transform duration-150 group-hover:scale-105">
-                      {item.renderIcon()}
-                    </div>
-                    <span className="mt-2 font-display text-xs font-bold leading-tight text-[#1F1947] group-hover:text-[#4C1D95] sm:text-[13px]">
-                      {item.title}
-                    </span>
-                    <span className="mt-0.5 text-[11px] leading-tight text-[#5C5388]">
-                      {item.subtitle}
-                    </span>
-                  </button>
-                ))}
-              </div>
-
-              {/* Quiet Footer Info + Shrink Button */}
-              <div className="mt-4 flex items-center justify-between gap-2 border-t border-[#EEEAF9] pt-3 text-xs text-[#5C5388]">
-                <span className="truncate tabular-nums">
-                  แต้มต้อนรับของคุณ {points.toLocaleString('th-TH')} แต้ม
-                </span>
                 <button
                   type="button"
                   onClick={shrinkWelcomeToCorner}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC] whitespace-nowrap"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#D8B55B] bg-white/85 px-3.5 text-xs font-bold text-[#6E3B0E] transition-colors hover:bg-white whitespace-nowrap"
                 >
                   <Minimize2 className="h-3.5 w-3.5" />
-                  <span>ย่อไว้มุมจอ</span>
+                  <span>เข้าหน้าหลัก / ย่อไว้</span>
                 </button>
               </div>
             </div>
