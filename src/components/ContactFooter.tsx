@@ -206,7 +206,7 @@ export const ContactFooter: React.FC<ContactFooterProps> = ({
         <div className="flex flex-wrap items-center gap-4">
           {siteConfig.visibleSections.wheel && (
             <button type="button" onClick={() => onNavigate('wheel')} className="hover:text-[#4C1D95]">
-              วงล้อ 0–99,00
+              เซียมซี 0–99,00
             </button>
           )}
           {siteConfig.visibleSections.singleCard && (

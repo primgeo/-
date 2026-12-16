@@ -265,7 +265,7 @@ export const AdminMindProgrammingTab: React.FC<AdminMindProgrammingTabProps> = (
                 คลังข้อความหลังบ้านอาจารย์ · ตรวจสอบ อ่านทบทวน ทดลองฟังเสียง และแก้ไขขึ้นเว็บได้ทันที
               </p>
               <h3 className="mt-1 text-lg font-extrabold text-white">
-                เซียมซีจิตเดิมแท้ — การ์ดโปรแกรมจิตครบทั้ง 99 ชุดข้อความ
+                วงแสงลมหายใจ — สาส์นพลังใจจิตเดิมแท้ครบทั้ง 99 ชุดข้อความ
               </h3>
             </div>
             <div className="flex items-center gap-2 rounded-xl bg-white/15 px-3.5 py-2 text-xs font-bold text-[#FFE89E]">

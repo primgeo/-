@@ -40,10 +40,10 @@ export const LiveUsageStatsStrip: React.FC<LiveUsageStatsStripProps> = ({
       onClick: undefined,
     },
     {
-      label: 'หมุนวงล้อ & เปิดไพ่แล้ว',
+      label: 'เขย่าเซียมซี & เปิดไพ่แล้ว',
       value: readings.toLocaleString('th-TH'),
       unit: 'ครั้ง',
-      sub: 'ทดลองหมุนวงล้อฟรีได้ทันที',
+      sub: 'ทดลองเขย่าเซียมซีฟรีได้ทันที',
       icon: Sparkles,
       accent: 'text-[#1E7C8B] bg-[#EAF8FA]',
       onClick: onJumpToWheel,

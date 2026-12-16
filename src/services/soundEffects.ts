@@ -449,3 +449,206 @@ export function playSiemSiStickDrop(): void {
   }
 }
 
+/**
+ * Serene singing-bowl swell when beginning a mindful inhale on the Breath Light Orb.
+ */
+export function playBreathInhaleChime(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const partials = [
+      { freq: 432, peak: 0.085, dur: 2.1 },
+      { freq: 648, peak: 0.042, dur: 1.8 },
+      { freq: 864, peak: 0.022, dur: 1.5 },
+    ];
+
+    partials.forEach((p, idx) => {
+      const t = now + idx * 0.03;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(p.freq, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(p.peak, t + 0.32);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + p.dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + p.dur + 0.05);
+    });
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Soft warm harmonic tone when entering the gentle exhale phase.
+ */
+export function playBreathExhaleChime(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const notes = [
+      { freq: 528, delay: 0, peak: 0.055, dur: 1.5 },
+      { freq: 396, delay: 0.14, peak: 0.06, dur: 1.8 },
+    ];
+
+    notes.forEach((n) => {
+      const t = now + n.delay;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(n.peak, t + 0.25);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + n.dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + n.dur + 0.05);
+    });
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Luminous ascending crystal lotus arpeggio when the 3 floating Lotus Light Orbs bloom.
+ */
+export function playLotusOrbsRevealChime(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const notes = [587.33, 659.25, 739.99, 880.0, 1174.66]; // D5 - E5 - F#5 - A5 - D6 serene pentatonic bloom
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.085;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(idx === notes.length - 1 ? 0.085 : 0.065, t + 0.035);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.05);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 1.1);
+    });
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Ultra-gentle 1-second crystalline droplet pulse for counting 1-2-3-4 along each side of the Square Breath Frame.
+ */
+export function playBreathSecondTick(countNum: 1 | 2 | 3 | 4, isInhale: boolean): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    // Gentle ascending frequencies during inhale (1->4) and serene descending tones during exhale (1->4)
+    const inhaleFreqs = [440, 493.88, 554.37, 659.25];
+    const exhaleFreqs = [587.33, 523.25, 466.16, 392.0];
+    const freq = (isInhale ? inhaleFreqs : exhaleFreqs)[countNum - 1] ?? 440;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+
+    const peak = countNum === 1 ? 0.045 : 0.032;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(peak, now + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.46);
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Gentle meditative resonance when the Inner Compass light ring begins its tranquil orbit.
+ */
+export function playCompassStartChime(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    const tones = [
+      { freq: 432, peak: 0.075, dur: 1.6 },
+      { freq: 540, peak: 0.04, dur: 1.4 },
+      { freq: 864, peak: 0.02, dur: 1.1 },
+    ];
+    tones.forEach((tone, idx) => {
+      const t = now + idx * 0.04;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(tone.freq, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(tone.peak, t + 0.16);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + tone.dur);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + tone.dur + 0.05);
+    });
+  } catch {
+    // Graceful no-op
+  }
+}
+
+/**
+ * Crisp crystalline focus-lock chime when stopping the Inner Compass ("หยุดเมื่อใจนิ่ง")
+ * and revealing the 3 glowing light portals.
+ */
+export function playCompassStopLockChime(): void {
+  const ctx = ensureAudioContext();
+  if (!ctx) return;
+
+  try {
+    const now = ctx.currentTime;
+    // Soft bell focus lock + 3 ascending portal tones
+    const notes = [528.0, 659.25, 783.99, 1056.0];
+    notes.forEach((freq, idx) => {
+      const t = now + idx * 0.075;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t);
+
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.linearRampToValueAtTime(idx === 0 ? 0.095 : 0.068, t + 0.022);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.92);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.96);
+    });
+  } catch {
+    // Graceful no-op
+  }
+}
+

@@ -121,9 +121,9 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                 className="scroll-mt-32 mt-5 rounded-xl border border-[#FFE89E]/35 bg-white/12 p-4 text-sm leading-relaxed text-white space-y-2"
               >
                 <p className="font-bold text-[#FFE89E]">กติกาการใช้งาน &amp; อัตราการใช้แต้มสะสม:</p>
-                <p>• <strong>เข้าแอปครั้งแรก (ก่อนลงทะเบียน):</strong> ทดลองหมุนวงล้อเลขศาสตร์ได้ฟรี <strong>2 ครั้ง</strong> และเปิดไพ่จิตเดิมแท้ฟรี <strong>1 ใบ</strong> (ลงทะเบียนฟรีเพื่อรับแต้มต้อนรับ 300 แต้มและสิทธิ์สมาชิกฟรีครบทุกวัน)</p>
+                <p>• <strong>เข้าแอปครั้งแรก (ก่อนลงทะเบียน):</strong> ทดลองเขย่าเซียมซีเลขศาสตร์ได้ฟรี <strong>2 ครั้ง</strong> และเปิดไพ่จิตเดิมแท้ฟรี <strong>1 ใบ</strong> (ลงทะเบียนฟรีเพื่อรับแต้มต้อนรับ 300 แต้มและสิทธิ์สมาชิกฟรีครบทุกวัน)</p>
                 <p>• <strong>100 แต้ม = 1 บาท</strong> ใช้เป็นส่วนลดดูดวงส่วนตัวหรือสั่งซื้อสินค้า (ไม่สามารถแลกเป็นเงินสดได้)</p>
-                <p>• <strong>หมุนวงล้อเลขศาสตร์เพิ่ม</strong> (เมื่อสิทธิ์ฟรีหมด): ใช้ <strong>30 แต้ม / 1 ครั้ง</strong></p>
+                <p>• <strong>เขย่าเซียมซีเลขศาสตร์เพิ่ม</strong> (เมื่อสิทธิ์ฟรีหมด): ใช้ <strong>30 แต้ม / 1 ครั้ง</strong></p>
                 <p>• <strong>เปิดไพ่จิตเดิมแท้ 1 ใบเพิ่ม</strong> (เมื่อสิทธิ์ฟรีหมด): ใช้ <strong>50 แต้ม / 1 ครั้ง</strong></p>
                 <p>• <strong>เปิดไพ่จิตเดิมแท้ 3 ใบเพิ่ม</strong> (เมื่อสิทธิ์ฟรีหมด): ใช้ <strong>100 แต้ม / 1 ครั้ง</strong></p>
                 <p>• <strong>ชวนเพื่อนติดตั้งแอป &amp; ลงทะเบียน</strong> (แม้สมัครฟรี): รับ <strong>+100 แต้ม</strong> เข้าอัตโนมัติภายใน 3–5 นาที</p>
@@ -136,7 +136,7 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                 <span className="font-semibold text-[#F8DC88]">{membershipLabel}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-white/80">สิทธิ์วงล้อเลขศาสตร์วันนี้</span>
+                <span className="text-white/80">สิทธิ์เซียมซีเลขศาสตร์วันนี้</span>
                 <span className="font-medium tabular-nums text-white">
                   {freeSpinsLeft > 50
                     ? 'ไม่จำกัด'
@@ -351,9 +351,9 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   </div>
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#334155]">
                     <li>• ลงทะเบียนครั้งแรกรับทันที <strong>300 แต้ม</strong></li>
-                    <li>• หมุนวงล้อเลขศาสตร์ฟรี <strong>วันละ 3 ครั้ง</strong></li>
+                    <li>• เขย่าเซียมซีเลขศาสตร์ฟรี <strong>วันละ 3 ครั้ง</strong></li>
                     <li>• เปิดไพ่จิตเดิมแท้ 1 ใบ <strong>ฟรีวันละ 1 ครั้ง (7 วัน)</strong></li>
-                    <li>• ทดลองเซียมซีจิตเดิมแท้ฟรี <strong>3 ครั้ง</strong> (ครบแล้วอัปเกรด VIP 299 บ./เดือน)</li>
+                    <li>• ทดลองวงแสงลมหายใจฟรี <strong>3 ครั้ง</strong> (ครบแล้วอัปเกรด VIP 299 บ./เดือน)</li>
                     <li>• อ่านคลังความรู้ 2027 ฟรี (ตาราง 9 รูปแบบ + บทนำ + บทที่ 1)</li>
                     <li>• ทำภารกิจสะสมแต้มและใช้แต้มแลกสิทธิ์/ส่วนลดได้</li>
                   </ul>
@@ -370,9 +370,9 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#0F3D5E]">
                     <li>• สมัครครั้งแรกรับทันที <strong>1,000 แต้ม</strong></li>
                     <li>• <strong>ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท</strong> + แผน 30 วัน</li>
-                    <li>• <strong>หมุนวงล้อเลขศาสตร์ไม่จำกัดครั้ง</strong></li>
+                    <li>• <strong>เขย่าเซียมซีเลขศาสตร์ไม่จำกัดครั้ง</strong></li>
                     <li>• เปิดไพ่ 1 ใบ <strong>ฟรีวันละ 1 ครั้งทุกวัน</strong></li>
-                    <li>• ทดลองเปิดไพ่ 3 ใบวันละ 3 ครั้ง (ฟรี 7 วัน) + <strong>เปิดเซียมซีจิตเดิมแท้ฟรี 7 ครั้ง</strong> (ครบแล้วอัปเกรด VIP 299 บ./เดือน)</li>
+                    <li>• ทดลองเปิดไพ่ 3 ใบวันละ 3 ครั้ง (ฟรี 7 วัน) + <strong>เปิดวงแสงลมหายใจฟรี 7 ครั้ง</strong> (ครบแล้วอัปเกรด VIP 299 บ./เดือน)</li>
                     <li>• สะสมแต้มจาก 4 ภารกิจ และใช้เป็นส่วนลดได้</li>
                   </ul>
                 </div>
@@ -387,8 +387,8 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   </div>
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#3B1D73]">
                     <li>• สมัครครั้งแรกรับทันที <strong>2,000 แต้ม</strong></li>
-                    <li>• <strong>ปลดล็อกครบทุกการดูดวงไม่จำกัด</strong> (วงล้อ / ไพ่ 1 ใบ / ไพ่ 3 ใบ)</li>
-                    <li>• <strong>ปลดล็อกเซียมซีจิตเดิมแท้ 99 ชุดข้อความ</strong> ไม่จำกัด + คลังความรู้ครบ 11 บท</li>
+                    <li>• <strong>ปลดล็อกครบทุกการดูดวงไม่จำกัด</strong> (เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ)</li>
+                    <li>• <strong>ปลดล็อกวงแสงลมหายใจ 99 ชุดข้อความ</strong> ไม่จำกัด + คลังความรู้ครบ 11 บท</li>
                     <li>• รับแต้มภารกิจรายวัน <strong>x2 เท่า</strong></li>
                     <li>• <strong>ส่วนลด 10%</strong> สินค้า Ebook / ร้านค้า / ดูดวงส่วนตัว</li>
                     <li>• เปิดรหัสแนะนำเพื่อนรับ <strong>ค่าแนะนำ 10%</strong></li>
@@ -405,7 +405,7 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   </div>
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#581C66]">
                     <li>• สมัครครั้งแรกรับทันที <strong>5,000 แต้ม</strong></li>
-                    <li>• ปลดล็อกทุกฟีเจอร์ดูดวง เซียมซี 99 ชุด และคลังความรู้ 11 บท ตลอดปี</li>
+                    <li>• ปลดล็อกทุกฟีเจอร์ดูดวง วงแสงลมหายใจ 99 ชุด และคลังความรู้ 11 บท ตลอดปี</li>
                     <li>• <strong>รับฟรี Ebook เล่ม 1</strong> หยุดนิ่ง…ฟังเสียงข้างใน</li>
                     <li>• <strong>ส่วนลด 20%</strong> สินค้า Ebook / ร้านค้า / ดูดวงส่วนตัว</li>
                     <li>• <strong>ดูดวงส่วนตัวไพ่จิตเดิมแท้ฟรี 1 ครั้ง</strong></li>
@@ -425,7 +425,7 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   </div>
                   <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-sm leading-relaxed text-[#68300C] sm:grid-cols-2">
                     <li>• สมัครครั้งแรกรับทันที <strong>5,000 แต้ม</strong></li>
-                    <li>• ปลดล็อกทุกฟีเจอร์ดูดวง เซียมซี 99 ชุด คลังความรู้ 11 บท และเนื้อหาใหม่ <strong>ตลอดชีพ</strong></li>
+                    <li>• ปลดล็อกทุกฟีเจอร์ดูดวง วงแสงลมหายใจ 99 ชุด คลังความรู้ 11 บท และเนื้อหาใหม่ <strong>ตลอดชีพ</strong></li>
                     <li>• <strong>รับฟรี Ebook ครบชุดทั้งเล่ม 1–4</strong> (24 วิธีแก้ปมในใจ)</li>
                     <li>• <strong>ส่วนลดสูงสุด 30%</strong> สินค้าในร้านค้าและดูดวงส่วนตัว</li>
                     <li>• <strong>ดูดวงส่วนตัวไพ่จิตเดิมแท้ฟรี 3 ครั้ง</strong> (บันทึกสิทธิ์ในระบบชัดเจน)</li>

@@ -48,8 +48,8 @@ export const ShareReferralModal: React.FC<ShareReferralModalProps> = ({
   const inDevPreview = isOpen ? isRunningInDevPreview() && !getConfiguredPublicAppUrl() : false;
 
   const shareMessage = referralCode
-    ? `${brandThai} — ชวนมาเปิดไพ่จิตเดิมแท้ 99 ใบ และวงล้อเลขศาสตร์ 0–99,00 ใช้รหัสแนะนำ ${referralCode} เพื่อรับสิทธิพิเศษไปด้วยกัน\n${shareUrl}`
-    : `${brandThai} — ชวนมาเปิดไพ่จิตเดิมแท้ 99 ใบ และวงล้อเลขศาสตร์ 0–99,00 ฟรี!\n${shareUrl}`;
+    ? `${brandThai} — ชวนมาเปิดไพ่จิตเดิมแท้ 99 ใบ และเขย่าเซียมซีเลขศาสตร์ 0–99,00 ใช้รหัสแนะนำ ${referralCode} เพื่อรับสิทธิพิเศษไปด้วยกัน\n${shareUrl}`
+    : `${brandThai} — ชวนมาเปิดไพ่จิตเดิมแท้ 99 ใบ และเขย่าเซียมซีเลขศาสตร์ 0–99,00 ฟรี!\n${shareUrl}`;
 
   useEffect(() => {
     if (!isOpen) {
@@ -79,8 +79,8 @@ export const ShareReferralModal: React.FC<ShareReferralModalProps> = ({
       await navigator.share({
         title: brandThai,
         text: referralCode
-          ? `ชวนมาเปิดไพ่จิตเดิมแท้ 99 ใบ และวงล้อเลขศาสตร์ ใช้รหัสแนะนำ ${referralCode}`
-          : 'ชวนมาเปิดไพ่จิตเดิมแท้ 99 ใบ และวงล้อเลขศาสตร์ 0–99,00',
+          ? `ชวนมาเปิดไพ่จิตเดิมแท้ 99 ใบ และเขย่าเซียมซีเลขศาสตร์ ใช้รหัสแนะนำ ${referralCode}`
+          : 'ชวนมาเปิดไพ่จิตเดิมแท้ 99 ใบ และเขย่าเซียมซีเลขศาสตร์ 0–99,00',
         url: shareUrl,
       });
       setNativeShareFeedback('แชร์ลิงก์เรียบร้อยแล้วค่ะ');

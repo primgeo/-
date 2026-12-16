@@ -45,11 +45,14 @@ export const CoachingCoursesSection: React.FC = () => {
           <div className="flex flex-col gap-5 px-5 py-6 sm:px-7 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
               <h2 className="text-balance font-display text-3xl font-extrabold tracking-tight text-[#1A1342] sm:text-4xl">
-                <span className="text-[#7A1FA2]">หลักสูตรการโค้ช</span>{' '}
-                <span className="text-[#1A1342]">&</span>{' '}
-                <span className="text-[#0F6E7A]">คอร์สรักตัวเอง</span>
+                <span className="text-[#7A1FA2]">คอร์สรักตัวเอง</span>{' '}
+                <span className="text-[#1A1342]">&amp;</span>{' '}
+                <span className="text-[#0F6E7A]">หลักสูตรโค้ชชิ่ง</span>
               </h2>
-              <p className="mt-2.5 text-sm font-medium leading-relaxed text-[#3F366B] sm:text-base">
+              <p className="mt-1.5 text-sm font-bold text-[#6E188F] sm:text-base">
+                รักตัวเอง / หลักสูตร 3 Day / Private Coach
+              </p>
+              <p className="mt-2 text-sm font-medium leading-relaxed text-[#3F366B] sm:text-base">
                 ออกแบบเพื่อปลดล็อกปมในอดีต เปลี่ยนพลังงานลบเป็นพลังบวก และสร้างความรักความศรัทธาในตัวเองอย่างยั่งยืน —{' '}
                 <strong className="font-extrabold text-[#7A1FA2]">
                   “{THREE_DAY_COURSE.motto}”

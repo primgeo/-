@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowRight,
   BookOpenText,
   Briefcase,
+  Check,
   Coins,
   Compass,
   Crown,
@@ -102,13 +102,13 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
   requiresGuestRegistration = false,
   onPromptRegister,
   onUpgradeClick,
-  onGoToThreeCards,
   onRequestReview,
   onShareReading,
 }) => {
   const [shuffledIds, setShuffledIds] = useState<number[]>(() => shuffleIds(cards));
   const [deckPhase, setDeckPhase] = useState<DeckPhase>('idle');
   const [focusTopic, setFocusTopic] = useState<SingleFocusTopic>('overview');
+  const [selectedSubTopicId, setSelectedSubTopicId] = useState<string | null>(null);
   const [pickedCardId, setPickedCardId] = useState<number | null>(null);
   const [unlockedExtraDraw, setUnlockedExtraDraw] = useState(false);
   const [quotaAlert, setQuotaAlert] = useState<string | null>(null);
@@ -247,9 +247,21 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
       ? null
       : DIVINATION_QUESTION_CATEGORIES.find((c) => c.id === focusTopic) ?? null;
 
+  const activeSubTopic =
+    isVip && activeCategoryDef && selectedSubTopicId
+      ? activeCategoryDef.subTopics.find((st) => st.id === selectedSubTopicId) ?? null
+      : null;
+
   const activeTopicDef =
     FOCUS_TOPICS.find((t) => t.id === focusTopic) ?? FOCUS_TOPICS[0];
-  const activeFocusLabel = activeTopicDef.label;
+  const activeFocusLabel = activeSubTopic
+    ? `${activeTopicDef.label} · ${activeSubTopic.label}`
+    : activeTopicDef.label;
+
+  const handleSelectMainCategory = (topicId: SingleFocusTopic) => {
+    setFocusTopic(topicId);
+    setSelectedSubTopicId(null);
+  };
 
   return (
     <section
@@ -295,7 +307,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                 <button
                   key={topic.id}
                   type="button"
-                  onClick={() => setFocusTopic(topic.id)}
+                  onClick={() => handleSelectMainCategory(topic.id)}
                   className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-sm font-semibold transition-all duration-150 whitespace-nowrap ${
                     active
                       ? 'prism-gradient-btn border-transparent text-white shadow-xs'
@@ -311,56 +323,122 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
 
           {focusTopic === 'overview' && (
             <p className="mt-3.5 rounded-xl border border-[#E4DFF5] bg-white/80 px-3.5 py-2.5 text-xs leading-relaxed text-[#554D80]">
-              💡 โหมดเปิดไพ่ 1 ใบให้คำทำนายละเอียดครบทุกด้านอยู่แล้วค่ะ · แอปของเรายังมี{' '}
-              <strong className="text-[#A83BB6]">คำถามแบบเจาะจงรายหัวข้อ</strong>{' '}
-              (เฉพาะโหมดเปิดไพ่ 3 ใบ สำหรับสมาชิก VIP ขึ้นไป) กดเลือกหมวดหลักด้านบนเพื่อดูตัวอย่างหัวข้อเจาะจงได้ค่ะ
+              {isVip ? (
+                <>
+                  👑 สิทธิ์สมาชิก VIP ของคุณเปิดใช้งานแล้ว · กดเลือกหมวดหลักด้านบนเพื่อเลือก{' '}
+                  <strong className="text-[#A83BB6]">คำถามแบบเฉพาะเจาะจง</strong> ในโหมดเปิดไพ่ 1 ใบได้ทันทีค่ะ
+                </>
+              ) : (
+                <>
+                  💡 โหมดเปิดไพ่ 1 ใบให้คำทำนายละเอียดครบทุกด้านอยู่แล้วค่ะ · แอปของเรายังมี{' '}
+                  <strong className="text-[#A83BB6]">คำถามแบบเฉพาะเจาะจงรายหัวข้อ</strong>{' '}
+                  (สำหรับสมาชิก VIP ขึ้นไป) กดเลือกหมวดหลักด้านบนเพื่อดูตัวอย่างหัวข้อเจาะจงได้ค่ะ
+                </>
+              )}
             </p>
           )}
 
-          {/* Specific Sub-Topics Preview (Visible to showcase capability, strictly locked to 3-Card VIP Mode) */}
+          {/* Specific Sub-Topics Selector: Unlocked for VIP+ on 1-Card Mode, Locked with VIP+ Alert for Free & Basic 99 */}
           {activeCategoryDef && (
             <div className="mt-4 border-t border-[#E4DFF5] pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#A83BB6]">
-                  <Lock className="h-3.5 w-3.5 shrink-0" />
+                  {isVip ? (
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#A83BB6]" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5 shrink-0" />
+                  )}
                   <span>
-                    คำถามแบบเจาะจงใน{activeCategoryDef.label} ({activeCategoryDef.subTopics.length} หัวข้อ)
+                    คำถามแบบเฉพาะเจาะจงใน{activeCategoryDef.label} ({activeCategoryDef.subTopics.length} หัวข้อ)
                   </span>
                 </p>
-                <span className="inline-flex items-center gap-1 rounded-lg border border-[#E6C7F5] bg-[#FDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#8E24AA]">
-                  <Crown className="h-3 w-3 text-[#D97706]" />
-                  <span>เฉพาะเปิดไพ่ 3 ใบ · สมาชิก VIP ขึ้นไป</span>
-                </span>
+                {isVip ? (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#BCE4EA] bg-[#EEF9FA] px-2.5 py-1 text-[11px] font-bold text-[#14606E]">
+                    <Crown className="h-3 w-3 text-[#D97706]" />
+                    <span>สิทธิ์ VIP · แตะเลือกคำถามเจาะจงได้เลยค่ะ</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#E6C7F5] bg-[#FDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#8E24AA]">
+                    <Crown className="h-3 w-3 text-[#D97706]" />
+                    <span>สำหรับสมาชิก VIP ขึ้นไป</span>
+                  </span>
+                )}
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-[#554D80]">
-                โหมดเปิดไพ่ 1 ใบ เลือกดูแบบหมวดหลักได้ทันที (คำทำนายครบละเอียดทุกด้านอยู่แล้วค่ะ) ·
-                หัวข้อเจาะจงด้านล่างสงวนสิทธิ์เฉพาะโหมดเปิดไพ่ 3 ใบสำหรับสมาชิก VIP ขึ้นไป
+                {isVip
+                  ? 'สิทธิ์สมาชิก VIP สามารถเลือกเปิดไพ่ 1 ใบแบบภาพรวมของหมวด หรือเลือกคำถามแบบเฉพาะเจาะจงด้านล่างได้ทันทีค่ะ'
+                  : 'สมาชิกฟรีและพื้นฐาน (99 บ.) เลือกหมวดหลักเพื่อเปิดไพ่ 1 ใบได้ทันที (คำทำนายละเอียดครบทุกด้านอยู่แล้วค่ะ) · ส่วนการเลือกคำถามแบบเฉพาะเจาะจงสงวนสิทธิ์สำหรับสมาชิก VIP ขึ้นไปค่ะ'}
               </p>
 
               <div className="mt-3 flex flex-wrap gap-1.5">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#3948B3] bg-[#3948B3] px-3 py-1.5 text-xs font-semibold text-white">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubTopicId(null)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    !activeSubTopic
+                      ? 'border-[#3948B3] bg-[#3948B3] text-white shadow-2xs'
+                      : 'border-[#D5CEF0] bg-white text-[#352C68] hover:border-[#3948B3] hover:bg-[#F2F3FD]'
+                  }`}
+                >
                   <span aria-hidden="true">{activeTopicDef.emoji}</span>
-                  <span>ภาพรวม{activeCategoryDef.label} (กำลังเลือก)</span>
-                </span>
+                  <span>
+                    ภาพรวม{activeCategoryDef.label}
+                    {!activeSubTopic ? ' (กำลังเลือก)' : ''}
+                  </span>
+                </button>
 
-                {activeCategoryDef.subTopics.map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() =>
-                      setVipSpecificModal({
-                        categoryLabel: activeCategoryDef.label,
-                        topicLabel: st.label,
-                        promptHint: st.promptHint,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[#D1BFE8] bg-white/90 px-3 py-1.5 text-xs font-medium text-[#5A4D82] transition-colors hover:border-[#A83BB6] hover:bg-[#FAF2FE] hover:text-[#7E2296]"
-                  >
-                    <Lock className="h-3 w-3 shrink-0 text-[#A83BB6]" />
-                    <span>{st.label}</span>
-                  </button>
-                ))}
+                {activeCategoryDef.subTopics.map((st) => {
+                  const isSelected = activeSubTopic?.id === st.id;
+                  if (isVip) {
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setSelectedSubTopicId(st.id)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all ${
+                          isSelected
+                            ? 'prism-gradient-btn border-transparent text-white shadow-xs'
+                            : 'border-[#D8CCF2] bg-white text-[#3F2E75] hover:border-[#A83BB6] hover:bg-[#FAF2FE] hover:text-[#7E2296]'
+                        }`}
+                      >
+                        {isSelected ? (
+                          <Check className="h-3.5 w-3.5 shrink-0 text-[#FFE89E]" />
+                        ) : (
+                          <Sparkles className="h-3 w-3 shrink-0 text-[#A83BB6]" />
+                        )}
+                        <span>{st.label}</span>
+                      </button>
+                    );
+                  }
+
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() =>
+                        setVipSpecificModal({
+                          categoryLabel: activeCategoryDef.label,
+                          topicLabel: st.label,
+                          promptHint: st.promptHint,
+                        })
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[#D1BFE8] bg-white/90 px-3 py-1.5 text-xs font-medium text-[#5A4D82] transition-colors hover:border-[#A83BB6] hover:bg-[#FAF2FE] hover:text-[#7E2296]"
+                    >
+                      <Lock className="h-3 w-3 shrink-0 text-[#A83BB6]" />
+                      <span>{st.label}</span>
+                    </button>
+                  );
+                })}
               </div>
+
+              {isVip && activeSubTopic && (
+                <div className="mt-3 rounded-xl border border-[#D8C5F5] bg-white px-3.5 py-2.5 text-xs leading-relaxed text-[#382A6B]">
+                  <p className="font-bold text-[#8E24AA]">
+                    🎯 คำถามเจาะจงที่เลือก: “{activeSubTopic.label}”
+                  </p>
+                  <p className="mt-0.5 text-[#554D80]">{activeSubTopic.promptHint}</p>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -370,7 +448,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
           <div>
             {isVip ? (
               <span className="font-semibold text-[#186A76]">
-                👑 สิทธิ์สมาชิก VIP: เปิดไพ่จิตเดิมแท้ 1 ใบได้ไม่จำกัดครั้งต่อวัน
+                👑 สิทธิ์สมาชิก VIP: เปิดไพ่จิตเดิมแท้ 1 ใบไม่จำกัดครั้ง พร้อมเลือกหมวดและคำถามแบบเฉพาะเจาะจงได้ทันที
               </span>
             ) : blockedByTrialEnd ? (
               <span className="font-semibold text-[#92400E]">
@@ -575,6 +653,16 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                       </div>
                     ) : (
                       <div className="rounded-xl border border-[#DCE0F7] bg-white p-4">
+                        {activeSubTopic && (
+                          <div className="mb-3 rounded-xl border border-[#E5CCF5] bg-[#FDF7FF] px-3.5 py-2.5">
+                            <p className="text-xs font-bold text-[#8E24AA]">
+                              🎯 คำถามเฉพาะเจาะจงที่คุณตั้งจิตถาม: “{activeSubTopic.label}”
+                            </p>
+                            <p className="mt-0.5 text-xs leading-relaxed text-[#554D80]">
+                              {activeSubTopic.promptHint}
+                            </p>
+                          </div>
+                        )}
                         <p className="mb-2.5 text-sm font-bold text-[#3948B3]">
                           {activeTopicDef.emoji} คำทำนายเน้นด้าน{activeFocusLabel}
                         </p>
@@ -804,7 +892,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
         )}
       </div>
 
-      {/* Modal Popup: Specific Question Gating (Exclusive to 3-Card Mode & VIP+) */}
+      {/* Modal Popup: Specific Question Gating for Free & Basic 99 (VIP+ Required) */}
       {vipSpecificModal && (
         <div
           role="dialog"
@@ -833,15 +921,13 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
             <div className="mt-4 text-center">
               <span className="inline-flex items-center gap-1 rounded-lg bg-[#FDF3FF] px-3 py-1 text-xs font-bold text-[#9C27B0]">
                 <Lock className="h-3 w-3" />
-                <span>เฉพาะเปิดไพ่ 3 ใบ · สมาชิก VIP ขึ้นไป</span>
+                <span>สำหรับสมาชิก VIP ขึ้นไป</span>
               </span>
               <h3
                 id="single-vip-specific-title"
                 className="mt-2.5 text-lg font-bold text-[#1F1947]"
               >
-                {isVip
-                  ? 'คำถามแบบเจาะจง อยู่ในโหมดเปิดไพ่ 3 ใบค่ะ'
-                  : 'คำถามแบบเจาะจง สำหรับสมาชิก VIP ขึ้นไปค่ะ'}
+                คำถามแบบเฉพาะเจาะจง สำหรับสมาชิก VIP ขึ้นไปค่ะ
               </h3>
             </div>
 
@@ -857,58 +943,32 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
               </p>
             </div>
 
-            {isVip ? (
-              <div className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#3C3568]">
-                <p>
-                  👑 สิทธิ์สมาชิก VIP ของคุณเปิดใช้งานแล้ว สามารถเจาะจงคำถามรายหัวข้อได้ไม่จำกัดใน{' '}
-                  <strong className="text-[#1F1947]">โหมดเปิดไพ่ 3 ใบ (อดีต · ปัจจุบัน · อนาคต)</strong> ค่ะ
-                </p>
-                <p className="text-xs text-[#554D80]">
-                  🃏 ส่วนโหมดเปิดไพ่ 1 ใบนี้จะเน้นคำทำนายละเอียดครบทุกด้านของหมวดหลักอยู่แล้วค่ะ
-                </p>
-              </div>
-            ) : (
-              <div className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#3C3568]">
-                <p>
-                  👑 การเลือกคำถามแบบเจาะจงรายหัวข้อ สงวนสิทธิ์เฉพาะ{' '}
-                  <strong className="text-[#1F1947]">
-                    โหมดเปิดไพ่ 3 ใบ สำหรับสมาชิก VIP ขึ้นไป (เริ่มต้น 299 บ./เดือน)
-                  </strong>{' '}
-                  เท่านั้นค่ะ
-                </p>
-                <p className="rounded-xl border border-[#D4EBF0] bg-[#F2FAFB] px-3.5 py-2.5 text-xs leading-relaxed text-[#18525E]">
-                  🃏 สำหรับ <strong>โหมดเปิดไพ่ 1 ใบ</strong> คำทำนายของเรามีความละเอียดครบทุกด้าน (ความหมายหน้าไพ่ · สัญลักษณ์ · การงาน · การเงิน · ความรัก · สุขภาพ และคำแนะนำ) อยู่แล้วค่ะ ✨
-                </p>
-              </div>
-            )}
+            <div className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#3C3568]">
+              <p>
+                👑 การเลือกคำถามแบบเฉพาะเจาะจงรายหัวข้อ (ทั้งโหมดเปิดไพ่ 1 ใบ และ 3 ใบ) สงวนสิทธิ์เฉพาะ{' '}
+                <strong className="text-[#1F1947]">
+                  สมาชิก VIP ขึ้นไป (เริ่มต้น 299 บ./เดือน)
+                </strong>{' '}
+                ค่ะ
+              </p>
+              <p className="rounded-xl border border-[#D4EBF0] bg-[#F2FAFB] px-3.5 py-2.5 text-xs leading-relaxed text-[#18525E]">
+                🃏 สำหรับสมาชิกฟรีและพื้นฐาน (99 บ.) สามารถเลือกหมวดหลักเพื่อเปิดไพ่ 1 ใบได้ทันที ซึ่งคำทำนายของเรามีความละเอียดครบทุกด้าน (ความหมายหน้าไพ่ · สัญลักษณ์ · การงาน · การเงิน · ความรัก · สุขภาพ และคำแนะนำ) อยู่แล้วค่ะ ✨
+              </p>
+            </div>
 
             <div className="mt-5 flex flex-col gap-2.5">
-              {isVip && onGoToThreeCards ? (
+              {onUpgradeClick && (
                 <button
                   type="button"
                   onClick={() => {
                     setVipSpecificModal(null);
-                    onGoToThreeCards();
+                    onUpgradeClick();
                   }}
                   className="prism-gradient-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-white"
                 >
-                  <span>ไปโหมดเปิดไพ่ 3 ใบแบบเจาะจงเลย</span>
-                  <ArrowRight className="h-4 w-4" />
+                  <Crown className="h-4 w-4 text-[#FCE8A6]" />
+                  <span>อัปเกรดสมาชิก VIP (299 บ./เดือน)</span>
                 </button>
-              ) : (
-                onUpgradeClick && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setVipSpecificModal(null);
-                      onUpgradeClick();
-                    }}
-                    className="prism-gradient-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-white"
-                  >
-                    <Crown className="h-4 w-4 text-[#FCE8A6]" />
-                    <span>อัปเกรดสมาชิก VIP (299 บ./เดือน)</span>
-                  </button>
-                )
               )}
 
               <button
@@ -916,7 +976,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                 onClick={() => setVipSpecificModal(null)}
                 className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-[#D6D0EE] bg-[#F8F6FE] px-4 text-xs font-semibold text-[#3C3568] transition-colors hover:bg-[#EFEBFB]"
               >
-                เข้าใจแล้ว · เปิดไพ่ 1 ใบต่อ
+                เข้าใจแล้ว · เปิดไพ่ 1 ใบตามหมวดหลักต่อ
               </button>
             </div>
           </div>

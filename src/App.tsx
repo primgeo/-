@@ -99,10 +99,10 @@ const SECTION_LABELS: Record<string, string> = {
   'zone-coaching': 'โซนโค้ชชิ่ง',
   'zone-membership': 'โซนสมาชิก & กติกา',
   'zone-knowledge': 'โซนความรู้ & ร้านค้า',
-  wheel: 'หมุนวงล้อ',
+  wheel: 'เขย่าเซียมซี',
   'single-card': 'ไพ่จิตเดิมแท้ 1 ใบ',
   'three-cards': 'ไพ่จิตเดิมแท้ 3 ใบ',
-  'mind-programming': 'เซียมซีจิตเดิมแท้',
+  'mind-programming': 'วงแสงลมหายใจ 99 ชุด',
   'points-rules': 'กติกาแต้มสะสม',
   missions: 'ภารกิจสะสมแต้ม',
   'knowledge-guide': 'คลังความรู้ 2027',
@@ -925,10 +925,10 @@ export default function App() {
     recordPointsChange(
       'spend',
       30,
-      'ใช้แต้มหมุนวงล้อเลขศาสตร์เพิ่ม',
-      'ใช้ 30 แต้มเพื่อหมุนวงล้อเลขศาสตร์ 0–99,00 เพิ่ม 1 ครั้ง',
+      'ใช้แต้มเขย่าเซียมซีเลขศาสตร์เพิ่ม',
+      'ใช้ 30 แต้มเพื่อเขย่าเซียมซีเลขศาสตร์ 0–99,00 เพิ่ม 1 ครั้ง',
     );
-    showToast('ใช้ 30 แต้มสำเร็จ — หมุนวงล้อเลขศาสตร์ได้เลยค่ะ');
+    showToast('ใช้ 30 แต้มสำเร็จ — เขย่าเซียมซีเลขศาสตร์ได้เลยค่ะ');
     return true;
   };
 
@@ -1657,6 +1657,9 @@ export default function App() {
                 membershipTierId={membershipTierId}
                 isAdminUnlocked={isAdminAuthenticated}
                 refreshTrigger={bookingRefreshKey}
+                brandThai={siteConfig.brandThai}
+                logoUrl={siteImages.logo}
+                contactLineLabel={siteConfig.contactLineLabel}
                 onUpgradeClick={() => scrollToSection('membership')}
                 onNotify={(msg) => showToast(msg)}
               />

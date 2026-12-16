@@ -457,7 +457,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                       2. เมื่ออาจารย์กดยืนยันในระบบหลังบ้าน สิทธิ์{' '}
                       <strong>
                         {payingTier.id === 'basic'
-                          ? 'สมาชิกพื้นฐาน ฿99/เดือน (ปลดล็อกคู่มือ 2027 ครบ 11 บท + หมุนวงล้อไม่จำกัด + โบนัส 1,000 แต้ม)'
+                          ? 'สมาชิกพื้นฐาน ฿99/เดือน (ปลดล็อกคู่มือ 2027 ครบ 11 บท + เขย่าเซียมซีไม่จำกัด + โบนัส 1,000 แต้ม)'
                           : `${payingTier.name} (ปลดล็อกคู่มือ 2027 ครบ 11 บท + สิทธิ์ VIP + รหัสแนะนำ 10%)`}
                       </strong>{' '}
                       จะเปิดใช้งานให้อัตโนมัติทันทีค่ะ
@@ -733,7 +733,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                 รีวิวจากชุมชนจิตเดิมแท้
               </h2>
               <p className="mt-2 text-base text-[#4B4376]">
-                แบ่งปันประสบการณ์หลังการเปิดไพ่ หมุนวงล้อเลขศาสตร์ หรืออ่าน Ebook เพื่อเป็นแรงบันดาลใจให้เพื่อนร่วมทาง
+                แบ่งปันประสบการณ์หลังการเปิดไพ่ เขย่าเซียมซีเลขศาสตร์ หรืออ่าน Ebook เพื่อเป็นแรงบันดาลใจให้เพื่อนร่วมทาง
               </p>
             </div>
 
@@ -809,7 +809,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                       onChange={(e) => setReadingType(e.target.value)}
                       className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                     >
-                      <option>วงล้อเลขศาสตร์ 0–99,00</option>
+                      <option>เซียมซีเลขศาสตร์ 0–99,00</option>
                       <option>ไพ่จิตเดิมแท้ 1 ใบ</option>
                       <option>ไพ่จิตเดิมแท้ 3 ใบ</option>
                       <option>Ebook 24 วิธีแก้ปมในใจ</option>

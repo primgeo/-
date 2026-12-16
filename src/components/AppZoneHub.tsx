@@ -7,7 +7,6 @@ import {
   BookOpen,
   CalendarHeart,
   Crown,
-  Disc3,
   GraduationCap,
   HeartHandshake,
   Layers,
@@ -67,7 +66,7 @@ export const APP_ZONES: ZoneDefinition[] = [
     numberLabel: 'โซนที่ 1',
     title: 'ดูดวง & พยากรณ์',
     shortTitle: 'ดูดวง',
-    tagline: 'วงล้อเลขศาสตร์ ไพ่จิตเดิมแท้ 1–3 ใบ และจองดูดวงส่วนตัว 1 ต่อ 1 กับอาจารย์',
+    tagline: 'เขย่าเซียมซีเลขศาสตร์ 0–99,00 ไพ่จิตเดิมแท้ 1–3 ใบ และจองดูดวงส่วนตัว 1 ต่อ 1 กับอาจารย์',
     defaultSubTab: 'wheel',
     headerGradient: 'from-[#4C1D95] via-[#6D28D9] to-[#3730A3]',
     cardBorder: 'border-[#B9A4EC]',
@@ -79,10 +78,10 @@ export const APP_ZONES: ZoneDefinition[] = [
     subItems: [
       {
         id: 'wheel',
-        label: 'วงล้อเลขศาสตร์ 0–99,00',
-        shortLabel: 'วงล้อฟรี',
-        subtitle: 'ทดลองฟรี 2 ครั้ง · เลขมงคลประจำวัน',
-        icon: Disc3,
+        label: 'เซียมซีเลขศาสตร์ 0–99,00',
+        shortLabel: 'เขย่าเซียมซีฟรี',
+        subtitle: 'เขย่าฟรี 2 ครั้ง · เลือก 1 ใน 3 ไม้เซียมซีประจำวัน',
+        icon: Sparkles,
       },
       {
         id: 'single-card',
@@ -112,7 +111,7 @@ export const APP_ZONES: ZoneDefinition[] = [
     numberLabel: 'โซนที่ 2',
     title: 'โค้ชชิ่ง & ปลดล็อกใจ',
     shortTitle: 'โค้ชชิ่ง',
-    tagline: 'เซียมซีโปรแกรมจิต 99 ชุด คอร์สรักตัวเอง หลักสูตร 3 Day และประวัติอาจารย์',
+    tagline: 'วงแสงลมหายใจ 99 ชุด · คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง (รักตัวเอง / หลักสูตร 3 Day / Private Coach)',
     defaultSubTab: 'mind-programming',
     headerGradient: 'from-[#86198F] via-[#B8329F] to-[#BE185D]',
     cardBorder: 'border-[#E1A3DC]',
@@ -124,9 +123,9 @@ export const APP_ZONES: ZoneDefinition[] = [
     subItems: [
       {
         id: 'mind-programming',
-        label: 'เซียมซีจิตเดิมแท้ 99 ชุด',
-        shortLabel: 'เซียมซีโปรแกรมจิต',
-        subtitle: 'เขย่ากระบอกไม้ไผ่ + เสียงอ่านโปรแกรมจิต',
+        label: 'วงแสงลมหายใจ 99 ชุด',
+        shortLabel: 'วงแสงลมหายใจ',
+        subtitle: 'ฝึกหายใจกรอบสี่เหลี่ยม 1–4 + เสียงอ่านโปรแกรมจิต',
         icon: Wand2,
       },
       {
@@ -320,7 +319,7 @@ export const HomeZoneSelectorHub: React.FC<HomeZoneSelectorHubProps> = ({
             </span>
             <div>
               <p className="font-display text-base font-extrabold text-[#6E2E04]">
-                เข้าแอปครั้งแรกทดลองฟรีทันที: หมุนวงล้อ 2 ครั้ง + เปิดไพ่จิตเดิมแท้ 1 ใบ
+                เข้าแอปครั้งแรกทดลองฟรีทันที: เขย่าเซียมซี 2 ครั้ง + เปิดไพ่จิตเดิมแท้ 1 ใบ
               </p>
               <p className="mt-0.5 text-sm font-medium text-[#7C4110]">
                 ลงทะเบียนฟรีรับแต้มต้อนรับ 300 แต้ม หรือดูสิทธิ์สมาชิกทั้ง 5 ระดับได้ในหน้ากติกาค่ะ
@@ -498,9 +497,13 @@ export const ZoneSubNavHeader: React.FC<ZoneSubNavHeaderProps> = ({
         </div>
       </div>
 
-      {/* Sub-Menu Icon Switcher Bar */}
+      {/* Sub-Menu Icon Switcher Bar — Shows Full Title & Subtitle on Mobile & Desktop */}
       <div className="mx-auto max-w-[1280px] px-4 py-3.5 sm:px-6">
-        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+        <div
+          className={`grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
+            visibleSubs.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+          }`}
+        >
           {visibleSubs.map((sub) => {
             const SubIcon = sub.icon;
             const isActive = activeSubTab === sub.id;
@@ -509,14 +512,31 @@ export const ZoneSubNavHeader: React.FC<ZoneSubNavHeaderProps> = ({
                 key={sub.id}
                 type="button"
                 onClick={() => onSelectSubTab(sub.id)}
-                className={`inline-flex min-h-[48px] items-center gap-2.5 rounded-xl border-2 px-4 py-2.5 text-left text-sm font-bold transition-all ${
+                className={`flex min-h-[56px] items-start gap-3 rounded-2xl border-2 px-3.5 py-2.5 text-left transition-all ${
                   isActive
                     ? zone.activeTabBg
                     : `border-[#DDD6F5] bg-[#FAF8FF] text-[#281E56] hover:border-[#9E8CE0] hover:bg-[#F3EEFE]`
                 }`}
               >
-                <SubIcon className={`h-5 w-5 shrink-0 ${isActive ? 'text-[#FFE89E]' : ''}`} />
-                <span className="leading-tight">{sub.shortLabel}</span>
+                <span
+                  className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    isActive ? 'bg-white/18 text-[#FFE89E]' : 'bg-white text-[#5B21B6] shadow-2xs'
+                  }`}
+                >
+                  <SubIcon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-sm font-extrabold leading-snug">
+                    {sub.label}
+                  </p>
+                  <p
+                    className={`mt-0.5 text-xs font-medium leading-snug ${
+                      isActive ? 'text-white/90' : 'text-[#594E86]'
+                    }`}
+                  >
+                    {sub.subtitle}
+                  </p>
+                </div>
               </button>
             );
           })}

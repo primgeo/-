@@ -1193,7 +1193,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                 },
                 {
                   id: 'mind-programming',
-                  label: 'เซียมซีจิตเดิมแท้ (99 ชุด)',
+                  label: 'วงแสงลมหายใจ (99 ชุด)',
                   icon: Sparkles,
                 },
                 {

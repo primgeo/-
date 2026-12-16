@@ -461,8 +461,8 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
       items.push({
         id: 'wheel-free',
         title: 'ดูดวงฟรี! รับเลขมงคลประจำวัน',
-        subtitle: 'ลองหมุนวงล้อ 0–99,00 ฟรีวันละ 3 ครั้งได้เลยค่ะ',
-        ctaLabel: 'หมุนวงล้อฟรี',
+        subtitle: 'ลองเขย่าเซียมซี 0–99,00 ฟรีวันละ 3 ครั้งได้เลยค่ะ',
+        ctaLabel: 'เขย่าเซียมซีฟรี',
         renderIcon: () => <FortuneWheelEmblem className="h-11 w-11 shrink-0" />,
         onAction: () => onNavigate('wheel'),
       });
@@ -514,7 +514,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
     ) {
       items.push({
         id: 'membership',
-        title: 'หมุนวงล้อ-เปิดไพ่ไม่จำกัด 99 บ./เดือน',
+        title: 'เขย่าเซียมซี-เปิดไพ่ไม่จำกัด 99 บ./เดือน',
         subtitle: 'หรือสมัคร VIP รับสิทธิ์ดูดวงส่วนตัวฟรีและค่าแนะนำ 10%',
         ctaLabel: 'ดูสิทธิ์สมาชิก',
         renderIcon: () => (
@@ -751,7 +751,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
       id: 'zone-divination',
       zoneLabel: 'โซนที่ 1',
       title: 'ดูดวง & พยากรณ์',
-      summary: 'วงล้อฟรี · ไพ่ 1–3 ใบ · ดูดวงส่วนตัว LINE Call เสียง',
+      summary: 'เขย่าเซียมซีฟรี · ไพ่ 1–3 ใบ · ดูดวงส่วนตัว LINE Call เสียง',
       borderClass: 'border-[#C9B6F5]',
       headerGradient: 'from-[#5B21B6] via-[#4C1D95] to-[#3730A3]',
       icon: <Sparkles className="h-5 w-5" />,
@@ -760,7 +760,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
       id: 'zone-coaching',
       zoneLabel: 'โซนที่ 2',
       title: 'โค้ชชิ่ง & ปลดล็อกใจ',
-      summary: 'เซียมซี 99 ชุด · คอร์สรักตัวเอง · หลักสูตร 3 Day',
+      summary: 'วงแสงลมหายใจ 99 ชุด · คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง (รักตัวเอง / หลักสูตร 3 Day / Private Coach)',
       borderClass: 'border-[#F0B6E2]',
       headerGradient: 'from-[#9333EA] via-[#BE185D] to-[#DB2777]',
       icon: <HeartHandshake className="h-5 w-5" />,
@@ -894,7 +894,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
                     เรื่องสำคัญสำหรับผู้เข้าใช้งานครั้งแรก
                   </p>
                   <p className="mt-0.5 font-display text-sm font-extrabold leading-snug text-[#451A03] sm:text-[15px]">
-                    ทดลองฟรีทันที: หมุนวงล้อ 2 ครั้ง + เปิดไพ่จิตเดิมแท้ 1 ใบ
+                    ทดลองฟรีทันที: เขย่าเซียมซี 2 ครั้ง + เปิดไพ่จิตเดิมแท้ 1 ใบ
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#78350F]">
                     ลงทะเบียนฟรีรับแต้มต้อนรับทันที{' '}

@@ -80,7 +80,7 @@ const OFFICIAL_HASHTAGS = '#ไพ่จิตเดิมแท้ #อาจ�
 
 const REVIEW_PRESETS: Record<ReadingSharePayload['mode'], string[]> = {
   wheel: [
-    'หมุนวงล้อได้เลขตรงมากค่ะ อ่านแล้วใจสงบและมีกำลังใจขึ้นเยอะเลย',
+    'เขย่าเซียมซีได้เลขตรงมากค่ะ อ่านแล้วใจสงบและมีกำลังใจขึ้นเยอะเลย',
     'คำทำนายละเอียดอบอุ่นมาก ช่วยเตือนสติได้ดีสุดๆ แนะนำเลยค่ะ',
     'ลองหมุนฟรีครั้งแรกแต่แม่นจนต้องแชร์ต่อ ให้พลังบวกดีมากค่ะ',
   ],
@@ -103,8 +103,8 @@ const MODE_TABS: Array<{
 }> = [
   {
     mode: 'wheel',
-    shortLabel: 'วงล้อ 0–99,00',
-    readingTypeLabel: 'วงล้อเลขศาสตร์ 0–99,00',
+    shortLabel: 'เซียมซี 0–99,00',
+    readingTypeLabel: 'เซียมซีเลขศาสตร์ 0–99,00',
   },
   {
     mode: 'single-card',
@@ -497,7 +497,7 @@ async function generateReadingShareCardImage(params: {
       width,
       height,
       brandThai,
-      subtitleText: '🎡 ผลคำทำนายวงล้อเลขศาสตร์ 0–99,00',
+      subtitleText: '🎋 ผลคำทำนายเซียมซีเลขศาสตร์ 0–99,00',
       lineHandle,
     });
 
@@ -1147,7 +1147,7 @@ export const ShareReadingResultModal: React.FC<ShareReadingResultModalProps> = (
   let formattedShareText = '';
   if (activePayload.mode === 'wheel') {
     const { entry } = activePayload;
-    formattedShareText = `🎡 ผลคำทำนายวงล้อเลขศาสตร์ 0–99,00 · หมายเลข ${entry.code} “${entry.title}” ✨\nจุดเด่นพลังเลข: ${entry.keyword}\n\n💼 การงาน: ${trimSnippet(entry.overviewAndWork, 110)}\n💰 การเงิน: ${trimSnippet(entry.finance, 90)}\n💜 ความรัก: ${trimSnippet(entry.love, 90)}${reviewLineForCaption}\n\n🔮 ลองหมุนวงล้อรับเลขมงคลฟรีได้ที่: ${appShareUrl}\n💬 ติดต่ออาจารย์วนีย์ณัท LINE: ${lineHandle}\n\n${OFFICIAL_HASHTAGS}`;
+    formattedShareText = `🎋 ผลคำทำนายเซียมซีเลขศาสตร์ 0–99,00 · หมายเลข ${entry.code} “${entry.title}” ✨\nจุดเด่นพลังเลข: ${entry.keyword}\n\n💼 การงาน: ${trimSnippet(entry.overviewAndWork, 110)}\n💰 การเงิน: ${trimSnippet(entry.finance, 90)}\n💜 ความรัก: ${trimSnippet(entry.love, 90)}${reviewLineForCaption}\n\n🔮 ลองเขย่าเซียมซีรับเลขมงคลฟรีได้ที่: ${appShareUrl}\n💬 ติดต่ออาจารย์วนีย์ณัท LINE: ${lineHandle}\n\n${OFFICIAL_HASHTAGS}`;
   } else if (activePayload.mode === 'single-card') {
     const { card, focusLabel } = activePayload;
     formattedShareText = `🃏 เปิดไพ่จิตเดิมแท้ 1 ใบ · ไพ่ใบที่ ${card.id} “${card.thaiName}” ✨\n(${focusLabel})\n\n💫 คำแนะนำจากจิตเดิมแท้: “${trimSnippet(card.readings.advice, 150)}”${reviewLineForCaption}\n\n💜 ลองเปิดไพ่จิตเดิมแท้ฟรีได้ที่: ${appShareUrl}\n💬 ติดต่ออาจารย์วนีย์ณัท LINE: ${lineHandle}\n\n${OFFICIAL_HASHTAGS}`;

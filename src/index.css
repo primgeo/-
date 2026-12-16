@@ -540,6 +540,141 @@
   animation: gentleNudgeRise 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* Mindful Breath Light Orb & Floating Luminous Lotus Orbs */
+@keyframes breathAuraRipple {
+  0% {
+    opacity: 0.55;
+    transform: scale(0.86);
+  }
+  70% {
+    opacity: 0.16;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.42);
+  }
+}
+
+@keyframes lotusOrbBloom {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.86);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes lotusOrbFloat {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+.animate-breath-ripple {
+  animation: breathAuraRipple 2.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-lotus-bloom {
+  animation: lotusOrbBloom 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-lotus-float {
+  animation: lotusOrbFloat 3.6s ease-in-out infinite;
+}
+
+/* Mindful Inner Compass ("เข็มทิศจิตเดิมแท้") & 3 Light Portals */
+@keyframes compassOuterOrbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes compassInnerCounterOrbit {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes compassPortalReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0) scale(0.9);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-compass-orbit {
+  animation: compassOuterOrbit 10s linear infinite;
+}
+
+.animate-compass-counter {
+  animation: compassInnerCounterOrbit 16s linear infinite;
+}
+
+.animate-compass-needle {
+  animation: compassOuterOrbit 3.4s linear infinite;
+}
+
+.animate-portal-reveal {
+  animation: compassPortalReveal 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes breathCountPop {
+  0% {
+    opacity: 0.45;
+    transform: scale(0.84);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.09);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes breathBeamIdlePulse {
+  0%,
+  100% {
+    opacity: 0.52;
+  }
+  50% {
+    opacity: 0.96;
+  }
+}
+
+.animate-breath-count {
+  animation: breathCountPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-breath-idle {
+  animation: breathBeamIdlePulse 2.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -553,6 +688,15 @@
   .animate-siemsi-shake,
   .animate-siemsi-rattle,
   .animate-siemsi-rise,
+  .animate-breath-ripple,
+  .animate-lotus-bloom,
+  .animate-lotus-float,
+  .animate-compass-orbit,
+  .animate-compass-counter,
+  .animate-compass-needle,
+  .animate-portal-reveal,
+  .animate-breath-count,
+  .animate-breath-idle,
   .animate-welcome-expand,
   .animate-nudge-rise,
   .ambient-star-sparkle,
@@ -566,3 +710,5 @@
     opacity: 0;
   }
 }
+
+

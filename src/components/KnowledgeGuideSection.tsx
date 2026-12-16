@@ -900,7 +900,7 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
                           </li>
                           <li className="flex items-center gap-2">
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7AE8E0]" />
-                            <span>รับโบนัส 1,000 แต้ม + หมุนวงล้อไม่จำกัด + ไพ่ 1 ใบทุกวัน</span>
+                            <span>รับโบนัส 1,000 แต้ม + เขย่าเซียมซีไม่จำกัด + ไพ่ 1 ใบทุกวัน</span>
                           </li>
                           <li className="flex items-center gap-2">
                             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#7AE8E0]" />

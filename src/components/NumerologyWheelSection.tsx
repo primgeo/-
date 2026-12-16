@@ -4,11 +4,13 @@ import {
   Coins,
   Crown,
   ExternalLink,
+  Hand,
   Heart,
   HeartPulse,
   MessageSquareHeart,
-  RotateCw,
+  RotateCcw,
   Share2,
+  Sparkles,
   Square,
   Volume2,
   VolumeX,
@@ -16,8 +18,9 @@ import {
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
 import {
   isSoundEnabled,
-  playWheelPegTick,
-  playWheelStopSequence,
+  playCardFlipReveal,
+  playSiemSiShakeRattle,
+  playSiemSiStickDrop,
   subscribeSoundPreference,
   toggleSoundEnabled,
 } from '../services/soundEffects';
@@ -40,7 +43,217 @@ interface NumerologyWheelSectionProps {
 }
 
 const EXTRA_SPIN_POINTS_COST = 30;
-const SPIN_DEGREES_PER_SEC = 420;
+
+function pickThreeDistinctEntries(pool: NumerologyEntry[]): NumerologyEntry[] {
+  if (pool.length <= 3) return [...pool];
+  const indices = new Set<number>();
+  while (indices.size < 3) {
+    indices.add(Math.floor(Math.random() * pool.length));
+  }
+  return Array.from(indices).map((i) => pool[i]);
+}
+
+interface SacredSiemSiCylinderProps {
+  isShaking: boolean;
+  isPicking: boolean;
+  displayCode: string;
+  hasResult: boolean;
+}
+
+const SacredSiemSiCylinderSVG: React.FC<SacredSiemSiCylinderProps> = ({
+  isShaking,
+  isPicking,
+  displayCode,
+  hasResult,
+}) => {
+  const sticks = [
+    { x: 76, rot: -15, h: 92 },
+    { x: 88, rot: -10, h: 102 },
+    { x: 100, rot: -5, h: 108 },
+    { x: 112, rot: -1, h: 112 },
+    { x: 124, rot: 2, h: 110 },
+    { x: 136, rot: 6, h: 105 },
+    { x: 148, rot: 11, h: 98 },
+    { x: 158, rot: 16, h: 90 },
+  ];
+
+  return (
+    <div
+      className={`relative flex h-64 w-64 select-none items-center justify-center sm:h-72 sm:w-72 ${
+        isShaking ? 'animate-siemsi-shake' : ''
+      }`}
+    >
+      {/* Soft Radiant Sacred Glow Behind Cylinder */}
+      <div
+        className={`pointer-events-none absolute inset-4 rounded-full transition-all duration-500 ${
+          isShaking
+            ? 'bg-[radial-gradient(circle,rgba(252,232,166,0.52)_0%,rgba(168,59,182,0.22)_52%,transparent_75%)] scale-105'
+            : 'bg-[radial-gradient(circle,rgba(252,232,166,0.34)_0%,rgba(91,33,182,0.12)_55%,transparent_75%)]'
+        }`}
+        aria-hidden="true"
+      />
+
+      <svg
+        viewBox="0 0 240 260"
+        className="relative z-10 h-full w-full drop-shadow-[0_14px_22px_rgba(44,16,84,0.28)]"
+        role="img"
+        aria-label="กระบอกเซียมซีจิตเดิมแท้"
+      >
+        <defs>
+          <linearGradient id="siemsiCylinderBody" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#4A124C" />
+            <stop offset="22%" stopColor="#8E1C5E" />
+            <stop offset="52%" stopColor="#B0246B" />
+            <stop offset="78%" stopColor="#7A1858" />
+            <stop offset="100%" stopColor="#3C0E42" />
+          </linearGradient>
+          <linearGradient id="siemsiGoldBand" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#B88326" />
+            <stop offset="28%" stopColor="#FCE8A6" />
+            <stop offset="55%" stopColor="#E6B84C" />
+            <stop offset="82%" stopColor="#FFF1BE" />
+            <stop offset="100%" stopColor="#A6741D" />
+          </linearGradient>
+          <linearGradient id="siemsiBambooStick" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#D7A455" />
+            <stop offset="45%" stopColor="#FBE6B2" />
+            <stop offset="100%" stopColor="#C9923F" />
+          </linearGradient>
+          <linearGradient id="siemsiRimInside" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#260A30" />
+            <stop offset="100%" stopColor="#4F1854" />
+          </linearGradient>
+          <radialGradient id="siemsiMedallion" cx="50%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#4E2594" />
+            <stop offset="100%" stopColor="#1D1247" />
+          </radialGradient>
+        </defs>
+
+        {/* Ground Shadow */}
+        <ellipse cx="120" cy="242" rx="64" ry="10" fill="rgba(31, 25, 71, 0.22)" />
+
+        {/* Inner Cylinder Opening */}
+        <ellipse cx="120" cy="100" rx="54" ry="15" fill="url(#siemsiRimInside)" />
+
+        {/* Bamboo Fortune Sticks Inside Cylinder */}
+        <g className={isShaking ? 'animate-siemsi-rattle' : ''}>
+          {sticks.map((stick, i) => (
+            <g
+              key={i}
+              transform={`translate(${stick.x}, ${106 - stick.h}) rotate(${stick.rot}, 5, ${stick.h})`}
+            >
+              <rect
+                x="0"
+                y="0"
+                width="10"
+                height={stick.h}
+                rx="4"
+                fill="url(#siemsiBambooStick)"
+                stroke="#9C6A22"
+                strokeWidth="1"
+              />
+              {/* Red Lacquer Lucky Tip */}
+              <rect x="0.8" y="0.8" width="8.4" height="16" rx="3.2" fill="#C92A49" />
+              <line
+                x1="2.5"
+                y1="22"
+                x2="7.5"
+                y2="22"
+                stroke="#A87424"
+                strokeWidth="1.2"
+                strokeLinecap="round"
+              />
+            </g>
+          ))}
+        </g>
+
+        {/* Cylinder Body */}
+        <path
+          d="M 66 100 L 74 226 C 74 238, 166 238, 166 226 L 174 100 Z"
+          fill="url(#siemsiCylinderBody)"
+          stroke="#52124D"
+          strokeWidth="1.5"
+        />
+
+        {/* Top Gold Collar Rim */}
+        <ellipse
+          cx="120"
+          cy="100"
+          rx="55"
+          ry="15"
+          fill="none"
+          stroke="url(#siemsiGoldBand)"
+          strokeWidth="6"
+        />
+        <path
+          d="M 65.5 103 C 76 118, 164 118, 174.5 103 L 173.8 114 C 163 128, 77 128, 66.2 114 Z"
+          fill="url(#siemsiGoldBand)"
+        />
+
+        {/* Bottom Gold Foot Band */}
+        <path
+          d="M 73.2 214 C 84 226, 156 226, 166.8 214 L 166 226 C 156 238, 84 238, 74 226 Z"
+          fill="url(#siemsiGoldBand)"
+        />
+
+        {/* Subtle Vertical Gold Decorative Lines */}
+        <line x1="82" y1="126" x2="86" y2="210" stroke="rgba(252,232,166,0.28)" strokeWidth="1.2" />
+        <line x1="158" y1="126" x2="154" y2="210" stroke="rgba(252,232,166,0.28)" strokeWidth="1.2" />
+
+        {/* Center Sacred Medallion */}
+        <circle
+          cx="120"
+          cy="168"
+          r="35"
+          fill="url(#siemsiMedallion)"
+          stroke="url(#siemsiGoldBand)"
+          strokeWidth="3.5"
+        />
+        <circle
+          cx="120"
+          cy="168"
+          r="29"
+          fill="none"
+          stroke="rgba(252,232,166,0.45)"
+          strokeWidth="1"
+          strokeDasharray="3 3"
+        />
+
+        {/* Medallion Top Label */}
+        <text
+          x="120"
+          y="153"
+          textAnchor="middle"
+          fill="#B8F3EC"
+          fontSize="9.5"
+          fontWeight="700"
+          fontFamily='"Noto Sans Thai", "Prompt", sans-serif'
+        >
+          {isShaking
+            ? 'กำลังเขย่า'
+            : isPicking
+              ? 'เลือก 1 ไม้'
+              : hasResult
+                ? 'หมายเลขของคุณ'
+                : 'เซียมซี'}
+        </text>
+
+        {/* Medallion Primary Number / Symbol */}
+        <text
+          x="120"
+          y="184"
+          textAnchor="middle"
+          fill="#FFE89E"
+          fontSize={isPicking ? '20' : '27'}
+          fontWeight="800"
+          fontFamily='"Noto Sans Thai", "Prompt", sans-serif'
+        >
+          {isShaking ? '••' : isPicking ? '3 ไม้' : displayCode}
+        </text>
+      </svg>
+    </div>
+  );
+};
 
 export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   entries,
@@ -56,18 +269,15 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   onRequestReview,
   onShareReading,
 }) => {
-  const [isSpinning, setIsSpinning] = useState(false);
+  const [isShaking, setIsShaking] = useState(false);
+  const [candidateEntries, setCandidateEntries] = useState<NumerologyEntry[]>([]);
   const [displayCode, setDisplayCode] = useState<string>('?');
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [showNumberPicker, setShowNumberPicker] = useState(false);
   const [quotaAlert, setQuotaAlert] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
 
-  const wheelDiscRef = useRef<HTMLDivElement | null>(null);
-  const rafIdRef = useRef<number | null>(null);
-  const angleRef = useRef<number>(0);
-  const lastSectorRef = useRef<number>(0);
-  const lastFrameTimeRef = useRef<number | null>(null);
+  const shakeIntervalRef = useRef<number | null>(null);
 
   useEffect(() => {
     return subscribeSoundPreference(setSoundOn);
@@ -75,132 +285,113 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
 
   const hasUnlimitedWheel = membershipTierId !== 'free';
   const isOutOfFreeSpins = !hasUnlimitedWheel && freeSpinsLeft <= 0;
+  const isPickingStick = candidateEntries.length > 0;
 
   // Derive live selectedEntry so in-app edits reflect immediately on screen!
   const selectedEntry = selectedCode
     ? entries.find((item) => item.code === selectedCode) ?? null
     : null;
 
-  const stopAnimationLoop = () => {
-    if (rafIdRef.current !== null) {
-      window.cancelAnimationFrame(rafIdRef.current);
-      rafIdRef.current = null;
+  const stopShakeSoundLoop = () => {
+    if (shakeIntervalRef.current !== null) {
+      window.clearInterval(shakeIntervalRef.current);
+      shakeIntervalRef.current = null;
     }
-    lastFrameTimeRef.current = null;
   };
 
   useEffect(() => {
     return () => {
-      stopAnimationLoop();
+      stopShakeSoundLoop();
     };
   }, []);
 
-  const beginWheelMotion = () => {
-    stopAnimationLoop();
-    setIsSpinning(true);
+  const beginCylinderShake = () => {
+    stopShakeSoundLoop();
+    setIsShaking(true);
+    setCandidateEntries([]);
     setShowNumberPicker(false);
     setQuotaAlert(null);
-    setDisplayCode('••');
 
-    if (wheelDiscRef.current) {
-      wheelDiscRef.current.style.transition = 'none';
-    }
-
-    lastSectorRef.current = Math.floor(angleRef.current / 30);
-    playWheelPegTick(1.06, 0.14);
-
-    const tick = (now: number) => {
-      if (lastFrameTimeRef.current !== null) {
-        const dt = Math.min(0.05, (now - lastFrameTimeRef.current) / 1000);
-        angleRef.current = (angleRef.current + SPIN_DEGREES_PER_SEC * dt) % 360000;
-        const currentSector = Math.floor(angleRef.current / 30);
-        if (currentSector !== lastSectorRef.current) {
-          lastSectorRef.current = currentSector;
-          playWheelPegTick(0.95 + (currentSector % 3) * 0.06, 0.11);
-        }
-        if (wheelDiscRef.current) {
-          wheelDiscRef.current.style.transform = `rotate3d(0, 0, 1, ${angleRef.current.toFixed(2)}deg)`;
-        }
-      }
-      lastFrameTimeRef.current = now;
-      rafIdRef.current = window.requestAnimationFrame(tick);
-    };
-
-    rafIdRef.current = window.requestAnimationFrame(tick);
+    playSiemSiShakeRattle();
+    shakeIntervalRef.current = window.setInterval(() => {
+      playSiemSiShakeRattle();
+    }, 370);
   };
 
-  const startSpin = () => {
-    if (isSpinning || entries.length === 0) return;
+  const startShake = () => {
+    if (isShaking || entries.length === 0) return;
     if (requiresGuestRegistration && onPromptRegister) {
       onPromptRegister(
-        'คุณทดลองหมุนวงล้อฟรีครบ 2 ครั้งแล้วค่ะ ลงทะเบียนฟรี 10 วินาทีเพื่อหมุนต่อครั้งที่ 3 ของวันนี้ (สิทธิ์สมาชิกฟรี 3 ครั้ง/วัน) พร้อมเก็บแต้มสะสม 300 แต้มไม่ให้หายค่ะ',
+        'คุณทดลองเขย่าเซียมซีฟรีครบ 2 ครั้งแล้วค่ะ ลงทะเบียนฟรี 10 วินาทีเพื่อเขย่าต่อครั้งที่ 3 ของวันนี้ (สิทธิ์สมาชิกฟรี 3 ครั้ง/วัน) พร้อมเก็บแต้มสะสม 300 แต้มไม่ให้หายค่ะ',
       );
       return;
     }
     if (isOutOfFreeSpins) {
       setQuotaAlert(
-        'สิทธิ์หมุนวงล้อฟรีวันนี้ (3 ครั้ง/วัน) ครบแล้วค่ะ สามารถใช้ 30 แต้มเพื่อหมุนเพิ่ม หรือสมัครสมาชิกพื้นฐาน 99 บ./เดือน เพื่อหมุนไม่จำกัด',
+        'สิทธิ์เขย่าเซียมซีฟรีวันนี้ (3 ครั้ง/วัน) ครบแล้วค่ะ สามารถใช้ 30 แต้มเพื่อเขย่าเพิ่ม หรือสมัครสมาชิกพื้นฐาน 99 บ./เดือน เพื่อเขย่าไม่จำกัด',
       );
       return;
     }
-    beginWheelMotion();
+    beginCylinderShake();
   };
 
-  const handleRedeemAndSpin = () => {
-    if (isSpinning || entries.length === 0) return;
+  const handleRedeemAndShake = () => {
+    if (isShaking || entries.length === 0) return;
     if (requiresGuestRegistration && onPromptRegister) {
       onPromptRegister(
-        'ลงทะเบียนฟรี 10 วินาทีเพื่อยืนยันเจ้าของแต้มสะสม 300 แต้ม และใช้ 30 แต้มหมุนวงล้อเพิ่มได้ทันทีค่ะ',
+        'ลงทะเบียนฟรี 10 วินาทีเพื่อยืนยันเจ้าของแต้มสะสม 300 แต้ม และใช้ 30 แต้มเขย่าเซียมซีเพิ่มได้ทันทีค่ะ',
       );
       return;
     }
     if (!onSpendPointsForSpin) return;
     const ok = onSpendPointsForSpin();
     if (!ok) {
-      setQuotaAlert('แต้มสะสมไม่เพียงพอ (ต้องใช้ 30 แต้ม) สามารถสะสมเพิ่มจากภารกิจเช็คอินหรือชวนเพื่อนได้ค่ะ');
-      return;
-    }
-    beginWheelMotion();
-  };
-
-  const stopSpin = () => {
-    if (!isSpinning || entries.length === 0) return;
-    stopAnimationLoop();
-
-    const finalIdx = Math.floor(Math.random() * entries.length);
-    const chosen = entries[finalIdx] ?? entries[0];
-
-    // Smooth deceleration on the wheel disc ONLY (no layout change, no page shake)
-    angleRef.current += 135;
-    if (wheelDiscRef.current) {
-      wheelDiscRef.current.style.transition = 'transform 650ms cubic-bezier(0.16, 1, 0.3, 1)';
-      wheelDiscRef.current.style.transform = `rotate3d(0, 0, 1, ${angleRef.current.toFixed(2)}deg)`;
-    }
-
-    playWheelStopSequence(650);
-    setIsSpinning(false);
-    setDisplayCode(chosen.code);
-    setSelectedCode(chosen.code);
-    onCompletedSpin?.(chosen.code);
-  };
-
-  const handleManualPick = (entry: NumerologyEntry) => {
-    if (isOutOfFreeSpins) {
       setQuotaAlert(
-        'สิทธิ์ฟรีวันนี้ครบ 3 ครั้งแล้วค่ะ กดปุ่ม “ใช้ 30 แต้มเพื่อหมุนเพิ่ม” ด้านบน หรือสมัครสมาชิกพื้นฐาน 99 บ./เดือน เพื่อใช้งานไม่จำกัด',
+        'แต้มสะสมไม่เพียงพอ (ต้องใช้ 30 แต้ม) สามารถสะสมเพิ่มจากภารกิจเช็คอินหรือชวนเพื่อนได้ค่ะ',
       );
       return;
     }
-    if (isSpinning) {
-      stopAnimationLoop();
-      setIsSpinning(false);
+    beginCylinderShake();
+  };
+
+  const stopShakeAndDropSticks = () => {
+    if (!isShaking || entries.length === 0) return;
+    stopShakeSoundLoop();
+    setIsShaking(false);
+
+    const threeSticks = pickThreeDistinctEntries(entries);
+    playSiemSiStickDrop();
+    setCandidateEntries(threeSticks);
+  };
+
+  const handleChooseStick = (entry: NumerologyEntry, slotIndex: number) => {
+    playCardFlipReveal(slotIndex);
+    setCandidateEntries([]);
+    setDisplayCode(entry.code);
+    setSelectedCode(entry.code);
+    setQuotaAlert(null);
+    onCompletedSpin?.(entry.code);
+  };
+
+  const handleManualPick = (entry: NumerologyEntry) => {
+    if (requiresGuestRegistration && onPromptRegister) {
+      onPromptRegister(
+        'คุณทดลองใช้งานฟรีครบ 2 ครั้งแล้วค่ะ ลงทะเบียนฟรี 10 วินาทีเพื่อเปิดคำทำนายต่อพร้อมรับแต้มสะสม 300 แต้มค่ะ',
+      );
+      return;
     }
-    angleRef.current += 90;
-    if (wheelDiscRef.current) {
-      wheelDiscRef.current.style.transition = 'transform 550ms cubic-bezier(0.16, 1, 0.3, 1)';
-      wheelDiscRef.current.style.transform = `rotate3d(0, 0, 1, ${angleRef.current.toFixed(2)}deg)`;
+    if (isOutOfFreeSpins) {
+      setQuotaAlert(
+        'สิทธิ์ฟรีวันนี้ครบ 3 ครั้งแล้วค่ะ กดปุ่ม “ใช้ 30 แต้มเพื่อเขย่าเพิ่ม” ด้านบน หรือสมัครสมาชิกพื้นฐาน 99 บ./เดือน เพื่อใช้งานไม่จำกัด',
+      );
+      return;
     }
-    playWheelStopSequence(480);
+    if (isShaking) {
+      stopShakeSoundLoop();
+      setIsShaking(false);
+    }
+    setCandidateEntries([]);
+    playCardFlipReveal(1);
     setDisplayCode(entry.code);
     setSelectedCode(entry.code);
     setShowNumberPicker(false);
@@ -208,7 +399,6 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
     onCompletedSpin?.(entry.code);
   };
 
-  const rimLabels = ['00', '9', '18', '27', '36', '45', '54', '63', '72', '81', '90', '99'];
   const customSafeLink = sanitizeLinkUrl(selectedEntry?.linkUrl);
 
   return (
@@ -216,156 +406,203 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <div className="max-w-2xl">
           <p className="text-sm font-semibold text-[#248999]">
-            ระบบเลขศาสตร์และเซียมซีจิตเดิมแท้ · แยกฐานข้อมูลอิสระ 101 หมายเลข
+            ระบบเซียมซีเลขศาสตร์จิตเดิมแท้ · ฐานข้อมูลคำทำนายครบ 101 หมายเลข
           </p>
           <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
-            วงล้อดวงรายวัน — เลข 0–99,00
+            เขย่าเซียมซีดวงรายวัน — เลข 0–99,00
           </h2>
           <p className="mt-2 text-base text-[#4B4376]">
-            ตั้งจิตให้สงบ กด “หมุนวงล้อ” เพื่อให้วงล้อหมุนต่อเนื่องนุ่มนวล แล้วกด “หยุดวงล้อ” ในจังหวะที่ใจนิ่งที่สุด
-            หรือเลือกเลข 00 และ 0–99 ด้วยตนเอง คำทำนายส่วนนี้ดึงจากฐานข้อมูลเลขศาสตร์โดยเฉพาะ
+            ตั้งจิตให้สงบ กด “เขย่าเซียมซี” เพื่อให้กระบอกไม้ไผ่เขย่า แล้วกด “หยุดเขย่า” เมื่อใจนิ่ง
+            ระบบจะสุ่มไม้เซียมซีขึ้นมา 3 ไม้ ให้คุณแตะเลือก 1 ไม้ด้วยสัญชาตญาณ หรือเลือกเลข 00 และ 0–99 ด้วยตนเองค่ะ
           </p>
         </div>
 
         <div className="mt-10 grid items-start gap-8 lg:grid-cols-12">
-          {/* Left: Interactive Fortune Wheel (Isolated GPU Stage — Zero Mobile Shake) */}
+          {/* Left: Interactive Bamboo Siem Si Cylinder Shaker */}
           <div className="flex flex-col items-center rounded-2xl border border-[#D8D4F0] bg-white p-6 shadow-2xs sm:p-8 lg:col-span-5">
             {/* Daily Quota Indicator */}
             <div className="mb-4 w-full rounded-xl border border-[#DCE5F4] bg-[#F5F8FD] px-3.5 py-2 text-center text-xs text-[#3C3568]">
               {hasUnlimitedWheel ? (
                 <span className="font-semibold text-[#186A76]">
-                  สิทธิ์วงล้อของคุณ: หมุนได้ไม่จำกัดครั้งต่อวัน
+                  สิทธิ์เซียมซีของคุณ: เขย่าได้ไม่จำกัดครั้งต่อวัน
                 </span>
               ) : freeSpinsLeft > 0 ? (
                 <span>
-                  สิทธิ์ฟรีวันนี้ (วันละ 3 ครั้ง): <strong className="text-[#3948B3]">คงเหลือ {freeSpinsLeft} ครั้ง</strong> · หมุนเพิ่มใช้{' '}
+                  สิทธิ์ฟรีวันนี้ (วันละ 3 ครั้ง):{' '}
+                  <strong className="text-[#3948B3]">คงเหลือ {freeSpinsLeft} ครั้ง</strong> · เขย่าเพิ่มใช้{' '}
                   <strong>{EXTRA_SPIN_POINTS_COST} แต้ม/ครั้ง</strong>
                 </span>
               ) : (
                 <span className="font-semibold text-[#92400E]">
-                  ใช้สิทธิ์ฟรีวันนี้ครบ 3 ครั้งแล้ว · ใช้ {EXTRA_SPIN_POINTS_COST} แต้มเพื่อหมุนเพิ่ม หรืออัปเกรด 99 บ./เดือน
+                  ใช้สิทธิ์ฟรีวันนี้ครบ 3 ครั้งแล้ว · ใช้ {EXTRA_SPIN_POINTS_COST} แต้มเพื่อเขย่าเพิ่ม หรืออัปเกรด 99 บ./เดือน
                 </span>
               )}
             </div>
 
-            {/* Pointer & Sound Toggle */}
-            <div className="mb-2 flex w-full items-center justify-between">
-              <span className="w-20" aria-hidden="true" />
-              <div className="h-0 w-0 border-x-[10px] border-t-[16px] border-x-transparent border-t-[#B041BD]" />
-              <div className="flex w-20 justify-end">
-                <button
-                  type="button"
-                  onClick={() => toggleSoundEnabled()}
-                  aria-label={soundOn ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
-                  title={soundOn ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
-                  className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#DCD6F2] bg-[#FAF8FF] px-2.5 text-[11px] font-semibold text-[#4B4376] transition-colors hover:border-[#2E98A6] hover:text-[#185B68]"
-                >
-                  {soundOn ? (
-                    <Volume2 className="h-3.5 w-3.5 text-[#248999]" />
-                  ) : (
-                    <VolumeX className="h-3.5 w-3.5 text-[#9A92BA]" />
-                  )}
-                  <span>{soundOn ? 'เสียง' : 'ปิด'}</span>
-                </button>
-              </div>
-            </div>
+            {/* Status Pill & Sound Toggle */}
+            <div className="mb-2 flex w-full items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAF5FF] px-2.5 py-1 text-[11px] font-bold text-[#6D28D9]">
+                <Sparkles className="h-3.5 w-3.5 text-[#A83BB6]" />
+                <span>
+                  {isShaking
+                    ? 'กำลังเขย่ากระบอก… กดหยุดเมื่อใจนิ่ง'
+                    : isPickingStick
+                      ? 'เลือกไม้เซียมซีที่ดึงดูดใจคุณ 1 ไม้'
+                      : 'แตะกระบอกหรือกดปุ่มด้านล่าง'}
+                </span>
+              </span>
 
-            {/* Strictly Isolated Fixed-Size Wheel Container */}
-            <div className="wheel-stage-lock relative flex h-64 w-64 shrink-0 items-center justify-center rounded-full sm:h-72 sm:w-72">
-              <div
-                ref={wheelDiscRef}
-                style={{ transform: 'rotate3d(0, 0, 1, 0deg)' }}
-                className="wheel-disc-gpu relative h-full w-full rounded-full border-4 border-[#3948B3] bg-[conic-gradient(from_0deg,#FAF0FC_0deg_30deg,#EEF2FE_30deg_60deg,#E8F8FA_60deg_90deg,#F5EEFC_90deg_120deg,#FAF0FC_120deg_150deg,#EEF2FE_150deg_180deg,#E8F8FA_180deg_210deg,#F5EEFC_210deg_240deg,#FAF0FC_240deg_270deg,#EEF2FE_270deg_300deg,#E8F8FA_300deg_330deg,#F5EEFC_330deg_360deg)] shadow-inner"
+              <button
+                type="button"
+                onClick={() => toggleSoundEnabled()}
+                aria-label={soundOn ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+                title={soundOn ? 'ปิดเสียงเอฟเฟกต์' : 'เปิดเสียงเอฟเฟกต์'}
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-lg border border-[#DCD6F2] bg-[#FAF8FF] px-2.5 text-[11px] font-semibold text-[#4B4376] transition-colors hover:border-[#2E98A6] hover:text-[#185B68]"
               >
-                {rimLabels.map((label, idx) => {
-                  const deg = idx * 30;
-                  return (
-                    <div
-                      key={label}
-                      style={{ transform: `rotate(${deg}deg)` }}
-                      className="absolute inset-0 flex justify-center pt-3"
-                    >
-                      <span className="text-xs font-bold tabular-nums text-[#2E2563]">
-                        {label}
-                      </span>
-                    </div>
-                  );
-                })}
-                {/* Inner decorative ring */}
-                <div className="pointer-events-none absolute inset-11 rounded-full border border-[#8FD4DD]" />
-              </div>
-
-              {/* Center Stationary Medallion showing "?" or Selected Number */}
-              <div className="prism-dark-surface pointer-events-none absolute flex h-28 w-28 flex-col items-center justify-center rounded-full border-2 border-[#8FD4DD] text-white shadow-lg sm:h-32 sm:w-32">
-                <span className="text-[11px] text-[#D8F3F6]">
-                  {isSpinning ? 'วงล้อกำลังหมุน' : selectedEntry ? 'หมายเลขของคุณ' : 'เลขศาสตร์'}
-                </span>
-                <span className="mt-0.5 font-display text-4xl font-bold tabular-nums text-[#FCE8A6] sm:text-5xl">
-                  {displayCode}
-                </span>
-              </div>
+                {soundOn ? (
+                  <Volume2 className="h-3.5 w-3.5 text-[#248999]" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 text-[#9A92BA]" />
+                )}
+                <span>{soundOn ? 'เสียง' : 'ปิด'}</span>
+              </button>
             </div>
 
-            {/* Action Buttons */}
-            <div className="mt-7 flex w-full flex-wrap items-center justify-center gap-3">
-              {!isSpinning ? (
-                isOutOfFreeSpins ? (
-                  <>
+            {/* Stage Area: Either Interactive Bamboo Cylinder OR 3 Popped Sticks Picker */}
+            {!isPickingStick ? (
+              <button
+                type="button"
+                onClick={() => {
+                  if (isShaking) {
+                    stopShakeAndDropSticks();
+                  } else {
+                    startShake();
+                  }
+                }}
+                aria-label={isShaking ? 'แตะเพื่อหยุดเขย่าเซียมซี' : 'แตะกระบอกเพื่อเขย่าเซียมซี'}
+                className="group relative my-1 flex flex-col items-center justify-center rounded-3xl p-2 transition-transform hover:scale-[1.02] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]"
+              >
+                <SacredSiemSiCylinderSVG
+                  isShaking={isShaking}
+                  isPicking={false}
+                  displayCode={displayCode}
+                  hasResult={Boolean(selectedEntry)}
+                />
+              </button>
+            ) : (
+              <div className="my-3 w-full rounded-2xl border-2 border-[#E4D4FA] bg-gradient-to-b from-[#FBF7FF] via-[#FFFDF7] to-[#F5F8FF] p-4 sm:p-5">
+                <div className="mb-3 text-center">
+                  <p className="font-display text-base font-extrabold text-[#3B1578]">
+                    ไม้เซียมซีหล่นออกมา 3 ไม้แล้วค่ะ
+                  </p>
+                  <p className="mt-0.5 text-xs font-medium text-[#5A4E82]">
+                    หายใจลึก ๆ แล้วแตะเลือก 1 ไม้ที่ใจคุณสัมผัสได้มากที่สุด
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+                  {candidateEntries.map((candidate, idx) => (
                     <button
+                      key={`${candidate.code}-${idx}`}
                       type="button"
-                      onClick={handleRedeemAndSpin}
-                      disabled={points < EXTRA_SPIN_POINTS_COST}
-                      className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#2E98A6] bg-[#E8F8FA] px-5 text-sm font-semibold text-[#185B68] transition-colors hover:bg-[#D5F2F6] disabled:opacity-50 whitespace-nowrap shrink-0"
+                      onClick={() => handleChooseStick(candidate, idx)}
+                      style={{ animationDelay: `${idx * 90}ms` }}
+                      className="animate-siemsi-rise group flex flex-col items-center rounded-2xl border-2 border-[#E6C775] bg-gradient-to-b from-[#FFFDF4] to-[#FEF4D4] px-2 py-3.5 text-center shadow-sm transition-all duration-200 hover:-translate-y-1.5 hover:border-[#8E1C5E] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]"
                     >
-                      <Coins className="h-4 w-4 text-[#248999]" />
-                      <span>
-                        {points >= EXTRA_SPIN_POINTS_COST
-                          ? `ใช้ ${EXTRA_SPIN_POINTS_COST} แต้ม หมุนเพิ่ม 1 ครั้ง`
-                          : `แต้มไม่พอ (ต้องใช้ ${EXTRA_SPIN_POINTS_COST} แต้ม)`}
+                      {/* Miniature Glowing Bamboo Stick */}
+                      <div className="relative flex h-24 w-7 flex-col items-center overflow-hidden rounded-full border border-[#B88326] bg-gradient-to-r from-[#D9A754] via-[#FCE8B2] to-[#C88E3B] shadow-inner transition-transform group-hover:scale-105">
+                        <div className="h-5 w-full bg-[#C92A49]" />
+                        <div className="mt-2 h-1.5 w-3.5 rounded-full bg-[#8E1C5E]/50" />
+                        <span className="mt-auto mb-2 font-display text-sm font-extrabold text-[#4E1854]">
+                          ?
+                        </span>
+                      </div>
+                      <span className="mt-2.5 font-display text-xs font-extrabold text-[#4A124C] sm:text-sm">
+                        ไม้ที่ {idx + 1}
+                      </span>
+                      <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A350F]">
+                        <Hand className="h-3 w-3" />
+                        <span>แตะเลือก</span>
                       </span>
                     </button>
-                    {onUpgradeClick && (
+                  ))}
+                </div>
+
+                <div className="mt-3.5 text-center">
+                  <button
+                    type="button"
+                    onClick={beginCylinderShake}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-[#6D28D9] transition-colors hover:bg-[#EFE8FF]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>ยังไม่เลือก · ขอเขย่ากระบอกใหม่อีกครั้ง</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            {!isPickingStick && (
+              <div className="mt-5 flex w-full flex-wrap items-center justify-center gap-3">
+                {!isShaking ? (
+                  isOutOfFreeSpins ? (
+                    <>
                       <button
                         type="button"
-                        onClick={onUpgradeClick}
-                        className="prism-gradient-btn inline-flex h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white whitespace-nowrap shrink-0"
+                        onClick={handleRedeemAndShake}
+                        disabled={points < EXTRA_SPIN_POINTS_COST}
+                        className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#2E98A6] bg-[#E8F8FA] px-5 text-sm font-semibold text-[#185B68] transition-colors hover:bg-[#D5F2F6] disabled:opacity-50 whitespace-nowrap shrink-0"
                       >
-                        <Crown className="h-4 w-4 text-[#FCE8A6]" />
-                        <span>อัปเกรด 99 บ. (หมุนไม่จำกัด)</span>
+                        <Coins className="h-4 w-4 text-[#248999]" />
+                        <span>
+                          {points >= EXTRA_SPIN_POINTS_COST
+                            ? `ใช้ ${EXTRA_SPIN_POINTS_COST} แต้ม เขย่าเพิ่ม 1 ครั้ง`
+                            : `แต้มไม่พอ (ต้องใช้ ${EXTRA_SPIN_POINTS_COST} แต้ม)`}
+                        </span>
                       </button>
-                    )}
-                  </>
+                      {onUpgradeClick && (
+                        <button
+                          type="button"
+                          onClick={onUpgradeClick}
+                          className="prism-gradient-btn inline-flex h-11 items-center gap-1.5 rounded-xl px-4 text-sm font-semibold text-white whitespace-nowrap shrink-0"
+                        >
+                          <Crown className="h-4 w-4 text-[#FCE8A6]" />
+                          <span>อัปเกรด 99 บ. (เขย่าไม่จำกัด)</span>
+                        </button>
+                      )}
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startShake}
+                      className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-6 text-sm font-semibold text-white shadow-sm transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0"
+                    >
+                      <Sparkles className="h-4 w-4 text-[#FCE8A6]" />
+                      <span>{selectedEntry ? 'เขย่าเซียมซีอีกครั้ง' : 'กดเขย่าเซียมซี'}</span>
+                    </button>
+                  )
                 ) : (
                   <button
                     type="button"
-                    onClick={startSpin}
-                    className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-6 text-sm font-semibold text-white shadow-sm transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0"
+                    onClick={stopShakeAndDropSticks}
+                    className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-[#2E98A6] bg-[#E8F8FA] px-6 text-sm font-bold text-[#185B68] transition-colors hover:bg-[#D5F2F6] whitespace-nowrap shrink-0"
                   >
-                    <RotateCw className="h-4 w-4" />
-                    <span>{selectedEntry ? 'หมุนวงล้ออีกครั้ง' : 'กดหมุนวงล้อ'}</span>
+                    <Square className="h-4 w-4 fill-current text-[#248999]" />
+                    <span>กดหยุดเขย่า (ใจนิ่งแล้ว)</span>
                   </button>
-                )
-              ) : (
-                <button
-                  type="button"
-                  onClick={stopSpin}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-[#2E98A6] bg-[#E8F8FA] px-6 text-sm font-bold text-[#185B68] transition-colors hover:bg-[#D5F2F6] whitespace-nowrap shrink-0"
-                >
-                  <Square className="h-4 w-4 fill-current text-[#248999]" />
-                  <span>กดหยุดวงล้อ</span>
-                </button>
-              )}
+                )}
 
-              {!isOutOfFreeSpins && !isSpinning && (
-                <button
-                  type="button"
-                  onClick={() => setShowNumberPicker((prev) => !prev)}
-                  className="inline-flex h-11 items-center rounded-xl border border-[#D4D0EE] bg-[#F7F5FD] px-4 text-sm font-medium text-[#352C68] transition-colors hover:border-[#2E98A6] hover:bg-[#EAF8FA] whitespace-nowrap shrink-0"
-                >
-                  {showNumberPicker ? 'ซ่อนตารางเลือกเลข' : 'เลือกเลขเอง (00, 0–99)'}
-                </button>
-              )}
-            </div>
+                {!isOutOfFreeSpins && !isShaking && (
+                  <button
+                    type="button"
+                    onClick={() => setShowNumberPicker((prev) => !prev)}
+                    className="inline-flex h-11 items-center rounded-xl border border-[#D4D0EE] bg-[#F7F5FD] px-4 text-sm font-medium text-[#352C68] transition-colors hover:border-[#2E98A6] hover:bg-[#EAF8FA] whitespace-nowrap shrink-0"
+                  >
+                    {showNumberPicker ? 'ซ่อนตารางเลือกเลข' : 'เลือกเลขเอง (00, 0–99)'}
+                  </button>
+                )}
+              </div>
+            )}
 
             {quotaAlert && (
               <p
@@ -405,14 +642,14 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
             )}
           </div>
 
-          {/* Right: Numerology Reading Display (4 Clear Categories) */}
+          {/* Right: Numerology Reading Display (4 Clear Categories — Original Content 100% Preserved) */}
           <div className="rounded-2xl border border-[#D8D4F0] bg-white p-6 shadow-2xs sm:p-8 lg:col-span-7">
             {selectedEntry ? (
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#ECEAF8] pb-5">
                   <div>
                     <p className="text-xs font-semibold text-[#248999]">
-                      คำทำนายเฉพาะฐานข้อมูลเลขศาสตร์ · หมายเลข {selectedEntry.code}
+                      คำทำนายเซียมซีเลขศาสตร์ · หมายเลข {selectedEntry.code}
                     </p>
                     <h3 className="mt-1 text-xl font-bold text-[#1F1947] sm:text-2xl">
                       {selectedEntry.title}
@@ -499,7 +736,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                       {onRequestReview && (
                         <button
                           type="button"
-                          onClick={() => onRequestReview('วงล้อเลขศาสตร์ 0–99,00')}
+                          onClick={() => onRequestReview('เซียมซีเลขศาสตร์ 0–99,00')}
                           className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0"
                         >
                           <span>เขียนรีวิวรับ +30 แต้ม</span>
@@ -529,11 +766,11 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                   ?
                 </div>
                 <h3 className="mt-5 text-lg font-semibold text-[#1F1947]">
-                  พร้อมรับคำทำนายเลขศาสตร์ประจำวันของคุณ
+                  พร้อมรับคำทำนายเซียมซีเลขศาสตร์ประจำวันของคุณ
                 </h3>
                 <p className="mt-2 max-w-md text-sm leading-relaxed text-[#4B4376]">
-                  หายใจเข้าออกลึก ๆ หนึ่งครั้ง แล้วกด “กดหมุนวงล้อ” เพื่อให้วงล้อหมุนต่อเนื่อง จากนั้นกด “กดหยุดวงล้อ” เมื่อใจนิ่ง
-                  เพื่อดูรายละเอียดครบทั้ง 4 ด้าน: ภาพรวม/การงาน, การเงิน, ความรัก และสุขภาพ
+                  หายใจเข้าออกลึก ๆ หนึ่งครั้ง แล้วกด “กดเขย่าเซียมซี” เมื่อใจนิ่งให้กด “กดหยุดเขย่า”
+                  จากนั้นเลือก 1 ใน 3 ไม้เซียมซี เพื่ออ่านคำทำนายครบทั้ง 4 ด้าน: ภาพรวม/การงาน, การเงิน, ความรัก และสุขภาพ
                 </p>
                 <div className="mt-6 flex flex-wrap justify-center gap-3 text-xs text-[#6E5C91]">
                   <span>ภาพรวม / การงาน</span>
@@ -552,4 +789,3 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
     </section>
   );
 };
-

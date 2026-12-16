@@ -14,8 +14,8 @@ import {
   Play,
   RefreshCw,
   RotateCcw,
+  Share2,
   Sparkles,
-  Square,
   Trash2,
   Volume2,
   VolumeX,
@@ -36,19 +36,25 @@ import {
 import { copyTextReliably } from '../services/shareLink';
 import {
   isSoundEnabled,
+  playBreathExhaleChime,
+  playBreathInhaleChime,
+  playBreathSecondTick,
   playCardFlipReveal,
-  playSiemSiShakeRattle,
-  playSiemSiStickDrop,
+  playLotusOrbsRevealChime,
   subscribeSoundPreference,
   toggleSoundEnabled,
 } from '../services/soundEffects';
 import { MembershipTier } from '../types/jitdermtae';
 import { ReadingVoiceButton } from './ReadingVoiceButton';
+import { ShareSiemSiImageModal } from './ShareSiemSiImageModal';
 
 interface MindProgrammingSectionProps {
   membershipTierId: MembershipTier['id'];
   isAdminUnlocked?: boolean;
   refreshTrigger?: number;
+  brandThai?: string;
+  logoUrl?: string;
+  contactLineLabel?: string;
   onUpgradeClick: () => void;
   onNotify?: (message: string) => void;
 }
@@ -194,170 +200,641 @@ function renderHighlightedAffirmation(text: string, keyword: string): React.Reac
 }
 
 /**
- * Illustrated Sacred Bamboo & Burnished-Gold Siem Si Cylinder
+ * Delicate Sacred Lotus SVG Mark used inside the Luminous Square Breath Frame and 3 Choice Chambers.
  */
-const SiemSiCylinderVisual: React.FC<{ isShaking: boolean; stickCountLabel?: string }> = ({
-  isShaking,
-  stickCountLabel = '99 ไม้พลังบวก',
-}) => {
-  const sticks = [
-    { x: 64, rot: -16, h: 72, delay: '0ms' },
-    { x: 75, rot: -11, h: 82, delay: '50ms' },
-    { x: 86, rot: -6, h: 88, delay: '100ms' },
-    { x: 96, rot: -2, h: 92, delay: '30ms' },
-    { x: 106, rot: 3, h: 90, delay: '80ms' },
-    { x: 117, rot: 8, h: 84, delay: '120ms' },
-    { x: 128, rot: 14, h: 76, delay: '60ms' },
-  ];
+const SacredLotusMark: React.FC<{
+  petalPrimary: string;
+  petalSecondary: string;
+  coreColor: string;
+  className?: string;
+}> = ({ petalPrimary, petalSecondary, coreColor, className = 'h-14 w-14' }) => (
+  <svg viewBox="0 0 120 120" className={className} aria-hidden="true">
+    {/* Outer gentle petals */}
+    <path
+      d="M60 92 C35 88 18 70 18 52 C34 55 48 68 60 88 Z"
+      fill={petalSecondary}
+      opacity="0.82"
+    />
+    <path
+      d="M60 92 C85 88 102 70 102 52 C86 55 72 68 60 88 Z"
+      fill={petalSecondary}
+      opacity="0.82"
+    />
+    {/* Mid petals */}
+    <path
+      d="M60 90 C38 78 30 52 38 30 C50 42 57 62 60 88 Z"
+      fill={petalPrimary}
+      opacity="0.92"
+    />
+    <path
+      d="M60 90 C82 78 90 52 82 30 C70 42 63 62 60 88 Z"
+      fill={petalPrimary}
+      opacity="0.92"
+    />
+    {/* Center crown petal */}
+    <path
+      d="M60 18 C73 38 74 68 60 90 C46 68 47 38 60 18 Z"
+      fill={coreColor}
+    />
+    {/* Inner radiance */}
+    <circle cx="60" cy="64" r="5.5" fill="#FFFFFF" opacity="0.92" />
+    <ellipse cx="60" cy="95" rx="26" ry="4" fill={petalSecondary} opacity="0.45" />
+  </svg>
+);
+
+const BREATH_SQUARE_SIDES = [
+  {
+    index: 0,
+    x1: 66,
+    y1: 274,
+    x2: 66,
+    y2: 66,
+    isInhale: true,
+    action: 'หายใจเข้า',
+    shortLabel: '↑ หายใจเข้า 1–4',
+    sideName: 'ด้านซ้าย (ด้านที่ 1/4)',
+    guideText: 'หายใจเข้าช้าๆ ลึกๆ ตามลำแสงสีทองที่ค่อยๆ เลื่อนขึ้น นับ 1 · 2 · 3 · 4',
+    beamOuter: '#F59E0B',
+    beamMid: '#FFD65A',
+    beamCore: '#FFFDF0',
+  },
+  {
+    index: 1,
+    x1: 66,
+    y1: 66,
+    x2: 274,
+    y2: 66,
+    isInhale: false,
+    action: 'หายใจออก',
+    shortLabel: 'หายใจออก 1–4 →',
+    sideName: 'ด้านบน (ด้านที่ 2/4)',
+    guideText: 'ผ่อนลมหายใจออกช้าๆ ปล่อยความกังวลตามลำแสงสีฟ้าใส นับ 1 · 2 · 3 · 4',
+    beamOuter: '#06B6D4',
+    beamMid: '#7DF9FF',
+    beamCore: '#F4FEFF',
+  },
+  {
+    index: 2,
+    x1: 274,
+    y1: 66,
+    x2: 274,
+    y2: 274,
+    isInhale: true,
+    action: 'หายใจเข้า',
+    shortLabel: 'หายใจเข้า 1–4 ↓',
+    sideName: 'ด้านขวา (ด้านที่ 3/4)',
+    guideText: 'สูดลมหายใจรับพลังความสงบเข้าสู่หัวใจอย่างนุ่มนวล นับ 1 · 2 · 3 · 4',
+    beamOuter: '#F59E0B',
+    beamMid: '#FFD65A',
+    beamCore: '#FFFDF0',
+  },
+  {
+    index: 3,
+    x1: 274,
+    y1: 274,
+    x2: 66,
+    y2: 274,
+    isInhale: false,
+    action: 'หายใจออก',
+    shortLabel: '← หายใจออก 1–4',
+    sideName: 'ด้านล่าง (ด้านที่ 4/4)',
+    guideText: 'ผ่อนลมหายใจออกช้าๆ จบครบรอบด้วยสติที่นิ่งและเบาสบาย นับ 1 · 2 · 3 · 4',
+    beamOuter: '#06B6D4',
+    beamMid: '#7DF9FF',
+    beamCore: '#F4FEFF',
+  },
+] as const;
+
+const BREATH_SIDE_MS = 4000;
+const BREATH_TOTAL_MS = BREATH_SIDE_MS * 4;
+
+/**
+ * Interactive Luminous Square Breath Light Frame ("วงแสงลมหายใจ · กรอบสี่เหลี่ยมแห่งสติ")
+ * Glowing light beam glides slowly second-by-second around all 4 edges:
+ * Left (Inhale 1-2-3-4) -> Top (Exhale 1-2-3-4) -> Right (Inhale 1-2-3-4) -> Bottom (Exhale 1-2-3-4).
+ */
+const BreathSquareFrameVisual: React.FC<{
+  isBreathing: boolean;
+  isCompletedFlash: boolean;
+  elapsedMs: number;
+  disabled?: boolean;
+  onStart: () => void;
+}> = ({ isBreathing, isCompletedFlash, elapsedMs, disabled = false, onStart }) => {
+  const clampedMs = Math.max(0, Math.min(BREATH_TOTAL_MS, elapsedMs));
+  const rawSideIndex = Math.floor(clampedMs / BREATH_SIDE_MS);
+  const activeSideIndex = Math.min(3, rawSideIndex);
+  const activeSide = BREATH_SQUARE_SIDES[activeSideIndex];
+  const sideProgress = isCompletedFlash
+    ? 1
+    : isBreathing
+      ? Math.min(1, (clampedMs - activeSideIndex * BREATH_SIDE_MS) / BREATH_SIDE_MS)
+      : 0;
+  const secondCount = (Math.min(4, Math.floor((clampedMs % BREATH_SIDE_MS) / 1000) + 1) as
+    | 1
+    | 2
+    | 3
+    | 4);
+
+  // Current luminous light orb head coordinates along the active square edge
+  const headX = activeSide.x1 + (activeSide.x2 - activeSide.x1) * sideProgress;
+  const headY = activeSide.y1 + (activeSide.y2 - activeSide.y1) * sideProgress;
+
+  const isInhaleActive = isBreathing && !isCompletedFlash && activeSide.isInhale;
+  const isExhaleActive = isBreathing && !isCompletedFlash && !activeSide.isInhale;
+
+  const activeBeamOuter = isCompletedFlash ? '#F59E0B' : activeSide.beamOuter;
+  const activeBeamMid = isCompletedFlash ? '#FFE89E' : activeSide.beamMid;
 
   return (
-    <div className="relative mx-auto flex h-60 w-56 items-center justify-center select-none">
-      {/* Radiant Golden Halo Behind Cylinder */}
+    <div className="relative mx-auto w-full max-w-[356px] overflow-hidden rounded-3xl border-2 border-[#4B368F] bg-gradient-to-b from-[#170F35] via-[#21134A] to-[#11243E] p-3 shadow-xl select-none sm:max-w-[384px] sm:p-4">
+      {/* Ambient Sanctuary Halo behind the square */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-4 rounded-full bg-radial from-[#FFE89E]/45 via-[#C466DE]/20 to-transparent blur-xl transition-opacity duration-300 ${
-          isShaking ? 'opacity-100' : 'opacity-65'
+        className={`pointer-events-none absolute inset-6 rounded-3xl blur-3xl transition-all duration-1000 ${
+          isCompletedFlash
+            ? 'scale-105 bg-radial from-[#FFE89E]/45 via-[#F59E0B]/20 to-transparent opacity-100'
+            : isInhaleActive
+              ? 'scale-105 bg-radial from-[#FFD54F]/35 via-[#A855F7]/20 to-transparent opacity-100'
+              : isExhaleActive
+                ? 'scale-95 bg-radial from-[#67E8F9]/32 via-[#3B82F6]/18 to-transparent opacity-95'
+                : 'scale-95 bg-radial from-[#C084FC]/24 via-[#FFE89E]/14 to-transparent opacity-80'
         }`}
       />
 
-      {/* Sparkling accents around cylinder when shaking */}
-      {isShaking && (
-        <>
-          <Sparkles
-            aria-hidden="true"
-            className="pointer-events-none absolute top-3 left-5 h-6 w-6 animate-pulse text-[#F5C542]"
-          />
-          <Sparkles
-            aria-hidden="true"
-            className="pointer-events-none absolute top-8 right-4 h-5 w-5 animate-pulse text-[#2E98A6]"
-          />
-          <Sparkles
-            aria-hidden="true"
-            className="pointer-events-none absolute bottom-10 left-3 h-5 w-5 animate-pulse text-[#C448C7]"
-          />
-        </>
-      )}
-
-      <div className={`relative h-56 w-52 ${isShaking ? 'animate-siemsi-shake' : ''}`}>
-        <svg viewBox="0 0 200 220" className="h-full w-full drop-shadow-lg" aria-hidden="true">
+      {/* Luminous Square Light Frame SVG */}
+      <div className="relative z-10 aspect-square w-full">
+        <svg
+          viewBox="0 0 340 340"
+          className="h-full w-full overflow-visible"
+          aria-hidden="true"
+        >
           <defs>
-            <linearGradient id="siemsiBodyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#321A66" />
-              <stop offset="32%" stopColor="#5C2D9B" />
-              <stop offset="68%" stopColor="#4A2585" />
-              <stop offset="100%" stopColor="#1B5B6E" />
-            </linearGradient>
-            <linearGradient id="siemsiGoldBand" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#C98A1A" />
-              <stop offset="38%" stopColor="#FFE99A" />
-              <stop offset="62%" stopColor="#F5C445" />
-              <stop offset="100%" stopColor="#B87A14" />
-            </linearGradient>
-            <linearGradient id="bambooStickGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#E6B86A" />
-              <stop offset="50%" stopColor="#FFF0C2" />
-              <stop offset="100%" stopColor="#D39D4A" />
-            </linearGradient>
+            {/* Soft & intense Gaussian glow filters so the moving light beam radiates vividly */}
+            <filter id="breathBeamOuterGlow" x="-45%" y="-45%" width="190%" height="190%">
+              <feGaussianBlur stdDeviation="8" result="blurOuter" />
+              <feMerge>
+                <feMergeNode in="blurOuter" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="breathBeamSoftGlow" x="-35%" y="-35%" width="170%" height="170%">
+              <feGaussianBlur stdDeviation="4" result="blurSoft" />
+              <feMerge>
+                <feMergeNode in="blurSoft" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <radialGradient id="breathOrbHaloGold" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+              <stop offset="28%" stopColor="#FFE584" stopOpacity="0.95" />
+              <stop offset="62%" stopColor="#F59E0B" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="breathOrbHaloAqua" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
+              <stop offset="28%" stopColor="#A5F3FC" stopOpacity="0.95" />
+              <stop offset="62%" stopColor="#22D3EE" stopOpacity="0.45" />
+              <stop offset="100%" stopColor="#06B6D4" stopOpacity="0" />
+            </radialGradient>
           </defs>
 
-          {/* Back inside rim of cylinder */}
-          <ellipse cx="100" cy="86" rx="46" ry="14" fill="#1D1142" stroke="#F5C445" strokeWidth="2.5" />
+          {/* Subtle Inner Sanctuary Panel inside the Square */}
+          <rect
+            x="78"
+            y="78"
+            width="184"
+            height="184"
+            rx="16"
+            fill="rgba(255, 255, 255, 0.04)"
+            stroke="rgba(255, 232, 158, 0.16)"
+            strokeWidth="1"
+          />
 
-          {/* Bamboo Fortune Sticks sticking out */}
-          {sticks.map((s, idx) => (
-            <g
-              key={idx}
-              className={isShaking ? 'animate-siemsi-rattle' : ''}
-              style={{ animationDelay: s.delay }}
-            >
-              <g transform={`rotate(${s.rot} ${s.x} 95)`}>
-                <rect
-                  x={s.x - 4.5}
-                  y={96 - s.h}
-                  width="9"
-                  height={s.h + 12}
-                  rx="3.5"
-                  fill="url(#bambooStickGrad)"
-                  stroke="#9C691F"
-                  strokeWidth="1"
+          {/* Base Geometric Square Track */}
+          <rect
+            x="66"
+            y="66"
+            width="208"
+            height="208"
+            fill="none"
+            stroke="rgba(255, 232, 158, 0.24)"
+            strokeWidth="3.5"
+            strokeLinejoin="round"
+          />
+
+          {/* Idle Soft Preview Luminous Border on Left Side to invite starting */}
+          {!isBreathing && !isCompletedFlash && (
+            <g className="animate-breath-idle">
+              <line
+                x1="66"
+                y1="274"
+                x2="66"
+                y2="178"
+                stroke="#FFD65A"
+                strokeWidth="7"
+                strokeLinecap="round"
+                opacity="0.65"
+                filter="url(#breathBeamSoftGlow)"
+              />
+              <line
+                x1="66"
+                y1="274"
+                x2="66"
+                y2="178"
+                stroke="#FFFDF0"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+              />
+            </g>
+          )}
+
+          {/* Completed Sides Stay Softly Illuminated in Warm Sacred Light */}
+          {BREATH_SQUARE_SIDES.map((side) => {
+            const isDone = isCompletedFlash || (isBreathing && side.index < activeSideIndex);
+            if (!isDone) return null;
+            return (
+              <g key={`done-${side.index}`}>
+                <line
+                  x1={side.x1}
+                  y1={side.y1}
+                  x2={side.x2}
+                  y2={side.y2}
+                  stroke={side.isInhale ? '#FFD65A' : '#7DF9FF'}
+                  strokeWidth={isCompletedFlash ? '11' : '6'}
+                  strokeLinecap="round"
+                  opacity={isCompletedFlash ? '0.62' : '0.42'}
+                  filter="url(#breathBeamSoftGlow)"
                 />
-                {/* Red/plum sacred tip mark */}
-                <rect
-                  x={s.x - 4}
-                  y={96 - s.h + 2}
-                  width="8"
-                  height="11"
-                  rx="2"
-                  fill={idx % 2 === 0 ? '#A8268C' : '#167A89'}
+                <line
+                  x1={side.x1}
+                  y1={side.y1}
+                  x2={side.x2}
+                  y2={side.y2}
+                  stroke={side.isInhale ? '#FFF4C4' : '#CCFBF1'}
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  opacity={isCompletedFlash ? '0.95' : '0.78'}
                 />
               </g>
+            );
+          })}
+
+          {/* Active Side Vivid Sweeping Radiant Light Beam */}
+          {isBreathing && !isCompletedFlash && (
+            <g>
+              {/* Wide radiant outer glow */}
+              <line
+                x1={activeSide.x1}
+                y1={activeSide.y1}
+                x2={headX}
+                y2={headY}
+                stroke={activeBeamOuter}
+                strokeWidth="18"
+                strokeLinecap="round"
+                opacity="0.38"
+                filter="url(#breathBeamOuterGlow)"
+              />
+              {/* Intense luminous beam ribbon */}
+              <line
+                x1={activeSide.x1}
+                y1={activeSide.y1}
+                x2={headX}
+                y2={headY}
+                stroke={activeBeamMid}
+                strokeWidth="8.5"
+                strokeLinecap="round"
+                opacity="0.95"
+                filter="url(#breathBeamSoftGlow)"
+              />
+              {/* Pure luminous white core */}
+              <line
+                x1={activeSide.x1}
+                y1={activeSide.y1}
+                x2={headX}
+                y2={headY}
+                stroke="#FFFFFF"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
             </g>
-          ))}
+          )}
 
-          {/* Cylinder Body */}
-          <path
-            d="M54 86 L61 196 C61 205 139 205 139 196 L146 86 Z"
-            fill="url(#siemsiBodyGrad)"
-            stroke="#F5C445"
-            strokeWidth="2.2"
-          />
+          {/* 1-2-3-4 Second Milestone Nodes along Each Edge */}
+          {BREATH_SQUARE_SIDES.map((side) =>
+            [0.25, 0.5, 0.75, 1].map((frac, stepIdx) => {
+              const nx = side.x1 + (side.x2 - side.x1) * frac;
+              const ny = side.y1 + (side.y2 - side.y1) * frac;
+              const isCorner = frac === 1;
+              const isReached =
+                isCompletedFlash ||
+                (isBreathing &&
+                  (side.index < activeSideIndex ||
+                    (side.index === activeSideIndex && sideProgress >= frac - 0.015)));
+              return (
+                <circle
+                  key={`tick-${side.index}-${stepIdx}`}
+                  cx={nx}
+                  cy={ny}
+                  r={isCorner ? (isReached ? 5.2 : 3.8) : isReached ? 3.5 : 2.1}
+                  fill={
+                    isReached
+                      ? side.isInhale
+                        ? '#FFF5C0'
+                        : '#C8FAFF'
+                      : 'rgba(255, 232, 158, 0.32)'
+                  }
+                  filter={isReached ? 'url(#breathBeamSoftGlow)' : undefined}
+                />
+              );
+            }),
+          )}
 
-          {/* Decorative Golden Collar Bands */}
-          <path
-            d="M54 86 Q100 100 146 86 L145 99 Q100 113 55 99 Z"
-            fill="url(#siemsiGoldBand)"
-          />
-          <path
-            d="M59 178 Q100 190 141 178 L140 189 Q100 201 60 189 Z"
-            fill="url(#siemsiGoldBand)"
-          />
-
-          {/* Sacred Center Medallion */}
+          {/* Starting Corner Starlight Anchor (Bottom-Left) */}
           <circle
-            cx="100"
-            cy="142"
-            r="26"
-            fill="#241352"
-            stroke="url(#siemsiGoldBand)"
-            strokeWidth="3"
-          />
-          <text
-            x="100"
-            y="138"
-            textAnchor="middle"
+            cx="66"
+            cy="274"
+            r={isBreathing || isCompletedFlash ? 5.5 : 6.5}
             fill="#FFE89E"
-            fontSize="11"
-            fontWeight="800"
-          >
-            เซียมซี
-          </text>
+            filter="url(#breathBeamSoftGlow)"
+          />
+
+          {/* Glowing Comet Light Orb Head Traveling Slowly Along the Square Perimeter */}
+          {isBreathing && !isCompletedFlash && (
+            <g transform={`translate(${headX}, ${headY})`}>
+              {/* Outer radial light bloom */}
+              <circle
+                cx="0"
+                cy="0"
+                r="28"
+                fill={activeSide.isInhale ? 'url(#breathOrbHaloGold)' : 'url(#breathOrbHaloAqua)'}
+              />
+              {/* Bright radiant orb ring */}
+              <circle
+                cx="0"
+                cy="0"
+                r="10.5"
+                fill={activeBeamMid}
+                filter="url(#breathBeamSoftGlow)"
+              />
+              {/* Delicate 4-point star flare */}
+              <path
+                d="M0 -16 L2.4 -2.4 L16 0 L2.4 2.4 L0 16 L-2.4 2.4 L-16 0 L-2.4 -2.4 Z"
+                fill="#FFFFFF"
+                opacity="0.92"
+              />
+              {/* Pure light core */}
+              <circle cx="0" cy="0" r="5" fill="#FFFFFF" />
+            </g>
+          )}
+
+          {/* 4 Edge Directional Breath Labels Around the Square */}
+          {/* Side 0: Left — หายใจเข้า 1–4 */}
           <text
-            x="100"
-            y="153"
+            x="29"
+            y="170"
             textAnchor="middle"
-            fill="#9DECF2"
-            fontSize="9.5"
-            fontWeight="700"
+            transform="rotate(-90 29 170)"
+            fill={
+              isBreathing && !isCompletedFlash && activeSideIndex === 0
+                ? '#FFE89E'
+                : 'rgba(232, 224, 255, 0.62)'
+            }
+            fontSize={isBreathing && activeSideIndex === 0 ? '13' : '11.5'}
+            fontWeight={isBreathing && activeSideIndex === 0 ? '800' : '600'}
           >
-            จิตเดิมแท้
+            หายใจเข้า 1–4 →
           </text>
 
-          {/* Bottom Rim */}
-          <ellipse cx="100" cy="197" rx="39" ry="9" fill="#241352" stroke="#F5C445" strokeWidth="2" />
+          {/* Side 1: Top — หายใจออก 1–4 */}
+          <text
+            x="170"
+            y="36"
+            textAnchor="middle"
+            fill={
+              isBreathing && !isCompletedFlash && activeSideIndex === 1
+                ? '#8CF7FF'
+                : 'rgba(232, 224, 255, 0.62)'
+            }
+            fontSize={isBreathing && activeSideIndex === 1 ? '13' : '11.5'}
+            fontWeight={isBreathing && activeSideIndex === 1 ? '800' : '600'}
+          >
+            หายใจออก 1–4 →
+          </text>
+
+          {/* Side 2: Right — หายใจเข้า 1–4 */}
+          <text
+            x="311"
+            y="170"
+            textAnchor="middle"
+            transform="rotate(90 311 170)"
+            fill={
+              isBreathing && !isCompletedFlash && activeSideIndex === 2
+                ? '#FFE89E'
+                : 'rgba(232, 224, 255, 0.62)'
+            }
+            fontSize={isBreathing && activeSideIndex === 2 ? '13' : '11.5'}
+            fontWeight={isBreathing && activeSideIndex === 2 ? '800' : '600'}
+          >
+            หายใจเข้า 1–4 →
+          </text>
+
+          {/* Side 3: Bottom — หายใจออก 1–4 */}
+          <text
+            x="170"
+            y="314"
+            textAnchor="middle"
+            fill={
+              isBreathing && !isCompletedFlash && activeSideIndex === 3
+                ? '#8CF7FF'
+                : 'rgba(232, 224, 255, 0.62)'
+            }
+            fontSize={isBreathing && activeSideIndex === 3 ? '13' : '11.5'}
+            fontWeight={isBreathing && activeSideIndex === 3 ? '800' : '600'}
+          >
+            ← หายใจออก 1–4
+          </text>
         </svg>
 
-        <span className="pointer-events-none absolute right-0 bottom-0 left-0 text-center text-[11px] font-bold text-[#5A488C]">
-          {stickCountLabel}
-        </span>
+        {/* Center Inner Sanctuary Overlay (Inside the Square) */}
+        <div className="pointer-events-none absolute inset-[23%] flex flex-col items-center justify-center text-center">
+          {isCompletedFlash ? (
+            <div className="animate-breath-count flex flex-col items-center">
+              <SacredLotusMark
+                petalPrimary="#FFE584"
+                petalSecondary="#F8B4D9"
+                coreColor="#FFFFFF"
+                className="h-14 w-14 drop-shadow"
+              />
+              <p className="mt-1.5 font-display text-base font-extrabold text-[#FFE89E]">
+                ใจสงบครบรอบแล้ว ✨
+              </p>
+              <p className="mt-0.5 text-xs font-medium text-[#E0F7FA]">
+                กำลังเปิด 3 ช่องแสงพลังใจ…
+              </p>
+            </div>
+          ) : isBreathing ? (
+            <div className="flex flex-col items-center">
+              <div
+                className="transition-transform duration-1000 ease-in-out"
+                style={{ transform: isInhaleActive ? 'scale(1.12)' : 'scale(0.92)' }}
+              >
+                <SacredLotusMark
+                  petalPrimary={isInhaleActive ? '#FFD65A' : '#7DF9FF'}
+                  petalSecondary={isInhaleActive ? '#F4A261' : '#38BDF8'}
+                  coreColor="#FFFFFF"
+                  className="h-11 w-11 drop-shadow sm:h-12 sm:w-12"
+                />
+              </div>
+
+              <p
+                className={`mt-1 font-display text-base font-extrabold tracking-wide sm:text-lg ${
+                  isInhaleActive ? 'text-[#FFE89E]' : 'text-[#8CF7FF]'
+                }`}
+              >
+                {activeSide.action}ช้าๆ
+              </p>
+
+              {/* Big Calm 1-2-3-4 Second Counter */}
+              <div
+                key={`${activeSideIndex}-${secondCount}`}
+                className={`animate-breath-count font-display text-5xl leading-none font-extrabold tabular-nums sm:text-6xl ${
+                  isInhaleActive ? 'text-white' : 'text-[#E6FCFF]'
+                }`}
+                style={{
+                  textShadow: isInhaleActive
+                    ? '0 0 22px rgba(255, 214, 90, 0.72)'
+                    : '0 0 22px rgba(125, 249, 255, 0.72)',
+                }}
+              >
+                {secondCount}
+              </div>
+
+              {/* 4 Tactile Second Dots (1 · 2 · 3 · 4) */}
+              <div className="mt-2.5 flex items-center gap-2" aria-hidden="true">
+                {[1, 2, 3, 4].map((dotNum) => {
+                  const lit = dotNum <= secondCount;
+                  return (
+                    <span
+                      key={dotNum}
+                      className={`h-2 w-2 rounded-full transition-all duration-200 ${
+                        lit
+                          ? isInhaleActive
+                            ? 'scale-115 bg-[#FFE89E] shadow-[0_0_8px_#FFD65A]'
+                            : 'scale-115 bg-[#8CF7FF] shadow-[0_0_8px_#22D3EE]'
+                          : 'bg-white/25'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+
+              <p className="mt-2 text-[11px] font-semibold text-white/75 tabular-nums">
+                {activeSide.sideName}
+              </p>
+            </div>
+          ) : (
+            /* Idle Interactive Start Sanctuary Button inside the Square */
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={onStart}
+              aria-label="แตะเริ่มฝึกหายใจตามแสงกรอบสี่เหลี่ยม 4 ด้าน ด้านละ 4 วินาที"
+              className="pointer-events-auto group flex h-full w-full flex-col items-center justify-center rounded-2xl px-3 transition-transform duration-200 hover:scale-[1.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFE89E] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <SacredLotusMark
+                petalPrimary="#FFE584"
+                petalSecondary="#E8A9FF"
+                coreColor="#FFFFFF"
+                className="h-14 w-14 drop-shadow transition-transform duration-300 group-hover:scale-110 sm:h-16 sm:w-16"
+              />
+              <span className="mt-2 font-display text-sm font-extrabold text-[#FFE89E] sm:text-base">
+                แตะเริ่มฝึกหายใจตามแสง
+              </span>
+              <span className="mt-1 text-[11px] font-semibold text-[#D8E9FA] tabular-nums">
+                4 ด้าน × นับ 1–4 (16 วินาที)
+              </span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Compact 4-Side Sequence Progress Strip at Bottom of Sanctuary Card */}
+      <div className="relative z-10 mt-1 grid grid-cols-4 gap-1.5 border-t border-white/10 pt-2.5 text-center text-[11px]">
+        {BREATH_SQUARE_SIDES.map((side) => {
+          const isCurrent = isBreathing && !isCompletedFlash && activeSideIndex === side.index;
+          const isDone = isCompletedFlash || (isBreathing && side.index < activeSideIndex);
+          return (
+            <div
+              key={`strip-${side.index}`}
+              className={`rounded-lg px-1 py-1 font-bold transition-colors ${
+                isCurrent
+                  ? side.isInhale
+                    ? 'bg-[#FFE89E]/20 text-[#FFE89E]'
+                    : 'bg-[#7DF9FF]/20 text-[#8CF7FF]'
+                  : isDone
+                    ? 'bg-white/10 text-white/90'
+                    : 'text-white/50'
+              }`}
+            >
+              <div>{side.action}</div>
+              <div className="text-[10px] font-semibold opacity-85 tabular-nums">1–4</div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 };
 
+const BREATH_LOTUS_SLOTS = [
+  {
+    name: 'ช่องแสงที่ 1',
+    title: 'ดอกบัวแห่งความสงบ',
+    subtitle: 'แสงม่วงชมพูอ่อนโยน · ใจนิ่งผ่อนคลาย',
+    cardBorder: 'border-[#D9A7F0] hover:border-[#8B24B5]',
+    cardBg: 'from-[#FDF7FF] via-[#F7EAFF] to-[#EFE0FF]',
+    frameBg: 'from-[#2A145E] via-[#62239E] to-[#A74CE0]',
+    frameGlow: 'from-[#F6C8FF]/55 via-[#D584F7]/20 to-transparent',
+    petalPrimary: '#FFE89E',
+    petalSecondary: '#F8B4E8',
+    coreColor: '#FFFFFF',
+    ctaBg: 'bg-[#6B21A8] group-hover:bg-[#86198F]',
+  },
+  {
+    name: 'ช่องแสงที่ 2',
+    title: 'ดอกบัวแห่งความกระจ่าง',
+    subtitle: 'แสงทองสว่างปัญญา · ใจชัดมั่นคง',
+    cardBorder: 'border-[#E6C06A] hover:border-[#B45309]',
+    cardBg: 'from-[#FFFDF4] via-[#FFF6D9] to-[#FBE8B2]',
+    frameBg: 'from-[#632F06] via-[#B4690D] to-[#EFC04A]',
+    frameGlow: 'from-[#FFF1B0]/60 via-[#F8C954]/25 to-transparent',
+    petalPrimary: '#FFF9DE',
+    petalSecondary: '#FFD66B',
+    coreColor: '#FFFFFF',
+    ctaBg: 'bg-[#9A5208] group-hover:bg-[#B45309]',
+  },
+  {
+    name: 'ช่องแสงที่ 3',
+    title: 'ดอกบัวแห่งพลังเมตตา',
+    subtitle: 'แสงฟ้าใสละมุน · ใจอบอุ่นเบาสบาย',
+    cardBorder: 'border-[#86D5DE] hover:border-[#0F6E7A]',
+    cardBg: 'from-[#F3FDFF] via-[#E2F7FA] to-[#CBEFF2]',
+    frameBg: 'from-[#0A4A57] via-[#107E8E] to-[#4ED5DE]',
+    frameGlow: 'from-[#A5F7FB]/55 via-[#38C5D0]/20 to-transparent',
+    petalPrimary: '#FFE89E',
+    petalSecondary: '#9AF7F5',
+    coreColor: '#FFFFFF',
+    ctaBg: 'bg-[#0F6E7A] group-hover:bg-[#0B5761]',
+  },
+] as const;
+
 export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
   membershipTierId,
   isAdminUnlocked = false,
   refreshTrigger = 0,
+  brandThai = 'จิตเดิมแท้',
+  logoUrl,
+  contactLineLabel,
   onUpgradeClick,
   onNotify,
 }) => {
@@ -398,17 +875,22 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
   const [phase, setPhase] = useState<ShakerPhase>(() =>
     loadSavedCardId() ? 'step3-result' : 'step1-focus',
   );
-  const [shakeSeconds, setShakeSeconds] = useState<number>(0);
+  const [breathElapsedMs, setBreathElapsedMs] = useState<number>(0);
+  const [isBreathCompletedFlash, setIsBreathCompletedFlash] = useState<boolean>(false);
   const [candidateStickIds, setCandidateStickIds] = useState<number[]>([]);
 
   const [readOutLoudCount, setReadOutLoudCount] = useState<number>(0);
   const [copiedCard, setCopiedCard] = useState<boolean>(false);
+  const [isShareImageOpen, setIsShareImageOpen] = useState<boolean>(false);
   const [showAllKeywordsModal, setShowAllKeywordsModal] = useState<boolean>(false);
   const [showHistoryDrawer, setShowHistoryDrawer] = useState<boolean>(true);
   const [confirmingReset, setConfirmingReset] = useState<boolean>(false);
 
-  const shakeAudioTimerRef = useRef<number | null>(null);
-  const shakeClockTimerRef = useRef<number | null>(null);
+  const breathRafRef = useRef<number | null>(null);
+  const breathCompleteTimeoutRef = useRef<number | null>(null);
+  const breathStartTsRef = useRef<number>(0);
+  const lastAnnouncedSideRef = useRef<number>(-1);
+  const lastAnnouncedSecondRef = useRef<number>(-1);
   const rightStageRef = useRef<HTMLDivElement | null>(null);
 
   const drawnCard: MindProgrammingCard | null = useMemo(
@@ -431,13 +913,13 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
   }, []);
 
   const stopShakeTimers = () => {
-    if (shakeAudioTimerRef.current !== null) {
-      window.clearInterval(shakeAudioTimerRef.current);
-      shakeAudioTimerRef.current = null;
+    if (breathRafRef.current !== null) {
+      window.cancelAnimationFrame(breathRafRef.current);
+      breathRafRef.current = null;
     }
-    if (shakeClockTimerRef.current !== null) {
-      window.clearInterval(shakeClockTimerRef.current);
-      shakeClockTimerRef.current = null;
+    if (breathCompleteTimeoutRef.current !== null) {
+      window.clearTimeout(breathCompleteTimeoutRef.current);
+      breathCompleteTimeoutRef.current = null;
     }
   };
 
@@ -487,50 +969,26 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
     if (isLockedForNewDraw) {
       onNotify?.(
         isBasicTier
-          ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีเซียมซีจิตเดิมแท้ครบ 7 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ'
-          : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองเซียมซีจิตเดิมแท้ครบ 3 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ',
+          ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีวงแสงลมหายใจครบ 7 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ'
+          : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองวงแสงลมหายใจครบ 3 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ',
       );
       onUpgradeClick();
       return;
     }
     stopShakeTimers();
     setCandidateStickIds([]);
-    setShakeSeconds(0);
+    setBreathElapsedMs(0);
+    setIsBreathCompletedFlash(false);
     setPhase('step2-ready');
     rightStageRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   };
 
-  const handleStartShaking = () => {
-    if (isLockedForNewDraw) {
-      onNotify?.(
-        isBasicTier
-          ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีเซียมซีจิตเดิมแท้ครบ 7 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ'
-          : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองเซียมซีจิตเดิมแท้ครบ 3 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ',
-      );
-      onUpgradeClick();
-      return;
-    }
+  const openThreeLightSlots = () => {
     stopShakeTimers();
-    setCandidateStickIds([]);
-    setShakeSeconds(0);
-    setPhase('step2-shaking');
+    setIsBreathCompletedFlash(false);
+    playLotusOrbsRevealChime();
 
-    // Immediate first wooden bamboo rattle + repeating loop while shaking
-    playSiemSiShakeRattle();
-    shakeAudioTimerRef.current = window.setInterval(() => {
-      playSiemSiShakeRattle();
-    }, 290);
-
-    shakeClockTimerRef.current = window.setInterval(() => {
-      setShakeSeconds((prev) => prev + 1);
-    }, 1000);
-  };
-
-  const handleStopShaking = () => {
-    stopShakeTimers();
-    playSiemSiStickDrop();
-
-    // Pick 3 distinct candidate sticks from the 99 cards so the user chooses 1 stick by intuition
+    // Pick 3 distinct candidate messages from the 99 cards so the user chooses 1 Light Chamber by intuition
     const pool =
       drawnCard && allCards.length > 3
         ? allCards.filter((c) => c.id !== drawnCard.id)
@@ -539,6 +997,69 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
     const threeIds = shuffled.slice(0, 3).map((c) => c.id);
     setCandidateStickIds(threeIds);
     setPhase('step2-pick');
+  };
+
+  const handleStartShaking = () => {
+    if (isLockedForNewDraw) {
+      onNotify?.(
+        isBasicTier
+          ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีวงแสงลมหายใจครบ 7 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ'
+          : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองวงแสงลมหายใจครบ 3 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ',
+      );
+      onUpgradeClick();
+      return;
+    }
+
+    stopShakeTimers();
+    setCandidateStickIds([]);
+    setBreathElapsedMs(0);
+    setIsBreathCompletedFlash(false);
+    setPhase('step2-shaking');
+
+    breathStartTsRef.current = performance.now();
+    lastAnnouncedSideRef.current = 0;
+    lastAnnouncedSecondRef.current = 0;
+    playBreathInhaleChime();
+    playBreathSecondTick(1, true);
+
+    const tick = (now: number) => {
+      const elapsed = now - breathStartTsRef.current;
+
+      if (elapsed >= BREATH_TOTAL_MS) {
+        setBreathElapsedMs(BREATH_TOTAL_MS);
+        setIsBreathCompletedFlash(true);
+        breathRafRef.current = null;
+        breathCompleteTimeoutRef.current = window.setTimeout(() => {
+          openThreeLightSlots();
+        }, 480);
+        return;
+      }
+
+      setBreathElapsedMs(elapsed);
+
+      const sideIdx = Math.min(3, Math.floor(elapsed / BREATH_SIDE_MS));
+      const globalSec = Math.floor(elapsed / 1000);
+      const countInSide = ((globalSec % 4) + 1) as 1 | 2 | 3 | 4;
+      const isInhale = BREATH_SQUARE_SIDES[sideIdx].isInhale;
+
+      if (sideIdx !== lastAnnouncedSideRef.current) {
+        lastAnnouncedSideRef.current = sideIdx;
+        if (isInhale) {
+          playBreathInhaleChime();
+        } else {
+          playBreathExhaleChime();
+        }
+      }
+
+      if (globalSec !== lastAnnouncedSecondRef.current) {
+        lastAnnouncedSecondRef.current = globalSec;
+        playBreathSecondTick(countInSide, isInhale);
+      }
+
+      breathRafRef.current = window.requestAnimationFrame(tick);
+    };
+
+    breathRafRef.current = window.requestAnimationFrame(tick);
   };
 
   const handleSelectStick = (pickedId: number) => {
@@ -582,7 +1103,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
         }
         if (nextTrials >= MAX_BASIC_TRIALS) {
           onNotify?.(
-            'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีเซียมซีจิตเดิมแท้ครบ 7 ครั้งแล้วค่ะ อัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อเปิดใช้งานครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ',
+            'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีวงแสงลมหายใจครบ 7 ครั้งแล้วค่ะ อัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ',
           );
         }
       } else {
@@ -595,7 +1116,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
         }
         if (nextTrials >= MAX_FREE_TRIALS) {
           onNotify?.(
-            'คุณใช้สิทธิ์สมาชิกฟรีทดลองเซียมซีจิตเดิมแท้ครบ 3 ครั้งแล้วค่ะ อัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อเปิดใช้งานครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ',
+            'คุณใช้สิทธิ์สมาชิกฟรีทดลองวงแสงลมหายใจครบ 3 ครั้งแล้วค่ะ อัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ',
           );
         }
       }
@@ -670,7 +1191,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
   const handleCopyCardText = async () => {
     if (!drawnCard) return;
     const text = [
-      `เซียมซีจิตเดิมแท้ — ชุดข้อความที่ ${drawnCard.id}/99`,
+      `🪷 วงแสงลมหายใจ · สาส์นพลังใจจิตเดิมแท้ — ชุดข้อความที่ ${drawnCard.id}/99`,
       effectiveIntention ? `วันนี้คุณมีคำถามว่า: ${effectiveIntention}` : '',
       `และคุณได้รับข้อความจากจิตเดิมแท้ว่า “${drawnCard.keyword}”`,
       '',
@@ -696,6 +1217,10 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
     }
   };
 
+  const activeBreathSide =
+    BREATH_SQUARE_SIDES[Math.min(3, Math.floor(breathElapsedMs / BREATH_SIDE_MS))];
+  const activeBreathCount = Math.min(4, Math.floor((breathElapsedMs % BREATH_SIDE_MS) / 1000) + 1);
+
   return (
     <section
       id="mind-programming"
@@ -706,20 +1231,20 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
         <div className="overflow-hidden rounded-2xl border-2 border-[#D4C7F4] bg-white shadow-xs">
           <div className="bg-gradient-to-r from-[#281A63] via-[#592A96] to-[#117382] px-5 py-3 text-white sm:px-7">
             <p className="text-xs font-bold tracking-wide text-[#FFE89E] sm:text-sm">
-              โปรแกรมจิตพลังคำพูดบวก · เขย่ากระบอกเซียมซี เลือกไม้ที่ดึงดูดใจ และฝึกอ่านออกเสียงให้จิตใต้สำนึกแข็งแรง
+              🪷 โปรแกรมจิตพลังคำพูดบวก · ฝึกสติและลมหายใจตามลำแสงกรอบสี่เหลี่ยม 1-2-3-4 ก่อนเปิดรับสาส์นพลังใจ
             </p>
           </div>
 
           <div className="flex flex-col gap-5 px-5 py-6 sm:px-7 lg:flex-row lg:items-center lg:justify-between">
             <div className="max-w-3xl">
               <h2 className="text-balance font-display text-3xl font-extrabold tracking-tight text-[#1A1342] sm:text-4xl">
-                <span className="text-[#7A1FA2]">เซียมซีจิตเดิมแท้</span>{' '}
+                <span className="text-[#7A1FA2]">วงแสงลมหายใจ</span>{' '}
                 <span className="text-[#1A1342]">—</span>{' '}
-                <span className="text-[#0F6E7A]">การ์ดโปรแกรมจิต 99 ชุดข้อความ</span>
+                <span className="text-[#0F6E7A]">สาส์นพลังใจจิตเดิมแท้ 99 ชุดข้อความ</span>
               </h2>
               <p className="mt-2.5 text-sm font-medium leading-relaxed text-[#3F366B] sm:text-base">
                 ครบทั้ง <strong className="font-extrabold text-[#5E28A8]">99 ชุดข้อความพลังบวก</strong>{' '}
-                · ทำสมาธิตั้งจิต เขย่ากระบอกเซียมซีจนใจนิ่ง กดหยุด เลือกไม้ และอ่านออกเสียงวันละ 1 ครั้ง ต่อเนื่อง{' '}
+                · ฝึกหายใจเข้า–ออกตามลำแสงกรอบสี่เหลี่ยมทีละวินาที (นับ 1–4 ครบ 4 ด้าน) แล้วเลือก 1 ใน 3 ช่องแสงด้วยสัญชาตญาณ พร้อมฝึกอ่านออกเสียงต่อเนื่อง{' '}
                 <strong className="font-extrabold text-[#0F6E7A]">7–21 วัน</strong>
               </p>
             </div>
@@ -764,20 +1289,20 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
           <div className="text-sm sm:text-base">
             {isAdminUnlocked ? (
               <p className="font-bold text-[#8A3B00]">
-                โหมดอาจารย์เปิดใช้งาน — ปลดล็อกเซียมซีจิตเดิมแท้ครบทั้ง 99 ชุดข้อความไม่จำกัดค่ะ
+                โหมดอาจารย์เปิดใช้งาน — ปลดล็อกวงแสงลมหายใจครบทั้ง 99 ชุดข้อความไม่จำกัดค่ะ
               </p>
             ) : membershipTierId === 'vip-lifetime' ? (
               <p className="font-bold text-[#0E5661]">
-                สิทธิ์ VIP ตลอดชีพเปิดใช้งานสมบูรณ์ — เขย่าเซียมซีและฟังเสียงอ่านครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ
+                สิทธิ์ VIP ตลอดชีพเปิดใช้งานสมบูรณ์ — ฝึกวงแสงลมหายใจและฟังเสียงอ่านครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ
               </p>
             ) : isVipUnlocked ? (
               <p className="font-bold text-[#0E5661]">
-                สิทธิ์สมาชิก VIP เปิดใช้งานสมบูรณ์ — เขย่าเซียมซีรับข้อความโปรแกรมจิต 99 ชุดได้ไม่จำกัดทุกวันค่ะ
+                สิทธิ์สมาชิก VIP เปิดใช้งานสมบูรณ์ — ฝึกวงแสงลมหายใจ 99 ชุดได้ไม่จำกัดทุกวันค่ะ
               </p>
             ) : isBasicTier ? (
               <div className="space-y-1">
                 <p className="font-bold text-[#1F1947]">
-                  สิทธิ์สมาชิกพื้นฐาน (฿99/เดือน) เปิดฟรีเซียมซีจิตเดิมแท้ 99 ชุด:{' '}
+                  สิทธิ์สมาชิกพื้นฐาน (฿99/เดือน) เปิดฟรีวงแสงลมหายใจ 99 ชุด:{' '}
                   <span className="rounded-lg bg-[#0F6E7A] px-2.5 py-0.5 text-sm font-extrabold text-[#FFE89E] tabular-nums">
                     เหลือ {trialsRemaining} / {MAX_BASIC_TRIALS} ครั้ง
                   </span>
@@ -789,7 +1314,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
             ) : (
               <div className="space-y-1">
                 <p className="font-bold text-[#1F1947]">
-                  สิทธิ์สมาชิกฟรี ทดลองเซียมซีจิตเดิมแท้:{' '}
+                  สิทธิ์สมาชิกฟรี ทดลองวงแสงลมหายใจ:{' '}
                   <span className="rounded-lg bg-[#5B2EA8] px-2.5 py-0.5 text-sm font-extrabold text-[#FFE89E] tabular-nums">
                     เหลือ {trialsRemaining} / {MAX_FREE_TRIALS} ครั้ง
                   </span>
@@ -830,18 +1355,18 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
             [
               {
                 num: 1 as const,
-                title: 'ขั้นที่ 1 · ทำสมาธิ & เลือกคำถาม',
-                desc: 'หายใจลึกๆ เลือกหมวดคำถามนำทางหรือตั้งจิตเรื่องที่ต้องการ',
+                title: 'ขั้นที่ 1 · ตั้งจิต & เลือกคำถาม',
+                desc: 'เลือกหมวดคำถามนำทางหรือตั้งจิตเรื่องที่ต้องการพลังใจในวันนี้',
               },
               {
                 num: 2 as const,
-                title: 'ขั้นที่ 2 · เขย่ากระบอก & เลือกไม้',
-                desc: 'กดเขย่ากระบอกเซียมซีจนพอใจ กดหยุด แล้วแตะเลือก 1 ไม้',
+                title: 'ขั้นที่ 2 · หายใจตามลำแสงกรอบสี่เหลี่ยม',
+                desc: 'หายใจเข้า–ออกตามลำแสงทีละวินาที (1–4 ครบ 4 ด้าน) แล้วเลือก 1 ใน 3 ช่องแสง',
               },
               {
                 num: 3 as const,
                 title: 'ขั้นที่ 3 · อ่านออกเสียงโปรแกรมจิต',
-                desc: 'รับชุดข้อความ ฟังเสียงอ่านนำ และฝึกอ่านออกเสียง 1–3 รอบ',
+                desc: 'รับสาส์นพลังใจ ฟังเสียงอ่านนำ และฝึกอ่านออกเสียง 1–3 รอบ',
               },
             ] as const
           ).map((step) => {
@@ -1043,7 +1568,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                             : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองครบ 3 ครั้งแล้วค่ะ'}
                         </p>
                         <p className="mt-1">
-                          อัปเกรดเป็น <strong className="text-[#8B1F9E]">VIP รายเดือน 299 บาท/เดือน</strong> เพื่อปลดล็อกกระบอกเซียมซีจิตเดิมแท้ครบทั้ง 99 ชุดข้อความ เขย่าและฟังเสียงอ่านได้ทุกวันไม่จำกัด พร้อมสิทธิ์เปิดไพ่ไม่จำกัดค่ะ
+                          อัปเกรดเป็น <strong className="text-[#8B1F9E]">VIP รายเดือน 299 บาท/เดือน</strong> เพื่อปลดล็อกวงแสงลมหายใจครบทั้ง 99 ชุดข้อความ ฝึกหายใจรับพลังใจและฟังเสียงอ่านได้ทุกวันไม่จำกัด พร้อมสิทธิ์เปิดไพ่ไม่จำกัดค่ะ
                         </p>
                       </div>
                     </div>
@@ -1062,7 +1587,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                     onClick={handleProceedToShaker}
                     className="prism-gradient-btn inline-flex h-13 w-full items-center justify-center gap-2 rounded-xl px-6 text-base font-bold text-white shadow-md transition-transform duration-150 hover:scale-[1.01] whitespace-nowrap"
                   >
-                    <span>พร้อมแล้ว · ไปขั้นที่ 2 เขย่ากระบอกเซียมซี</span>
+                    <span>พร้อมแล้ว · ไปขั้นที่ 2 ฝึกหายใจตามวงแสง</span>
                     <ArrowRight className="h-5 w-5" />
                   </button>
                 )}
@@ -1073,7 +1598,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
             </div>
           </div>
 
-          {/* Right Column: Step 2 (Interactive Siem Si Cylinder Shaker + Pick Stick) & Step 3 (Drawn Card Result) */}
+          {/* Right Column: Step 2 (Interactive Square Breath Light Frame + 3 Luminous Choice Chambers) & Step 3 (Drawn Card Result) */}
           <div ref={rightStageRef} className="lg:col-span-7">
             {phase === 'step3-result' && drawnCard ? (
               <article className="overflow-hidden rounded-2xl border-2 border-[#C8BCEF] bg-white shadow-md">
@@ -1081,12 +1606,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                 <div className="bg-gradient-to-br from-[#231654] via-[#51258F] to-[#0F6E7D] px-6 py-7 text-white sm:px-8 sm:py-8">
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/20 pb-3.5 text-xs sm:text-sm">
                     <span className="font-extrabold tracking-wide text-[#FFE89E] tabular-nums">
-                      ขั้นตอนที่ 3 · ไม้เซียมซีหมายเลข {String(drawnCard.id).padStart(2, '0')} / 99
-                    </span>
-                    <span className="rounded-lg bg-white/15 px-3 py-1 text-xs font-bold text-[#E6FAFC]">
-                      {drawnCard.source === 'teacher-original'
-                        ? 'ต้นฉบับอาจารย์วนีย์ณัท'
-                        : 'ชุดขยายพลังบวกจิตเดิมแท้'}
+                      🪷 ขั้นตอนที่ 3 · สาส์นพลังใจหมายเลข {String(drawnCard.id).padStart(2, '0')} / 99
                     </span>
                   </div>
 
@@ -1100,12 +1620,23 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                   <p className="mt-5 text-xs font-bold tracking-wide text-[#B9F2F7] sm:text-sm">
                     และคุณได้รับข้อความจากจิตเดิมแท้ว่า
                   </p>
-                  <h3 className="mt-1.5 font-display leading-tight">
-                    <span className="mr-2 text-xl font-bold text-white/90 sm:text-2xl">คำว่า</span>
-                    <span className="text-3xl font-extrabold tracking-tight text-[#FFE89E] sm:text-5xl">
-                      “{drawnCard.keyword}”
-                    </span>
-                  </h3>
+                  <div className="mt-1.5 flex flex-wrap items-end justify-between gap-3">
+                    <h3 className="font-display leading-tight">
+                      <span className="mr-2 text-xl font-bold text-white/90 sm:text-2xl">คำว่า</span>
+                      <span className="text-3xl font-extrabold tracking-tight text-[#FFE89E] sm:text-5xl">
+                        “{drawnCard.keyword}”
+                      </span>
+                    </h3>
+
+                    <button
+                      type="button"
+                      onClick={() => setIsShareImageOpen(true)}
+                      className="inline-flex h-10 items-center gap-2 rounded-xl border border-[#FFE89E]/75 bg-[#FFE89E] px-4 text-xs font-extrabold text-[#26124A] shadow-sm transition-transform hover:scale-[1.02] hover:bg-[#FFF0B8] whitespace-nowrap shrink-0 sm:text-sm"
+                    >
+                      <Share2 className="h-4 w-4 text-[#5B21B6]" />
+                      <span>สร้างภาพสำหรับแชร์</span>
+                    </button>
+                  </div>
                 </div>
 
                 {/* Card Content Body with Distinct Color Bands & Natural Self-Dialogue Flow */}
@@ -1200,23 +1731,34 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
 
                   {/* Footer Actions */}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-t-2 border-[#ECE6FA] pt-5">
-                    <button
-                      type="button"
-                      onClick={handleCopyCardText}
-                      className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-[#CFC5EF] bg-white px-4 text-sm font-bold text-[#2D2166] transition-colors hover:border-[#5D33B3] hover:bg-[#F5F0FF] whitespace-nowrap"
-                    >
-                      {copiedCard ? (
-                        <>
-                          <Check className="h-4 w-4 text-[#0F6E7A]" />
-                          <span>คัดลอกข้อความแล้ว</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-4 w-4 text-[#5D33B3]" />
-                          <span>คัดลอกเก็บไว้อ่านระหว่างวัน</span>
-                        </>
-                      )}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setIsShareImageOpen(true)}
+                        className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-extrabold text-white shadow-sm transition-transform hover:scale-[1.01] whitespace-nowrap"
+                      >
+                        <Share2 className="h-4 w-4 text-[#FFE89E]" />
+                        <span>สร้างภาพ & กดแชร์เลย</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleCopyCardText}
+                        className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-[#CFC5EF] bg-white px-4 text-sm font-bold text-[#2D2166] transition-colors hover:border-[#5D33B3] hover:bg-[#F5F0FF] whitespace-nowrap"
+                      >
+                        {copiedCard ? (
+                          <>
+                            <Check className="h-4 w-4 text-[#0F6E7A]" />
+                            <span>คัดลอกข้อความแล้ว</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-4 w-4 text-[#5D33B3]" />
+                            <span>คัดลอกข้อความ</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
 
                     {!isLockedForNewDraw ? (
                       <button
@@ -1225,7 +1767,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                         className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-[#16818F] bg-[#E5F7F9] px-5 text-sm font-bold text-[#0F5963] transition-colors hover:bg-[#D1EFF4] whitespace-nowrap"
                       >
                         <RefreshCw className="h-4 w-4" />
-                        <span>เขย่ากระบอกเซียมซีเปิดใหม่</span>
+                        <span>ฝึกหายใจรับสาส์นพลังใจใหม่</span>
                       </button>
                     ) : (
                       <button
@@ -1247,32 +1789,32 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                           : 'ครบสิทธิ์สมาชิกฟรีทดลอง 3 ครั้งแล้วค่ะ'}
                       </p>
                       <p className="mt-1 leading-relaxed">
-                        ต้องการเขย่าเซียมซีจิตเดิมแท้ครบทั้ง 99 ชุดข้อความและฟังเสียงอ่านนำต่อทุกวันไม่จำกัด แนะนำอัปเกรดเป็น <strong>VIP รายเดือน 299 บาท/เดือน</strong> ได้เลยค่ะ
+                        ต้องการใช้งานวงแสงลมหายใจครบทั้ง 99 ชุดข้อความและฟังเสียงอ่านนำต่อทุกวันไม่จำกัด แนะนำอัปเกรดเป็น <strong>VIP รายเดือน 299 บาท/เดือน</strong> ได้เลยค่ะ
                       </p>
                     </div>
                   )}
                 </div>
               </article>
             ) : (
-              /* Interactive Siem Si Cylinder Shaker Stage (Step 1 Waiting / Step 2 Ready / Step 2 Shaking / Step 2 Pick 1 of 3 Sticks) */
+              /* Interactive Luminous Square Breath Light Frame Stage (Step 1 Waiting / Step 2 Ready / Step 2 Breathing / Step 2 Pick 1 of 3 Light Chambers) */
               <div className="overflow-hidden rounded-2xl border-2 border-[#CFC4F2] bg-white shadow-md">
                 <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#281A63] via-[#51258F] to-[#0F6E7D] px-6 py-4 text-white">
                   <div>
                     <p className="text-xs font-extrabold tracking-wide text-[#FFE89E]">
                       {phase === 'step1-focus'
-                        ? 'เตรียมพร้อมเขย่ากระบอกเซียมซี'
+                        ? 'เตรียมพร้อมฝึกสติและลมหายใจตามลำแสงกรอบสี่เหลี่ยม'
                         : phase === 'step2-shaking'
-                          ? 'ขั้นตอนที่ 2 · กำลังเขย่ากระบอกเซียมซี'
+                          ? 'ขั้นตอนที่ 2 · ตามลำแสงเรืองแสงทีละวินาที (1–2–3–4)'
                           : phase === 'step2-pick'
-                            ? 'ขั้นตอนที่ 2 · แตะเลือก 1 ไม้เซียมซีที่ดึงดูดใจ'
-                            : 'ขั้นตอนที่ 2 · เขย่ากระบอกเซียมซีจิตเดิมแท้'}
+                            ? 'ขั้นตอนที่ 2 · แตะเลือก 1 ใน 3 ช่องแสงด้วยสัญชาตญาณ'
+                            : 'ขั้นตอนที่ 2 · วงแสงลมหายใจ · สาส์นพลังใจจิตเดิมแท้'}
                     </p>
                     <h3 className="mt-0.5 font-display text-xl font-extrabold text-white sm:text-2xl">
-                      กระบอกเซียมซีจิตเดิมแท้ 99 พลังคำ
+                      🪷 วงแสงลมหายใจ · 99 สาส์นพลังใจ
                     </h3>
                   </div>
 
-                  {/* Sound Effects Mute/Unmute Toggle */}
+                  {/* Calming Breath Chime Toggle */}
                   <button
                     type="button"
                     onClick={() => toggleSoundEnabled()}
@@ -1281,18 +1823,18 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                     {soundOn ? (
                       <>
                         <Volume2 className="h-4 w-4 text-[#FFE89E]" />
-                        <span>เสียงเขย่า: เปิด</span>
+                        <span>เสียงจังหวะลมหายใจ: เปิด</span>
                       </>
                     ) : (
                       <>
                         <VolumeX className="h-4 w-4 text-white/80" />
-                        <span>เสียงเขย่า: ปิด</span>
+                        <span>เสียงจังหวะลมหายใจ: ปิด</span>
                       </>
                     )}
                   </button>
                 </div>
 
-                <div className="bg-gradient-to-b from-[#FAF7FF] via-white to-[#F2FAFB] px-6 py-7 sm:px-8">
+                <div className="bg-gradient-to-b from-[#FAF7FF] via-white to-[#F2FAFB] px-5 py-6 sm:px-8 sm:py-7">
                   {/* Show current intention reminder */}
                   <div className="mb-5 rounded-xl border border-[#DFD6F7] bg-white px-4 py-3 text-center">
                     <p className="text-[11px] font-extrabold text-[#7A1FA2]">คำถามนำทางที่คุณตั้งจิตไว้</p>
@@ -1301,40 +1843,70 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                     </p>
                   </div>
 
-                  {/* Phase: Pick 1 of 3 Popped Fortune Sticks */}
+                  {/* Phase: Pick 1 of 3 Luminous Square-Lotus Chambers */}
                   {phase === 'step2-pick' && candidateStickIds.length > 0 ? (
                     <div className="py-3 text-center">
                       <p className="font-display text-lg font-extrabold text-[#1F1554] sm:text-xl">
-                        หยุดเขย่าเรียบร้อยแล้ว · ไม้เซียมซี 3 ไม้ลอยเด่นขึ้นมา
+                        ✨ หายใจตามลำแสงครบรอบแล้ว · 3 ช่องแสงพลังใจเปิดสว่างขึ้น
                       </p>
                       <p className="mt-1.5 text-sm font-medium text-[#4F457D]">
-                        หลับตาหายใจเข้าลึกๆ 1 ครั้ง แล้วแตะเลือก <strong>1 ไม้ที่ดึงดูดใจคุณมากที่สุด</strong> เพื่อเปิดอ่านชุดข้อความค่ะ
+                        ใช้สัญชาตญาณในความสงบ แตะเลือก <strong>1 ช่องแสงที่ดึงดูดใจคุณมากที่สุด</strong> เพื่อเปิดรับข้อความโปรแกรมจิตค่ะ
                       </p>
 
-                      <div className="mt-7 grid grid-cols-3 gap-3 sm:gap-5">
-                        {candidateStickIds.map((stickCardId, idx) => (
-                          <button
-                            key={stickCardId}
-                            type="button"
-                            onClick={() => handleSelectStick(stickCardId)}
-                            style={{ animationDelay: `${idx * 90}ms` }}
-                            className="animate-siemsi-rise group flex flex-col items-center rounded-2xl border-2 border-[#D4B46A] bg-gradient-to-b from-[#FFFDF4] via-[#FFF6D6] to-[#F7E3A8] px-3 py-5 shadow-sm transition-all duration-200 hover:-translate-y-1.5 hover:border-[#7A1FA2] hover:shadow-lg focus-visible:outline-2 focus-visible:outline-[#7A1FA2]"
-                          >
-                            {/* Bamboo Stick Graphic */}
-                            <div className="relative flex h-28 w-10 flex-col items-center justify-between rounded-t-xl rounded-b-md border-2 border-[#B38028] bg-gradient-to-r from-[#E8BD70] via-[#FFF3CC] to-[#D6A14A] py-2 shadow-inner transition-transform group-hover:scale-105">
-                              <span className="h-4 w-6 rounded-sm bg-[#8D1F9E]" />
-                              <span className="font-display text-base font-extrabold text-[#4E2278]">
-                                ?
-                              </span>
-                              <span className="text-[9px] font-bold text-[#6E470A]">จิตเดิมแท้</span>
-                            </div>
+                      <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-3">
+                        {candidateStickIds.map((slotCardId, idx) => {
+                          const style = BREATH_LOTUS_SLOTS[idx % BREATH_LOTUS_SLOTS.length];
+                          return (
+                            <button
+                              key={slotCardId}
+                              type="button"
+                              onClick={() => handleSelectStick(slotCardId)}
+                              style={{ animationDelay: `${idx * 105}ms` }}
+                              className={`animate-lotus-bloom group relative flex flex-col items-center rounded-2xl border-2 bg-gradient-to-b ${style.cardBg} ${style.cardBorder} px-4 py-6 shadow-sm transition-all duration-200 hover:-translate-y-1.5 hover:shadow-lg focus-visible:outline-2 focus-visible:outline-[#7A1FA2]`}
+                            >
+                              {/* Glowing Square Sanctuary Window with Floating Lotus */}
+                              <div className="relative flex h-28 w-28 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#FFE89E]/90 shadow-md transition-transform duration-200 group-hover:scale-105">
+                                <div
+                                  className={`absolute inset-0 bg-gradient-to-br ${style.frameBg}`}
+                                />
+                                <div
+                                  aria-hidden="true"
+                                  className={`pointer-events-none absolute inset-0 bg-radial ${style.frameGlow}`}
+                                />
+                                {/* Delicate inner luminous square frame */}
+                                <span
+                                  aria-hidden="true"
+                                  className="pointer-events-none absolute inset-2 rounded-xl border border-[#FFE89E]/45"
+                                />
+                                <div
+                                  className="animate-lotus-float relative z-10"
+                                  style={{ animationDelay: `${idx * 420}ms` }}
+                                >
+                                  <SacredLotusMark
+                                    petalPrimary={style.petalPrimary}
+                                    petalSecondary={style.petalSecondary}
+                                    coreColor={style.coreColor}
+                                    className="h-16 w-16 drop-shadow"
+                                  />
+                                </div>
+                              </div>
 
-                            <span className="mt-3.5 inline-flex items-center gap-1 rounded-lg bg-[#4A1C88] px-3 py-1 text-xs font-extrabold text-[#FFE89E] group-hover:bg-[#7A1FA2]">
-                              <Hand className="h-3.5 w-3.5" />
-                              <span>เลือกไม้ที่ {idx + 1}</span>
-                            </span>
-                          </button>
-                        ))}
+                              <p className="mt-3.5 font-display text-sm font-extrabold text-[#1F1554]">
+                                {style.title}
+                              </p>
+                              <p className="mt-0.5 text-[11px] font-medium text-[#5A4D80]">
+                                {style.subtitle}
+                              </p>
+
+                              <span
+                                className={`mt-3.5 inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-extrabold text-[#FFE89E] shadow-2xs transition-colors ${style.ctaBg}`}
+                              >
+                                <Hand className="h-3.5 w-3.5" />
+                                <span>เลือก{style.name}</span>
+                              </span>
+                            </button>
+                          );
+                        })}
                       </div>
 
                       <div className="mt-6">
@@ -1344,63 +1916,77 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                           className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#CFC5EF] bg-white px-4 text-xs font-bold text-[#46397A] hover:bg-[#F5F0FF]"
                         >
                           <RefreshCw className="h-3.5 w-3.5" />
-                          <span>ขอเขย่ากระบอกใหม่อีกครั้ง</span>
+                          <span>ขอฝึกหายใจตามลำแสงใหม่อีกรอบ</span>
                         </button>
                       </div>
                     </div>
                   ) : (
-                    /* Cylinder Visual + Start / Stop Shake Controls */
+                    /* Luminous Square Breath Frame + Start / Guided Rhythm Controls */
                     <div className="flex flex-col items-center text-center">
-                      <SiemSiCylinderVisual
-                        isShaking={phase === 'step2-shaking'}
-                        stickCountLabel={
-                          phase === 'step2-shaking'
-                            ? `กำลังเขย่ากระบอกเซียมซี (${shakeSeconds} วินาที)...`
-                            : 'บรรจุไม้เซียมซีพลังคำบวก 99 ชุด'
-                        }
+                      <BreathSquareFrameVisual
+                        isBreathing={phase === 'step2-shaking'}
+                        isCompletedFlash={isBreathCompletedFlash}
+                        elapsedMs={breathElapsedMs}
+                        disabled={isLockedForNewDraw}
+                        onStart={handleStartShaking}
                       />
 
                       <div className="mt-4 max-w-md">
                         {phase === 'step2-shaking' ? (
                           <>
-                            <p className="font-display text-lg font-extrabold text-[#6E188F]">
-                              กำลังเขย่ากระบอกเซียมซี… ทำจิตให้นิ่งและจดจ่อ
+                            <p
+                              className={`font-display text-lg font-extrabold ${
+                                activeBreathSide.isInhale ? 'text-[#7A1FA2]' : 'text-[#0F6E7A]'
+                              }`}
+                            >
+                              {isBreathCompletedFlash
+                                ? '✨ ฝึกหายใจครบทั้ง 4 ด้านเรียบร้อยแล้วค่ะ'
+                                : `${activeBreathSide.action} · นับ ${activeBreathCount} / 4 (${activeBreathSide.sideName})`}
                             </p>
                             <p className="mt-1 text-sm font-medium text-[#4D437B]">
-                              เขย่าต่อได้นานเท่าที่พอใจ เมื่อรู้สึกว่าจิตนิ่งและพร้อมแล้ว กดปุ่ม <strong>“หยุดเขย่า”</strong> ได้เลยค่ะ
-                            </p>
-                          </>
-                        ) : phase === 'step1-focus' ? (
-                          <>
-                            <p className="font-display text-lg font-extrabold text-[#1F1554]">
-                              เริ่มจากขั้นที่ 1 ด้านซ้าย หรือกดเขย่ากระบอกเซียมซีได้เลยค่ะ
-                            </p>
-                            <p className="mt-1 text-sm font-medium text-[#4D437B]">
-                              เลือกคำถามนำทางที่ตรงกับใจคุณก่อน จากนั้นกด <strong>“เริ่มเขย่ากระบอกเซียมซี”</strong> จะมีเสียงไม้เซียมซีกระทบกันเหมือนเขย่าจริงค่ะ
+                              {isBreathCompletedFlash
+                                ? 'กำลังเปิดช่องแสงพลังใจ 3 ช่องให้คุณเลือกด้วยสัญชาตญาณ…'
+                                : activeBreathSide.guideText}
                             </p>
                           </>
                         ) : (
                           <>
                             <p className="font-display text-lg font-extrabold text-[#1F1554]">
-                              ตั้งจิตเรียบร้อยแล้ว · กดเริ่มเขย่ากระบอกเซียมซีได้เลยค่ะ
+                              {phase === 'step1-focus'
+                                ? 'เริ่มจากขั้นที่ 1 ด้านซ้าย หรือแตะเริ่มฝึกหายใจตามลำแสงได้เลยค่ะ'
+                                : 'ตั้งจิตเรียบร้อยแล้ว · แตะเริ่มฝึกหายใจตามลำแสงกรอบสี่เหลี่ยมค่ะ'}
                             </p>
                             <p className="mt-1 text-sm font-medium text-[#4D437B]">
-                              กดเขย่าจนใจนิ่งและพอใจ จากนั้นกด <strong>“หยุดเขย่า”</strong> แล้วเลือกไม้เซียมซีที่ดึงดูดใจคุณค่ะ
+                              ลำแสงจะค่อยๆ เลื่อนทีละวินาที: <strong>ด้านซ้าย หายใจเข้า 1–4</strong> →{' '}
+                              <strong>ด้านบน หายใจออก 1–4</strong> → <strong>ด้านขวา หายใจเข้า 1–4</strong> →{' '}
+                              <strong>ด้านล่าง หายใจออก 1–4</strong> เมื่อครบทั้ง 4 ด้านจะเปิด 3 ช่องแสงให้เลือกค่ะ
                             </p>
                           </>
                         )}
                       </div>
 
-                      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                      <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                         {phase === 'step2-shaking' ? (
-                          <button
-                            type="button"
-                            onClick={handleStopShaking}
-                            className="inline-flex h-13 items-center gap-2.5 rounded-xl border-2 border-[#0F6E7A] bg-[#0F6E7A] px-8 text-base font-extrabold text-white shadow-md transition-transform hover:scale-[1.02] hover:bg-[#0B5761] whitespace-nowrap"
-                          >
-                            <Square className="h-4 w-4 fill-current text-[#FFE89E]" />
-                            <span>หยุดเขย่า & เลือกไม้เซียมซี</span>
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={handleStartShaking}
+                              className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-[#CFC5EF] bg-white px-4 text-sm font-bold text-[#3B267D] transition-colors hover:bg-[#F5F0FF] whitespace-nowrap"
+                            >
+                              <RotateCcw className="h-4 w-4" />
+                              <span>เริ่มนับ 1 ใหม่</span>
+                            </button>
+                            {breathElapsedMs >= BREATH_SIDE_MS && !isBreathCompletedFlash && (
+                              <button
+                                type="button"
+                                onClick={openThreeLightSlots}
+                                className="inline-flex h-11 items-center gap-2 rounded-xl border-2 border-[#0F6E7A] bg-[#E6F8FA] px-5 text-sm font-extrabold text-[#0B5761] transition-colors hover:bg-[#D1EFF4] whitespace-nowrap"
+                              >
+                                <Sparkles className="h-4 w-4" />
+                                <span>ใจสงบแล้ว · ไปเลือก 3 ช่องแสงเลย</span>
+                              </button>
+                            )}
+                          </>
                         ) : isLockedForNewDraw ? (
                           <button
                             type="button"
@@ -1408,7 +1994,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                             className="prism-gradient-btn inline-flex h-12 items-center gap-2 rounded-xl px-6 text-sm font-bold text-white shadow-sm whitespace-nowrap"
                           >
                             <Crown className="h-4 w-4" />
-                            <span>อัปเกรด VIP ฿299 เพื่อเขย่าไม่จำกัด</span>
+                            <span>อัปเกรด VIP ฿299 เพื่อเปิดไม่จำกัด</span>
                           </button>
                         ) : (
                           <button
@@ -1417,7 +2003,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                             className="prism-gradient-btn inline-flex h-13 items-center gap-2.5 rounded-xl px-8 text-base font-extrabold text-white shadow-md transition-transform hover:scale-[1.02] whitespace-nowrap"
                           >
                             <Play className="h-4 w-4 fill-current text-[#FFE89E]" />
-                            <span>เริ่มเขย่ากระบอกเซียมซี</span>
+                            <span>เริ่มฝึกหายใจตามลำแสง (16 วินาที)</span>
                           </button>
                         )}
                       </div>
@@ -1442,10 +2028,10 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
               </span>
               <div>
                 <p className="text-sm font-extrabold text-[#1F1554] sm:text-base">
-                  ประวัติการเปิดเซียมซีจิตเดิมแท้รายวัน ({dailyHistory.length} รายการ)
+                  ประวัติการรับสาส์นวงแสงลมหายใจรายวัน ({dailyHistory.length} รายการ)
                 </p>
                 <p className="text-xs font-medium text-[#574D84]">
-                  ย้อนดูข้อความที่เปิดได้ในวันก่อนๆ แตะเพื่อกลับมาอ่านหรือฟังเสียงซ้ำได้ทันที
+                  ย้อนดูสาส์นพลังใจที่ได้รับในวันก่อนๆ แตะเพื่อกลับมาอ่านหรือฟังเสียงซ้ำได้ทันที
                 </p>
               </div>
               {showHistoryDrawer ? (
@@ -1495,7 +2081,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
             <div className="p-5 sm:p-6">
               {dailyHistory.length === 0 ? (
                 <p className="rounded-xl border border-dashed border-[#D8D1F0] bg-[#FAF8FF] px-4 py-6 text-center text-sm font-medium text-[#5F558B]">
-                  ยังไม่มีประวัติการเปิดเซียมซีจิตเดิมแท้ค่ะ — เขย่ากระบอกและเลือกไม้เซียมซีเพื่อบันทึกวันแรกของคุณได้เลย
+                  ยังไม่มีประวัติการรับสาส์นวงแสงลมหายใจค่ะ — ฝึกหายใจตามลำแสงกรอบสี่เหลี่ยมและเลือก 1 ใน 3 ช่องแสงเพื่อบันทึกวันแรกของคุณได้เลย
                 </p>
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -1582,8 +2168,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
 
             <div className="overflow-y-auto p-5 sm:p-6">
               <p className="mb-4 rounded-xl border border-[#DFD8F7] bg-[#F7F4FF] px-4 py-3 text-sm font-medium text-[#352B66]">
-                <strong className="text-[#7A1FA2]">ชุดที่ 1–43</strong> คือต้นฉบับการ์ดโปรแกรมจิตของอาจารย์วนีย์ณัท ·{' '}
-                <strong className="text-[#0F6E7A]">ชุดที่ 44–99</strong> คือชุดขยายพลังบวกจิตเดิมแท้ (แตะคำใดก็ได้เพื่อเปิดอ่านและฟังเสียงอ่านทันที)
+                คลังชุดข้อความโปรแกรมจิตพลังบวกครบทั้ง <strong className="text-[#7A1FA2]">99 พลังคำ</strong> (แตะคำใดก็ได้เพื่อเปิดอ่านและฟังเสียงอ่านทันที)
               </p>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4">
                 {allCards.map((card) => (
@@ -1626,6 +2211,17 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
           </div>
         </div>
       )}
+
+      {/* Shareable Siem Si Image Modal (Pure Image + Instant Share, No Question Text) */}
+      <ShareSiemSiImageModal
+        isOpen={isShareImageOpen}
+        card={drawnCard}
+        brandThai={brandThai}
+        logoUrl={logoUrl}
+        contactLineLabel={contactLineLabel}
+        onClose={() => setIsShareImageOpen(false)}
+        onNotify={onNotify}
+      />
     </section>
   );
 };
