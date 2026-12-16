@@ -1594,6 +1594,7 @@ export default function App() {
                 }}
                 onSpendPointsForCard={handleSpendPointsForCard}
                 onUpgradeClick={() => scrollToSection('membership')}
+                onGoToThreeCards={() => scrollToSection('three-cards')}
                 onRequestReview={handleRequestReview}
                 onShareReading={(payload) =>
                   setReadingShareState({

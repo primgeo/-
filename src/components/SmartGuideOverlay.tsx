@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { BRAND_ASSETS } from '../data/assets';
 import { MembershipTier, MissionItem } from '../types/jitdermtae';
-import { APP_ZONES, AppZoneId } from './AppZoneHub';
+import { AppZoneId } from './AppZoneHub';
 
 interface SmartGuideOverlayProps {
   brandThai: string;
@@ -70,7 +70,7 @@ const WELCOME_SEEN_SESSION_KEY = 'jitdermtae_welcome_guide_seen_v3';
 const POST_READING_SEEN_SESSION_KEY = 'jitdermtae_post_reading_coaching_seen_v1';
 const FOCUS_SECTIONS = new Set(['wheel', 'single-card', 'three-cards', 'mind-programming']);
 const WELCOME_SHOW_DELAY_MS = 800;
-const WELCOME_AUTO_SHRINK_MS = 14000;
+const WELCOME_AUTO_SHRINK_MS = 18000;
 const POST_READING_DELAY_MS = 22000;
 const POST_READING_ACTIVE_READ_DEFER_MS = 8000;
 const POST_READING_RECENT_ACTIVITY_WINDOW_MS = 5000;
@@ -127,6 +127,62 @@ function FortuneWheelEmblem({ className = 'h-12 w-12' }: { className?: string })
         99
       </text>
       <polygon points="32,14 25,3 39,3" fill="#F8C94C" stroke="#5C2D91" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
+/** Unmistakable Oracle Card Fan SVG Emblem (3 fanned tarot/oracle cards with gold star) */
+function OracleCardsEmblem({ className = 'h-11 w-11' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" aria-hidden="true" className={className}>
+      <g transform="rotate(-14 32 38)">
+        <rect
+          x="16"
+          y="12"
+          width="24"
+          height="36"
+          rx="4.5"
+          fill="#6B3FA8"
+          stroke="#FCE8A6"
+          strokeWidth="2"
+        />
+      </g>
+      <g transform="rotate(14 32 38)">
+        <rect
+          x="24"
+          y="12"
+          width="24"
+          height="36"
+          rx="4.5"
+          fill="#248999"
+          stroke="#FCE8A6"
+          strokeWidth="2"
+        />
+      </g>
+      <rect
+        x="20"
+        y="10"
+        width="24"
+        height="38"
+        rx="5"
+        fill="#3B1F6B"
+        stroke="#FCE8A6"
+        strokeWidth="2.4"
+      />
+      <rect
+        x="23.5"
+        y="13.5"
+        width="17"
+        height="31"
+        rx="2.5"
+        stroke="#FCE8A6"
+        strokeOpacity="0.65"
+        strokeWidth="1.2"
+      />
+      <path
+        d="M32 21 L34.2 26.8 L40 29 L34.2 31.2 L32 37 L29.8 31.2 L24 29 L29.8 26.8 Z"
+        fill="#FCE8A6"
+      />
     </svg>
   );
 }
@@ -687,174 +743,185 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
   const zoneRailItems = sideRailItems.filter((item) => item.group === 'zone');
   const quickRailItems = sideRailItems.filter((item) => item.group === 'quick');
 
-  const welcomeZones = useMemo(() => {
-    const hasDivination =
-      visibleSections.wheel ||
+  const welcomeZoneCards = [
+    (visibleSections.wheel ||
       visibleSections.singleCard ||
       visibleSections.threeCards !== false ||
-      visibleSections.privateReading;
-    const hasMembership =
-      visibleSections.missions || visibleSections.membership || visibleSections.reviews;
-
-    return APP_ZONES.filter((z) => {
-      if (z.id === 'divination') return hasDivination;
-      if (z.id === 'membership') return hasMembership;
-      return true;
-    }).map((zone) => {
-      const quickSummary =
-        zone.id === 'divination'
-          ? 'วงล้อฟรี · ไพ่ 1–3 ใบ · ดูดวงส่วนตัว LINE Call เสียง'
-          : zone.id === 'coaching'
-            ? 'เซียมซี 99 ชุด · คอร์สรักตัวเอง · หลักสูตร 3 Day'
-            : zone.id === 'membership'
-              ? 'กติกา 5 ระดับ · เช็คอินรับแต้ม · รีวิวจริง'
-              : 'คลังความรู้ 2027 · Ebook 4 เล่ม · ร้านค้าชุดไพ่';
-      return { ...zone, quickSummary };
-    });
-  }, [visibleSections]);
+      visibleSections.privateReading) && {
+      id: 'zone-divination',
+      zoneLabel: 'โซนที่ 1',
+      title: 'ดูดวง & พยากรณ์',
+      summary: 'วงล้อฟรี · ไพ่ 1–3 ใบ · ดูดวงส่วนตัว LINE Call เสียง',
+      borderClass: 'border-[#C9B6F5]',
+      headerGradient: 'from-[#5B21B6] via-[#4C1D95] to-[#3730A3]',
+      icon: <Sparkles className="h-5 w-5" />,
+    },
+    {
+      id: 'zone-coaching',
+      zoneLabel: 'โซนที่ 2',
+      title: 'โค้ชชิ่ง & ปลดล็อกใจ',
+      summary: 'เซียมซี 99 ชุด · คอร์สรักตัวเอง · หลักสูตร 3 Day',
+      borderClass: 'border-[#F0B6E2]',
+      headerGradient: 'from-[#9333EA] via-[#BE185D] to-[#DB2777]',
+      icon: <HeartHandshake className="h-5 w-5" />,
+    },
+    (visibleSections.missions || visibleSections.membership || visibleSections.reviews) && {
+      id: 'zone-membership',
+      zoneLabel: 'โซนที่ 3',
+      title: 'สมาชิก กติกา & แต้มสะสม',
+      summary: 'กติกา 5 ระดับ · เช็คอินรับแต้ม · รีวิวจริง',
+      borderClass: 'border-[#F3D199]',
+      headerGradient: 'from-[#9A5B06] via-[#B45309] to-[#C2410C]',
+      icon: <Crown className="h-5 w-5" />,
+    },
+    {
+      id: 'zone-knowledge',
+      zoneLabel: 'โซนที่ 4',
+      title: 'คลังความรู้ & ร้านค้า',
+      summary: 'คลังความรู้ 2027 · Ebook 4 เล่ม · ร้านค้าชุดไพ่',
+      borderClass: 'border-[#9ADAE0]',
+      headerGradient: 'from-[#0F766E] via-[#0284C7] to-[#1D4ED8]',
+      icon: <BookOpen className="h-5 w-5" />,
+    },
+  ].filter(Boolean) as Array<{
+    id: string;
+    zoneLabel: string;
+    title: string;
+    summary: string;
+    borderClass: string;
+    headerGradient: string;
+    icon: React.ReactNode;
+  }>;
 
   if (stage === 'hidden') return null;
 
   return (
     <>
-      {/* Stage 1: Branded 4-Zone First-Visit Welcome Popup with Prominent Logo & Important Bottom Strip */}
+      {/* Stage 1: First-Visit 4-Zone Welcome Popup with JITDERMTAE Logo & Important First-Visit Banner */}
       {(stage === 'welcome' || stage === 'shrinking') && !isAnyModalOpen && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="ยินดีต้อนรับสู่ จิตเดิมแท้ 4 โซนบริการหลัก"
+          aria-label="ยินดีต้อนรับสู่ 4 โซนบริการหลัก จิตเดิมแท้"
           onClick={(e) => {
             if (e.target === e.currentTarget) shrinkWelcomeToCorner();
           }}
-          className={`fixed inset-0 z-50 flex items-center justify-center p-3 transition-opacity duration-200 sm:p-4 ${
+          className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 transition-opacity duration-200 ${
             stage === 'shrinking'
               ? 'bg-[#18103D]/0 opacity-0 pointer-events-none'
-              : 'bg-[#18103D]/55 backdrop-blur-[3px] opacity-100'
+              : 'bg-[#18103D]/50 backdrop-blur-[3px] opacity-100'
           }`}
         >
           <div
-            className={`max-h-[92vh] w-full max-w-[540px] overflow-y-auto rounded-3xl border-2 border-[#D4C7F4] bg-white shadow-2xl transition-all duration-200 ${
+            className={`flex max-h-[92vh] w-full max-w-[460px] flex-col overflow-hidden rounded-3xl border-2 border-[#D4C7F4] bg-white shadow-2xl transition-all duration-200 ${
               stage === 'shrinking'
                 ? 'translate-x-10 translate-y-16 scale-75 opacity-0'
                 : 'animate-welcome-expand scale-100 opacity-100'
             }`}
           >
-            {/* Top Brand Hero with Prominent Circular Logo */}
-            <div className="prism-dark-surface relative px-5 pt-5 pb-5 text-white sm:px-6">
+            {/* Header with JITDERMTAE Logo & 4-Zone Title */}
+            <div className="relative shrink-0 bg-gradient-to-br from-[#5B2A8E] via-[#3A2788] to-[#0E7483] px-5 py-5 text-white sm:px-6">
               <button
                 type="button"
                 onClick={shrinkWelcomeToCorner}
                 aria-label="ปิดหน้าต่างต้อนรับ"
-                className="absolute top-3.5 right-3.5 flex h-10 w-10 items-center justify-center rounded-xl bg-white/14 text-white transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCE8A6]"
+                className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white transition-colors hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FCE8A6]"
               >
                 <X className="h-5 w-5" />
               </button>
 
-              <div className="flex items-center gap-4 pr-10">
-                <div className="h-16 w-16 shrink-0 overflow-hidden rounded-full border-2 border-[#FCE8A6] bg-white shadow-lg ring-4 ring-[#FCE8A6]/20 sm:h-18 sm:w-18">
-                  <img
-                    src={resolvedLogo}
-                    alt={`โลโก้ ${brandThai}`}
-                    referrerPolicy="no-referrer"
-                    className={`h-full w-full object-cover object-center ${
-                      logoUrl ? '' : 'scale-[1.92]'
-                    }`}
-                  />
-                </div>
+              <div className="flex items-center gap-4 pr-11">
+                <img
+                  src={resolvedLogo}
+                  alt={brandThai}
+                  referrerPolicy="no-referrer"
+                  className="h-[74px] w-[74px] shrink-0 rounded-full border-2 border-[#FCE8A6]/85 object-cover shadow-lg ring-4 ring-white/15 sm:h-20 sm:w-20"
+                />
                 <div className="min-w-0 flex-1">
-                  <p className="font-serif-en text-xs font-bold tracking-[0.16em] text-[#FCE8A6] uppercase">
+                  <p className="font-serif-en text-[11px] font-bold tracking-[0.16em] text-[#FCE8A6] uppercase sm:text-xs">
                     JITDERMTAE · ยินดีต้อนรับ
                   </p>
-                  <h2 className="mt-0.5 font-display text-2xl font-extrabold leading-tight text-white sm:text-[26px]">
+                  <h2 className="mt-1 font-display text-xl font-extrabold leading-tight text-white sm:text-2xl">
                     4 โซนบริการหลัก {brandThai}
                   </h2>
-                  <p className="mt-1 text-xs font-medium leading-snug text-[#EAE3FB] sm:text-sm">
+                  <p className="mt-1.5 text-xs font-medium leading-snug text-[#EAE4FB] sm:text-sm">
                     เลือกแตะโซนที่สนใจเพื่อเริ่มต้นใช้งานได้ทันทีค่ะ
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Center Body: 4 Vivid Color-Coded Main Service Zones */}
-            <div className="bg-[#FAF8FF] p-4 sm:p-5">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {welcomeZones.map((zone) => {
-                  const ZoneIcon = zone.icon;
-                  return (
-                    <button
-                      key={zone.id}
-                      type="button"
-                      onClick={() => handleShortcutClick(`zone-${zone.id}`)}
-                      className={`group flex flex-col justify-between overflow-hidden rounded-2xl border-2 ${zone.cardBorder} bg-white text-left shadow-xs transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4]`}
-                    >
-                      <div
-                        className={`flex items-center justify-between gap-2.5 bg-gradient-to-r ${zone.headerGradient} px-3.5 py-3 text-white`}
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/18 text-[#FFE89E] ring-1 ring-white/25 transition-transform group-hover:scale-105">
-                            <ZoneIcon className="h-5 w-5" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-bold leading-none text-[#FFE89E]">
-                              {zone.numberLabel}
-                            </p>
-                            <p className="mt-1 font-display text-base font-extrabold leading-tight text-white">
-                              {zone.title}
-                            </p>
-                          </div>
-                        </div>
-                        <ArrowRight className="h-4 w-4 shrink-0 text-white/90 transition-transform group-hover:translate-x-0.5" />
-                      </div>
-                      <div className="px-3.5 py-2.5">
-                        <p className="text-xs font-semibold leading-relaxed text-[#3F356E]">
-                          {zone.quickSummary}
+            {/* Scrollable Body: 4 Vivid Service Zone Cards */}
+            <div className="flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
+              {welcomeZoneCards.map((zone) => (
+                <button
+                  key={zone.id}
+                  type="button"
+                  onClick={() => handleShortcutClick(zone.id)}
+                  className={`group block w-full overflow-hidden rounded-2xl border-2 ${zone.borderClass} bg-white text-left shadow-xs transition-all duration-150 hover:scale-[1.01] hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4]`}
+                >
+                  <div
+                    className={`flex items-center justify-between gap-3 bg-gradient-to-r ${zone.headerGradient} px-4 py-3 text-white`}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/16 text-white">
+                        {zone.icon}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-white/85">{zone.zoneLabel}</p>
+                        <p className="truncate font-display text-base font-extrabold leading-tight text-white sm:text-lg">
+                          {zone.title}
                         </p>
                       </div>
-                    </button>
-                  );
-                })}
-              </div>
+                    </div>
+                    <ArrowRight className="h-5 w-5 shrink-0 text-white/90 transition-transform duration-150 group-hover:translate-x-0.5" />
+                  </div>
+                  <div className="bg-white px-4 py-2.5 text-xs font-semibold text-[#1F1947] sm:text-sm">
+                    {zone.summary}
+                  </div>
+                </button>
+              ))}
             </div>
 
-            {/* Bottom Important Notice Strip (First-Time Free Trial + Welcome Points + Rules CTA) */}
-            <div className="border-t-2 border-[#E6C260] bg-gradient-to-r from-[#FFF9E6] via-[#FFF3CC] to-[#FFF8E8] px-4 py-4 sm:px-5">
+            {/* Bottom Important Notice Banner for First-Time Visitors */}
+            <div className="shrink-0 border-t-2 border-[#F1D58A] bg-gradient-to-b from-[#FFFBEF] to-[#FFF5D6] px-4 py-3.5 sm:px-5 sm:py-4">
               <div className="flex items-start gap-3">
-                <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#B45309] to-[#D97706] text-white shadow-xs">
+                <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#D97706] text-white shadow-xs">
                   <ScrollText className="h-5 w-5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-extrabold tracking-wide text-[#9A4B04]">
+                  <p className="text-xs font-extrabold text-[#9A5B06]">
                     เรื่องสำคัญสำหรับผู้เข้าใช้งานครั้งแรก
                   </p>
-                  <p className="mt-0.5 font-display text-sm font-extrabold leading-snug text-[#4E2202] sm:text-base">
+                  <p className="mt-0.5 font-display text-sm font-extrabold leading-snug text-[#451A03] sm:text-[15px]">
                     ทดลองฟรีทันที: หมุนวงล้อ 2 ครั้ง + เปิดไพ่จิตเดิมแท้ 1 ใบ
                   </p>
-                  <p className="mt-1 text-xs font-medium leading-relaxed text-[#6E3B0E]">
+                  <p className="mt-1 text-xs leading-relaxed text-[#78350F]">
                     ลงทะเบียนฟรีรับแต้มต้อนรับทันที{' '}
-                    <strong className="tabular-nums text-[#8A3B00]">
-                      {points.toLocaleString('th-TH')} แต้ม
+                    <strong className="tabular-nums text-[#451A03]">
+                      {Math.max(300, points).toLocaleString('th-TH')} แต้ม
                     </strong>{' '}
-                    และดูดวงส่วนตัวผ่าน LINE Call เสียงได้ทุกวันค่ะ
+                    และทดลองใช้สิทธิ์สมาชิกฟรีครบ 7 วันค่ะ
                   </p>
                 </div>
               </div>
 
-              <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#EBD28C] pt-3">
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-[#F3DFA6] pt-2.5">
                 <button
                   type="button"
                   onClick={() => handleShortcutClick('points-rules')}
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#92400E] px-4 text-xs font-extrabold text-white shadow-xs transition-colors hover:bg-[#78350F] whitespace-nowrap sm:flex-none sm:text-sm"
+                  className="inline-flex items-center gap-1 text-xs font-extrabold text-[#9A5B06] transition-colors hover:text-[#78350F]"
                 >
-                  <ScrollText className="h-4 w-4 text-[#FFE89E]" />
-                  <span>อ่านกติกา &amp; สิทธิ์สมาชิก 5 ระดับ</span>
+                  <span>อ่านกติกาและสิทธิ์สมาชิกทั้งหมด</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={shrinkWelcomeToCorner}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#D8B55B] bg-white/85 px-3.5 text-xs font-bold text-[#6E3B0E] transition-colors hover:bg-white whitespace-nowrap"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-[#6B4E16] hover:bg-[#FCEFC7] whitespace-nowrap"
                 >
                   <Minimize2 className="h-3.5 w-3.5" />
-                  <span>เข้าหน้าหลัก / ย่อไว้</span>
+                  <span>ย่อไว้มุมจอ</span>
                 </button>
               </div>
             </div>

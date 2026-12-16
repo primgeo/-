@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Share2,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
   DIVINATION_QUESTION_CATEGORIES,
@@ -25,6 +26,12 @@ import {
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
 import { playCardFlipReveal, playCardShuffleRiffle } from '../services/soundEffects';
 import { MembershipTier, OracleCard, ThreeCardCategory } from '../types/jitdermtae';
+import {
+  FormattedMoodLines,
+  FormattedOracleText,
+  FormattedSymbolList,
+  ORACLE_ASPECT_EMOJI,
+} from '../utils/formatOracleReading';
 import { DeckPhase, FlippingOracleCard, OracleDeckStage } from './OracleDeckStage';
 
 interface ThreeCardSectionProps {
@@ -53,6 +60,7 @@ interface ThreeCardSectionProps {
 interface CategoryMeta {
   id: ThreeCardCategory;
   label: string;
+  emoji: string;
   subtitle: string;
   icon: React.FC<{ className?: string }>;
   subTopics: QuestionSubTopic[];
@@ -71,27 +79,31 @@ const CATEGORY_ICONS: Record<ThreeCardCategory, React.FC<{ className?: string }>
 
 const CATEGORIES: CategoryMeta[] = DIVINATION_QUESTION_CATEGORIES.map((cat) => ({
   ...cat,
+  emoji: ORACLE_ASPECT_EMOJI[cat.id] ?? '✨',
   icon: CATEGORY_ICONS[cat.id],
 }));
 
 const POSITION_META = [
   {
     short: 'อดีต',
-    title: 'ใบที่ 1 · อดีต (รากฐานและเหตุการณ์ที่ผ่านมา)',
+    emoji: '🕰️',
+    title: '🕰️ ใบที่ 1 · อดีต (รากฐานและเหตุการณ์ที่ผ่านมา)',
     accentText: 'text-[#A83BB6]',
     accentBorder: 'border-[#DFB8E8]',
     accentBg: 'bg-[#FCF5FE]',
   },
   {
     short: 'ปัจจุบัน',
-    title: 'ใบที่ 2 · ปัจจุบัน (สถานการณ์และความรู้สึกตอนนี้)',
+    emoji: '✨',
+    title: '✨ ใบที่ 2 · ปัจจุบัน (สถานการณ์และความรู้สึกตอนนี้)',
     accentText: 'text-[#3948B3]',
     accentBorder: 'border-[#BDC5F0]',
     accentBg: 'bg-[#F4F6FE]',
   },
   {
     short: 'อนาคต',
-    title: 'ใบที่ 3 · อนาคต (แนวโน้มทิศทางและผลลัพธ์ที่จะเกิดขึ้น)',
+    emoji: '🌅',
+    title: '🌅 ใบที่ 3 · อนาคต (แนวโน้มทิศทางและผลลัพธ์ที่จะเกิดขึ้น)',
     accentText: 'text-[#1E7C8B]',
     accentBorder: 'border-[#A7DCE3]',
     accentBg: 'bg-[#EFFAFB]',
@@ -123,23 +135,35 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
   onRequestReview,
   onShareReading,
 }) => {
-  const [selectedCategory, setSelectedCategory] = useState<ThreeCardCategory | null>('work');
-  const [selectedSubTopicId, setSelectedSubTopicId] = useState<string>(
-    () => CATEGORIES.find((c) => c.id === 'work')?.subTopics[0]?.id ?? 'work-apply',
-  );
-  const [shuffledIds, setShuffledIds] = useState<number[]>(() => shuffleCardIds(cards));
-  const [deckPhase, setDeckPhase] = useState<DeckPhase>('idle');
-  const [drawnCardIds, setDrawnCardIds] = useState<number[]>([]);
-  const [unlockedSession, setUnlockedSession] = useState(false);
-  const [quotaAlert, setQuotaAlert] = useState<string | null>(null);
-  const shuffleIntervalRef = useRef<number | null>(null);
-
   const isVip =
     membershipTierId === 'vip-monthly' ||
     membershipTierId === 'vip-yearly' ||
     membershipTierId === 'vip-lifetime';
   const isBasic = membershipTierId === 'basic';
   const isFree = membershipTierId === 'free';
+
+  const [selectedCategory, setSelectedCategory] = useState<ThreeCardCategory | null>('work');
+  const [selectedSubTopicId, setSelectedSubTopicId] = useState<string>(() =>
+    isVip ? (CATEGORIES.find((c) => c.id === 'work')?.subTopics[0]?.id ?? '') : '',
+  );
+  const [shuffledIds, setShuffledIds] = useState<number[]>(() => shuffleCardIds(cards));
+  const [deckPhase, setDeckPhase] = useState<DeckPhase>('idle');
+  const [drawnCardIds, setDrawnCardIds] = useState<number[]>([]);
+  const [unlockedSession, setUnlockedSession] = useState(false);
+  const [quotaAlert, setQuotaAlert] = useState<string | null>(null);
+  const [vipSpecificModal, setVipSpecificModal] = useState<{
+    categoryLabel: string;
+    topicLabel: string;
+    promptHint: string;
+  } | null>(null);
+  const shuffleIntervalRef = useRef<number | null>(null);
+
+  // Ensure non-VIP users stay on category overview rather than a locked specific topic
+  useEffect(() => {
+    if (!isVip && selectedSubTopicId !== '') {
+      setSelectedSubTopicId('');
+    }
+  }, [isVip, selectedSubTopicId]);
 
   const hasFreeThreeCardRight =
     isVip || (isBasic && !isBasicThreeCardTrialExpired && basicThreeCardsLeft > 0);
@@ -165,9 +189,9 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
 
   const activeCategoryMeta = CATEGORIES.find((c) => c.id === selectedCategory) ?? null;
   const activeSubTopic =
-    activeCategoryMeta?.subTopics.find((st) => st.id === selectedSubTopicId) ??
-    activeCategoryMeta?.subTopics[0] ??
-    null;
+    isVip && selectedSubTopicId
+      ? (activeCategoryMeta?.subTopics.find((st) => st.id === selectedSubTopicId) ?? null)
+      : null;
 
   useEffect(() => {
     return () => {
@@ -188,14 +212,24 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
     stopShuffleTimer();
     const meta = CATEGORIES.find((c) => c.id === cat);
     setSelectedCategory(cat);
-    setSelectedSubTopicId(meta?.subTopics[0]?.id ?? '');
+    setSelectedSubTopicId(isVip ? (meta?.subTopics[0]?.id ?? '') : '');
     setDrawnCardIds([]);
     setQuotaAlert(null);
     setShuffledIds(shuffleCardIds(cards));
     setDeckPhase('idle');
   };
 
-  const handleSelectSubTopic = (subTopicId: string) => {
+  const handleSelectSubTopic = (subTopicId: string, topic?: QuestionSubTopic) => {
+    if (subTopicId !== '' && !isVip) {
+      setVipSpecificModal({
+        categoryLabel: activeCategoryMeta?.label ?? 'หมวดคำถาม',
+        topicLabel: topic?.label ?? 'คำถามแบบเจาะจง',
+        promptHint:
+          topic?.promptHint ??
+          'เจาะลึกคำตอบแบบเฉพาะเจาะจงผ่านไพ่จิตเดิมแท้ 3 ใบ (อดีต · ปัจจุบัน · อนาคต)',
+      });
+      return;
+    }
     stopShuffleTimer();
     setSelectedSubTopicId(subTopicId);
     setDrawnCardIds([]);
@@ -315,7 +349,11 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
   const readingField: ThreeCardCategory =
     activeSubTopic?.readingFieldOverride ?? activeCategoryMeta?.id ?? 'work';
 
-  const topicHeadingLabel = activeSubTopic?.label ?? activeCategoryMeta?.label ?? 'ภาพรวมชีวิต';
+  const topicHeadingLabel = activeSubTopic
+    ? activeSubTopic.label
+    : activeCategoryMeta
+      ? `ภาพรวม${activeCategoryMeta.label}`
+      : 'ภาพรวมชีวิต';
 
   return (
     <section
@@ -325,14 +363,14 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <div className="max-w-2xl">
           <p className="text-sm font-semibold text-[#3948B3]">
-            อ่านพลังงานเจาะลึก 3 ตำแหน่ง (อดีต · ปัจจุบัน · อนาคต) · ฐานข้อมูลไพ่จิตเดิมแท้ 99 ใบ
+            🔮 อ่านพลังงานเจาะลึก 3 ตำแหน่ง (อดีต · ปัจจุบัน · อนาคต) · ฐานข้อมูลไพ่จิตเดิมแท้ 99 ใบ
           </p>
           <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
             สุ่มไพ่ 3 ใบ — อดีต ปัจจุบัน อนาคต
           </h2>
-          <p className="mt-2 text-base text-[#4B4376]">
-            เลือกหมวดหลักและหัวข้อคำถามเฉพาะเจาะจง จากนั้นกด “สับไพ่” และกด “หยุด” เพื่อคลี่ไพ่ 99 ใบ (11 แถว แถวละ 9 ใบ)
-            เลือกหยิบให้ครบ 3 ใบตามลำดับ อดีต → ปัจจุบัน → อนาคต เพื่ออ่านคำทำนายฉบับเต็ม
+          <p className="mt-2 text-base leading-relaxed text-[#4B4376]">
+            เลือกหมวดหลัก (และเลือกหัวข้อคำถามแบบเจาะจงได้สำหรับสมาชิก VIP ขึ้นไป) จากนั้นกด “สับไพ่” และกด “หยุด”
+            เพื่อคลี่ไพ่ 99 ใบ เลือกหยิบให้ครบ 3 ใบตามลำดับ อดีต → ปัจจุบัน → อนาคต เพื่ออ่านคำทำนายฉบับเต็มค่ะ
           </p>
         </div>
 
@@ -341,26 +379,27 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
           <div>
             {isVip ? (
               <span className="font-semibold text-[#186A76]">
-                สิทธิ์สมาชิก VIP: เปิดไพ่จิตเดิมแท้ 3 ใบแบบเฉพาะเจาะจงได้ไม่จำกัดคำถาม
+                👑 สิทธิ์สมาชิก VIP: เปิดไพ่จิตเดิมแท้ 3 ใบ พร้อมเลือกคำถามแบบเจาะจงได้ไม่จำกัดคำถามค่ะ
               </span>
             ) : unlockedSession ? (
               <span className="font-semibold text-[#186A76]">
-                แลก {THREE_CARD_POINTS_COST} แต้มสำเร็จ! สับไพ่และเลือกเปิดไพ่ 3 ใบในหัวข้อที่ต้องการได้เลยค่ะ
+                ✨ แลก {THREE_CARD_POINTS_COST} แต้มสำเร็จ! สับไพ่และเปิดไพ่ 3 ใบในหมวดที่เลือกได้เลยค่ะ
               </span>
             ) : isBasic && !isBasicThreeCardTrialExpired ? (
               <span>
-                สมาชิกพื้นฐาน (ทดลองฟรี 7 วัน — วันที่{' '}
-                <strong className="text-[#3948B3]">{basicThreeCardTrialDaysUsed}/7</strong>): เปิดไพ่ 3 ใบวันละ 3 ครั้ง (วันนี้คงเหลือ{' '}
-                <strong className="text-[#3948B3]">{basicThreeCardsLeft} ครั้ง</strong> · หมดสิทธิ์ใช้{' '}
-                <strong>{THREE_CARD_POINTS_COST} แต้ม/ครั้ง</strong>)
+                สมาชิกพื้นฐาน 99 บ. (ทดลอง 3 ใบฟรี 7 วัน — วันที่{' '}
+                <strong className="text-[#3948B3]">{basicThreeCardTrialDaysUsed}/7</strong>): เปิดภาพรวมหมวดวันละ 3 ครั้ง (วันนี้คงเหลือ{' '}
+                <strong className="text-[#3948B3]">{basicThreeCardsLeft} ครั้ง</strong> · เจาะจงคำถามเฉพาะ{' '}
+                <strong className="text-[#A83BB6]">VIP ขึ้นไป</strong>)
               </span>
             ) : isBasic && isBasicThreeCardTrialExpired ? (
               <span className="font-semibold text-[#92400E]">
-                สมาชิกพื้นฐาน: ครบสิทธิ์ทดลองเปิดไพ่ 3 ใบฟรี 7 วันแล้ว · สมัคร VIP เพื่อเปิดไม่จำกัด หรือใช้ {THREE_CARD_POINTS_COST} แต้ม/ครั้ง
+                สมาชิกพื้นฐาน: ครบสิทธิ์ทดลองเปิดไพ่ 3 ใบฟรี 7 วันแล้ว · สมัคร VIP เพื่อเปิดและเจาะจงคำถามไม่จำกัด หรือใช้ {THREE_CARD_POINTS_COST} แต้ม/ครั้ง
               </span>
             ) : (
               <span>
-                โหมดไพ่ 3 ใบเฉพาะเจาะจง: สมาชิกพื้นฐาน 99 บ. (ฟรีวันละ 3 ครั้ง นาน 7 วัน) · VIP ไม่จำกัด · หรือสมาชิกฟรีใช้{' '}
+                โหมดไพ่ 3 ใบ: สมาชิกพื้นฐาน 99 บ. (เปิดภาพรวมหมวดฟรีวันละ 3 ครั้ง นาน 7 วัน) ·{' '}
+                <strong className="text-[#A83BB6]">VIP 299 บ. ปลดล็อกคำถามเจาะจงไม่จำกัด</strong> · หรือใช้{' '}
                 <strong className="text-[#3948B3]">{THREE_CARD_POINTS_COST} แต้ม/ครั้ง</strong>
               </span>
             )}
@@ -373,7 +412,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
               className="prism-gradient-btn inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-white whitespace-nowrap shrink-0"
             >
               <Crown className="h-3.5 w-3.5 text-[#FCE8A6]" />
-              <span>{isFree ? 'ดูแพ็กเกจพื้นฐาน 99 บ. / VIP' : 'อัปเกรด VIP เปิดไม่จำกัด'}</span>
+              <span>{isFree ? 'ดูแพ็กเกจพื้นฐาน 99 บ. / VIP' : 'อัปเกรด VIP ปลดล็อกเจาะจง'}</span>
             </button>
           )}
         </div>
@@ -404,7 +443,8 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                   </div>
                 )}
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <span aria-hidden="true">{cat.emoji}</span>
                     <span className="font-display text-sm font-semibold">{cat.label}</span>
                     <span
                       className={`text-[11px] tabular-nums ${
@@ -427,37 +467,73 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
           })}
         </div>
 
-        {/* Step 2: Specific Sub-Topic Selector for Chosen Category */}
+        {/* Step 2: Specific Sub-Topic Selector for Chosen Category (VIP Exclusive for Specific Sub-Topics) */}
         {activeCategoryMeta && (
           <div className="mt-5 rounded-2xl border border-[#D8D4F0] bg-white p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="text-xs font-semibold text-[#A83BB6]">
+                <p className="text-xs font-bold text-[#A83BB6]">
                   ขั้นตอนที่ 2 · เลือกหัวข้อคำถามใน{activeCategoryMeta.label}
                 </p>
-                {activeSubTopic && (
-                  <p className="mt-0.5 text-xs text-[#4B4376]">
-                    เจาะลึกเรื่อง “<strong className="text-[#1F1947]">{activeSubTopic.label}</strong>” — {activeSubTopic.promptHint}
+                {activeSubTopic ? (
+                  <p className="mt-1 text-xs leading-relaxed text-[#4B4376]">
+                    ✨ เจาะลึกเรื่อง “<strong className="text-[#1F1947]">{activeSubTopic.label}</strong>” —{' '}
+                    {activeSubTopic.promptHint}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs leading-relaxed text-[#4B4376]">
+                    {activeCategoryMeta.emoji} กำลังเลือก{' '}
+                    <strong className="text-[#1F1947]">ภาพรวม{activeCategoryMeta.label}</strong>{' '}
+                    {!isVip &&
+                      '· หากต้องการเลือกคำถามแบบเจาะจงรายหัวข้อ สงวนสิทธิ์เฉพาะสมาชิก VIP ขึ้นไป (299 บ./เดือน) ค่ะ'}
                   </p>
                 )}
               </div>
+
+              {!isVip && (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-[#E6C7F5] bg-[#FDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#8E24AA] shrink-0">
+                  <Crown className="h-3 w-3 text-[#D97706]" />
+                  <span>หัวข้อเจาะจงเฉพาะ VIP ขึ้นไป</span>
+                </span>
+              )}
             </div>
 
             <div className="mt-4 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => handleSelectSubTopic('')}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all duration-150 ${
+                  !activeSubTopic
+                    ? 'border-[#2E98A6] bg-[#E6F7F9] text-[#175C68] shadow-2xs'
+                    : 'border-[#DCD7F2] bg-[#FAF9FE] text-[#352C68] hover:border-[#B69CE9] hover:bg-[#F3EEFC]'
+                }`}
+              >
+                {!activeSubTopic && <Check className="h-3.5 w-3.5 text-[#248999]" />}
+                <span>
+                  {activeCategoryMeta.emoji} ภาพรวม{activeCategoryMeta.label}
+                </span>
+              </button>
+
               {activeCategoryMeta.subTopics.map((topic) => {
                 const isActive = activeSubTopic?.id === topic.id;
                 return (
                   <button
                     key={topic.id}
                     type="button"
-                    onClick={() => handleSelectSubTopic(topic.id)}
+                    onClick={() => handleSelectSubTopic(topic.id, topic)}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all duration-150 ${
-                      isActive
-                        ? 'border-[#2E98A6] bg-[#E6F7F9] text-[#175C68] shadow-2xs'
-                        : 'border-[#DCD7F2] bg-[#FAF9FE] text-[#352C68] hover:border-[#B69CE9] hover:bg-[#F3EEFC]'
+                      !isVip
+                        ? 'border-dashed border-[#D3C2EA] bg-[#FCF9FF] text-[#5B4D84] hover:border-[#A83BB6] hover:bg-[#F8ECFE] hover:text-[#7E2296]'
+                        : isActive
+                          ? 'border-[#2E98A6] bg-[#E6F7F9] text-[#175C68] shadow-2xs'
+                          : 'border-[#DCD7F2] bg-[#FAF9FE] text-[#352C68] hover:border-[#B69CE9] hover:bg-[#F3EEFC]'
                     }`}
                   >
-                    {isActive && <Check className="h-3.5 w-3.5 text-[#248999]" />}
+                    {!isVip ? (
+                      <Lock className="h-3 w-3 shrink-0 text-[#A83BB6]" />
+                    ) : (
+                      isActive && <Check className="h-3.5 w-3.5 text-[#248999]" />
+                    )}
                     <span>{topic.label}</span>
                   </button>
                 );
@@ -471,8 +547,8 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#ECEAF8] pb-5">
             <div>
               <p className="text-xs font-semibold text-[#3948B3]">
-                {activeCategoryMeta && activeSubTopic
-                  ? `${activeCategoryMeta.label} · หัวข้อ: ${activeSubTopic.label}`
+                {activeCategoryMeta
+                  ? `${activeCategoryMeta.emoji} ${activeCategoryMeta.label} · หัวข้อ: ${topicHeadingLabel}`
                   : 'กรุณาเลือกหมวดและหัวข้อคำถามด้านบนก่อนเริ่มสับไพ่'}
               </p>
               <p className="mt-1 text-sm text-[#4B4376]">
@@ -559,13 +635,13 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                   ? 'ครบสิทธิ์ทดลองเปิดไพ่ 3 ใบฟรี 7 วันสำหรับสมาชิกพื้นฐานแล้วค่ะ'
                   : isBasic
                     ? 'ใช้สิทธิ์เปิดไพ่ 3 ใบฟรีวันนี้ครบ 3 ครั้งแล้วค่ะ'
-                    : 'ปลดล็อกการเปิดไพ่จิตเดิมแท้ 3 ใบแบบเฉพาะเจาะจง'}
+                    : 'ปลดล็อกการเปิดไพ่จิตเดิมแท้ 3 ใบ (อดีต · ปัจจุบัน · อนาคต)'}
               </h3>
               <p className="mx-auto mt-1.5 max-w-lg text-xs leading-relaxed text-[#4B4376]">
                 คุณสามารถใช้ <strong>{THREE_CARD_POINTS_COST} แต้มสะสม</strong> เพื่อเปิดไพ่ 3 ใบในหัวข้อ “
                 <strong>{topicHeadingLabel}</strong>” ได้ทันที (แต้มคงเหลือ{' '}
                 <strong className="tabular-nums text-[#3948B3]">{points.toLocaleString('th-TH')} แต้ม</strong>) หรือสมัคร{' '}
-                <strong>สมาชิก VIP (299 บาท/เดือน)</strong> เพื่อเปิดไพ่ 3 ใบได้ไม่จำกัดคำถามค่ะ
+                <strong>สมาชิก VIP (299 บาท/เดือน)</strong> เพื่อเปิดไพ่ 3 ใบและเจาะจงคำถามได้ไม่จำกัดค่ะ
               </p>
             </div>
           )}
@@ -616,7 +692,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                         />
                         <div className="mt-4 w-full text-center">
                           <p className={`text-xs font-semibold tabular-nums ${pos.accentText}`}>
-                            ใบที่ {card.id} / 99
+                            🃏 ใบที่ {card.id} / 99
                           </p>
                           <h3 className="mt-1 text-lg font-bold text-[#1F1947]">
                             {card.thaiName}
@@ -628,55 +704,63 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
 
                         {activeCategoryMeta && (
                           <div className="mt-4 w-full space-y-3.5 border-t border-[#DEDBF2] pt-4 text-left">
-                            {/* Full Face Content: Mood & Core Meaning */}
-                            <div className="rounded-xl border border-[#E5E2F5] bg-white p-3.5 space-y-2">
+                            {/* Full Face Content: Mood, Core Meaning & Symbolism */}
+                            <div className="space-y-3 rounded-xl border border-[#E5E2F5] bg-white p-4">
                               <div>
-                                <p className="text-[11px] font-semibold text-[#A83BB6]">
-                                  อารมณ์ของภาพ
+                                <p className="mb-1.5 text-xs font-bold text-[#A83BB6]">
+                                  🌙 อารมณ์ของภาพ
                                 </p>
-                                <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-[#2A2352]">
-                                  {card.mood}
-                                </p>
+                                <FormattedMoodLines mood={card.mood} compact />
                               </div>
-                              <div className="border-t border-[#F0EEF9] pt-2">
-                                <p className="text-[11px] font-semibold text-[#3948B3]">
-                                  ความหมายหลักของหน้าไพ่
+                              <div className="border-t border-[#F0EEF9] pt-2.5">
+                                <p className="mb-1.5 text-xs font-bold text-[#3948B3]">
+                                  🃏 ความหมายหลักของหน้าไพ่
                                 </p>
-                                <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-[#2A2352]">
-                                  {card.cardMeaning}
-                                </p>
+                                <FormattedOracleText
+                                  text={card.cardMeaning}
+                                  aspect="meaning"
+                                  compact
+                                />
                               </div>
-                              <div className="border-t border-[#F0EEF9] pt-2">
-                                <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#248999]">
-                                  {showIcons && <Eye className="h-3 w-3" />}
-                                  <span>รายละเอียดสัญลักษณ์หน้าไพ่</span>
+                              <div className="border-t border-[#F0EEF9] pt-2.5">
+                                <p className="mb-2 inline-flex items-center gap-1 text-xs font-bold text-[#248999]">
+                                  {showIcons && <Eye className="h-3.5 w-3.5" />}
+                                  <span>🔍 รายละเอียดสัญลักษณ์หน้าไพ่</span>
                                 </p>
-                                <p className="mt-0.5 whitespace-pre-line text-xs leading-relaxed text-[#4B4376]">
-                                  {card.visualDescription}
-                                </p>
+                                <FormattedSymbolList
+                                  visualDescription={card.visualDescription}
+                                  compact
+                                />
                               </div>
                             </div>
 
                             {/* Full Selected Category Reading */}
-                            <div className="rounded-xl border border-[#D5D1EF] bg-white p-3.5">
-                              <p className="text-xs font-bold text-[#3948B3]">
-                                คำทำนายช่วง{pos.short} · {activeCategoryMeta.label}
+                            <div className="rounded-xl border border-[#D5D1EF] bg-white p-4">
+                              <p className="mb-2 text-xs font-bold text-[#3948B3]">
+                                {activeCategoryMeta.emoji} คำทำนายช่วง{pos.short} ·{' '}
+                                {activeCategoryMeta.label}
                                 {activeSubTopic ? ` (${activeSubTopic.label})` : ''}
                               </p>
-                              <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-[#2A2352]">
-                                {getCardReadingByCategory(card, readingField)}
-                              </p>
+                              <FormattedOracleText
+                                text={getCardReadingByCategory(card, readingField)}
+                                aspect={readingField}
+                                compact
+                                className="text-[#2A2352]"
+                              />
                             </div>
 
                             {/* Full Card Advice */}
                             {readingField !== 'advice' && (
-                              <div className="rounded-xl border border-[#BFE2E8] bg-[#EFFAFB] p-3.5">
-                                <p className="text-xs font-bold text-[#185B68]">
-                                  คำแนะนำจากไพ่ใบนี้ ({pos.short})
+                              <div className="rounded-xl border border-[#BFE2E8] bg-[#EFFAFB] p-4">
+                                <p className="mb-1.5 text-xs font-bold text-[#185B68]">
+                                  🧭 คำแนะนำจากไพ่ใบนี้ ({pos.short})
                                 </p>
-                                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-[#1F4F5A]">
-                                  {card.readings.advice}
-                                </p>
+                                <FormattedOracleText
+                                  text={card.readings.advice}
+                                  aspect="advice"
+                                  compact
+                                  className="text-[#1A4B56]"
+                                />
                               </div>
                             )}
 
@@ -697,7 +781,10 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                     ) : (
                       <div className="flex w-full max-w-[200px] flex-1 flex-col items-center justify-center py-6">
                         <div className="flex aspect-[3/4] w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[#C7C1E8] bg-white/85 p-4 text-center">
-                          <span className={`font-display text-xl font-bold ${pos.accentText}`}>
+                          <span aria-hidden="true" className="text-2xl">
+                            {pos.emoji}
+                          </span>
+                          <span className={`mt-1 font-display text-xl font-bold ${pos.accentText}`}>
                             {pos.short}
                           </span>
                           <span className="mt-1 text-xs font-semibold tabular-nums text-[#7C74A6]">
@@ -719,22 +806,23 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
 
           {/* Comprehensive Full-Detail Synthesis Summary (Past -> Present -> Future) */}
           {drawnCards.length === 3 && activeCategoryMeta && (
-            <div className="mt-8 rounded-2xl border border-[#BFE2E8] bg-gradient-to-br from-[#FAF5FE] via-white to-[#ECF9FB] p-6 shadow-xs sm:p-7">
+            <div className="mt-8 rounded-2xl border border-[#BFE2E8] bg-gradient-to-br from-[#FAF5FE] via-white to-[#ECF9FB] p-5 shadow-xs sm:p-7">
               <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E1DEF4] pb-4">
                 <div>
                   <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#248999]">
                     <BookOpenText className="h-4 w-4" />
                     <span>
-                      บทสรุปภาพรวมคำทำนาย 3 ใบ (อดีต → ปัจจุบัน → อนาคต)
+                      🔮 บทสรุปภาพรวมคำทำนาย 3 ใบ (อดีต → ปัจจุบัน → อนาคต)
                     </span>
                   </p>
                   <h3 className="mt-1 text-lg font-bold text-[#1F1947] sm:text-xl">
-                    สรุปความหมาย{activeCategoryMeta.label} · เรื่อง “{topicHeadingLabel}”
+                    {activeCategoryMeta.emoji} สรุปความหมาย{activeCategoryMeta.label} · เรื่อง “{topicHeadingLabel}”
                   </h3>
-                  <p className="mt-1 text-xs text-[#554D80]">
-                    ลำดับไพ่ที่ได้: <strong>ใบที่ 1 (อดีต) “{drawnCards[0].thaiName}”</strong> →{' '}
-                    <strong>ใบที่ 2 (ปัจจุบัน) “{drawnCards[1].thaiName}”</strong> →{' '}
-                    <strong>ใบที่ 3 (อนาคต) “{drawnCards[2].thaiName}”</strong>
+                  <p className="mt-1 text-xs leading-relaxed text-[#554D80]">
+                    ลำดับไพ่ที่ได้:{' '}
+                    <strong>🕰️ ใบที่ 1 (อดีต) “{drawnCards[0].thaiName}”</strong> →{' '}
+                    <strong>✨ ใบที่ 2 (ปัจจุบัน) “{drawnCards[1].thaiName}”</strong> →{' '}
+                    <strong>🌅 ใบที่ 3 (อนาคต) “{drawnCards[2].thaiName}”</strong>
                   </p>
                 </div>
 
@@ -748,53 +836,106 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                 </button>
               </div>
 
-              <div className="mt-5 space-y-4 text-sm leading-relaxed text-[#2A2352]">
-                <div className="rounded-xl border border-[#E7D4EE] bg-[#FDF9FE] p-4">
-                  <p className="text-xs font-bold text-[#A83BB6]">
-                    1. ช่วงอดีต (ที่มาและรากฐานของเรื่อง “{topicHeadingLabel}”) — ไพ่ใบที่ {drawnCards[0].id} “{drawnCards[0].thaiName}”
+              <div className="mt-5 space-y-4">
+                <div className="rounded-xl border border-[#E7D4EE] bg-[#FDF9FE] p-4 sm:p-5">
+                  <p className="mb-2.5 text-sm font-bold text-[#A83BB6]">
+                    🕰️ 1. ช่วงอดีต (ที่มาและรากฐานของเรื่อง “{topicHeadingLabel}”) — ไพ่ใบที่{' '}
+                    {drawnCards[0].id} “{drawnCards[0].thaiName}”
                   </p>
-                  <p className="mt-1.5 whitespace-pre-line">
-                    พื้นฐานและเหตุการณ์ที่ผ่านมาของคุณในเรื่อง{topicHeadingLabel} สะท้อนผ่านไพ่ “{drawnCards[0].thaiName}” ที่มีความหมายว่า{' '}
-                    {drawnCards[0].cardMeaning} เมื่อพิจารณาใน{activeCategoryMeta.label}โดยตรง พบว่า {getCardReadingByCategory(drawnCards[0], readingField)}
-                  </p>
+                  <div className="space-y-3">
+                    <FormattedOracleText
+                      text={drawnCards[0].cardMeaning}
+                      aspect="past"
+                      className="text-[#3C2955]"
+                    />
+                    <div className="border-t border-[#EEDBF5] pt-2.5">
+                      <FormattedOracleText
+                        text={getCardReadingByCategory(drawnCards[0], readingField)}
+                        aspect={readingField}
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                <div className="rounded-xl border border-[#D4DAFA] bg-[#F6F8FF] p-4">
-                  <p className="text-xs font-bold text-[#3948B3]">
-                    2. ช่วงปัจจุบัน (สิ่งที่กำลังเผชิญและพลังใจตอนนี้) — ไพ่ใบที่ {drawnCards[1].id} “{drawnCards[1].thaiName}”
+                <div className="rounded-xl border border-[#D4DAFA] bg-[#F6F8FF] p-4 sm:p-5">
+                  <p className="mb-2.5 text-sm font-bold text-[#3948B3]">
+                    ✨ 2. ช่วงปัจจุบัน (สิ่งที่กำลังเผชิญและพลังใจตอนนี้) — ไพ่ใบที่{' '}
+                    {drawnCards[1].id} “{drawnCards[1].thaiName}”
                   </p>
-                  <p className="mt-1.5 whitespace-pre-line">
-                    สถานการณ์ปัจจุบันของคุณเชื่อมโยงเข้าสู่พลังงานของไพ่ “{drawnCards[1].thaiName}” ซึ่งสื่อถึง{' '}
-                    {drawnCards[1].cardMeaning} โดยในด้าน{activeCategoryMeta.label}สำหรับเรื่อง{topicHeadingLabel} กำลังแสดงให้เห็นว่า{' '}
-                    {getCardReadingByCategory(drawnCards[1], readingField)}
-                  </p>
+                  <div className="space-y-3">
+                    <FormattedOracleText
+                      text={drawnCards[1].cardMeaning}
+                      aspect="present"
+                      className="text-[#27316B]"
+                    />
+                    <div className="border-t border-[#DDE3FB] pt-2.5">
+                      <FormattedOracleText
+                        text={getCardReadingByCategory(drawnCards[1], readingField)}
+                        aspect={readingField}
+                      />
+                    </div>
+                  </div>
                 </div>
 
-                <div className="rounded-xl border border-[#BFE2E8] bg-[#F1FAFB] p-4">
-                  <p className="text-xs font-bold text-[#1E7C8B]">
-                    3. ช่วงอนาคต (แนวโน้มทิศทางและผลลัพธ์ที่จะคลี่คลาย) — ไพ่ใบที่ {drawnCards[2].id} “{drawnCards[2].thaiName}”
+                <div className="rounded-xl border border-[#BFE2E8] bg-[#F1FAFB] p-4 sm:p-5">
+                  <p className="mb-2.5 text-sm font-bold text-[#1E7C8B]">
+                    🌅 3. ช่วงอนาคต (แนวโน้มทิศทางและผลลัพธ์ที่จะคลี่คลาย) — ไพ่ใบที่{' '}
+                    {drawnCards[2].id} “{drawnCards[2].thaiName}”
                   </p>
-                  <p className="mt-1.5 whitespace-pre-line">
-                    แนวโน้มที่จะเกิดขึ้นต่อไปในเรื่อง{topicHeadingLabel} จะเคลื่อนไปสู่พลังงานของไพ่ “{drawnCards[2].thaiName}” ที่หมายถึง{' '}
-                    {drawnCards[2].cardMeaning} ซึ่งใน{activeCategoryMeta.label}บ่งชี้ว่า {getCardReadingByCategory(drawnCards[2], readingField)}
-                  </p>
+                  <div className="space-y-3">
+                    <FormattedOracleText
+                      text={drawnCards[2].cardMeaning}
+                      aspect="future"
+                      className="text-[#194E59]"
+                    />
+                    <div className="border-t border-[#D1ECF0] pt-2.5">
+                      <FormattedOracleText
+                        text={getCardReadingByCategory(drawnCards[2], readingField)}
+                        aspect={readingField}
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="rounded-xl border border-[#D5D1EF] bg-white p-4 sm:p-5">
-                  <p className="text-xs font-bold text-[#2E2563]">
-                    แนวทางปฏิบัติและข้อคิดรวมจากจิตเดิมแท้ สำหรับเรื่อง “{topicHeadingLabel}”
+                  <p className="mb-3 text-sm font-bold text-[#2E2563]">
+                    🧭 แนวทางปฏิบัติและข้อคิดรวมจากจิตเดิมแท้ สำหรับเรื่อง “{topicHeadingLabel}”
                   </p>
-                  <ul className="mt-2.5 space-y-2 text-sm leading-relaxed text-[#352C68]">
-                    <li>
-                      • <strong>ทบทวนบทเรียนจากอดีต ({drawnCards[0].thaiName}):</strong> {drawnCards[0].readings.advice}
-                    </li>
-                    <li>
-                      • <strong>รับมือและวางใจในปัจจุบัน ({drawnCards[1].thaiName}):</strong> {drawnCards[1].readings.advice}
-                    </li>
-                    <li>
-                      • <strong>เปิดรับทิศทางสู่อนาคต ({drawnCards[2].thaiName}):</strong> {drawnCards[2].readings.advice}
-                    </li>
-                  </ul>
+                  <div className="space-y-3.5">
+                    <div className="rounded-lg bg-[#FCF8FE] p-3.5">
+                      <p className="mb-1.5 text-xs font-bold text-[#A83BB6]">
+                        🕰️ ทบทวนบทเรียนจากอดีต ({drawnCards[0].thaiName}):
+                      </p>
+                      <FormattedOracleText
+                        text={drawnCards[0].readings.advice}
+                        aspect="advice"
+                        compact
+                        className="text-[#352C68]"
+                      />
+                    </div>
+                    <div className="rounded-lg bg-[#F6F8FF] p-3.5">
+                      <p className="mb-1.5 text-xs font-bold text-[#3948B3]">
+                        ✨ รับมือและวางใจในปัจจุบัน ({drawnCards[1].thaiName}):
+                      </p>
+                      <FormattedOracleText
+                        text={drawnCards[1].readings.advice}
+                        aspect="advice"
+                        compact
+                        className="text-[#352C68]"
+                      />
+                    </div>
+                    <div className="rounded-lg bg-[#F1FAFB] p-3.5">
+                      <p className="mb-1.5 text-xs font-bold text-[#1E7C8B]">
+                        🌅 เปิดรับทิศทางสู่อนาคต ({drawnCards[2].thaiName}):
+                      </p>
+                      <FormattedOracleText
+                        text={drawnCards[2].readings.advice}
+                        aspect="advice"
+                        compact
+                        className="text-[#352C68]"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {(onShareReading || onRequestReview) && (
@@ -848,6 +989,98 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
           )}
         </div>
       </div>
+
+      {/* Modal Popup: Specific Question Gating for Non-VIP Members in 3-Card Mode */}
+      {vipSpecificModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="three-vip-specific-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#140E30]/65 p-4 backdrop-blur-xs"
+          onClick={() => setVipSpecificModal(null)}
+        >
+          <div
+            className="relative w-full max-w-md rounded-2xl border border-[#D7C4F3] bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setVipSpecificModal(null)}
+              aria-label="ปิดหน้าต่าง"
+              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-lg text-[#6A6294] transition-colors hover:bg-[#F3EEFC] hover:text-[#1F1947]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="prism-dark-surface mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-[#FCE8A6] shadow-md">
+              <Crown className="h-7 w-7" />
+            </div>
+
+            <div className="mt-4 text-center">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-[#FDF3FF] px-3 py-1 text-xs font-bold text-[#9C27B0]">
+                <Lock className="h-3 w-3" />
+                <span>เฉพาะสมาชิก VIP ขึ้นไป</span>
+              </span>
+              <h3
+                id="three-vip-specific-title"
+                className="mt-2.5 text-lg font-bold text-[#1F1947]"
+              >
+                คำถามแบบเจาะจง สำหรับสมาชิก VIP ขึ้นไปค่ะ
+              </h3>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-[#E6DCF7] bg-[#FAF7FF] px-4 py-3 text-left">
+              <p className="text-xs font-bold text-[#A83BB6]">
+                หัวข้อเจาะจงที่คุณเลือก ({vipSpecificModal.categoryLabel}):
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-[#1F1947]">
+                ✨ “{vipSpecificModal.topicLabel}”
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#554D80]">
+                {vipSpecificModal.promptHint}
+              </p>
+            </div>
+
+            <div className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#3C3568]">
+              <p>
+                👑 การเลือกเจาะจงคำถามรายหัวข้อในโหมดเปิดไพ่ 3 ใบ สงวนสิทธิ์เฉพาะ{' '}
+                <strong className="text-[#1F1947]">
+                  สมาชิก VIP ขึ้นไป (เริ่มต้น 299 บ./เดือน)
+                </strong>{' '}
+                เพื่อรับสิทธิ์เปิดไพ่ 3 ใบเจาะลึกได้ไม่จำกัดคำถามค่ะ
+              </p>
+              <p className="rounded-xl border border-[#D4EBF0] bg-[#F2FAFB] px-3.5 py-2.5 text-xs leading-relaxed text-[#18525E]">
+                🃏 สมาชิกพื้นฐาน (99 บ./เดือน) และสมาชิกฟรี สามารถเปิดดูแบบ{' '}
+                <strong>ภาพรวมหมวด</strong> ได้ตามปกติ และโหมดเปิดไพ่ 1 ใบก็มีคำทำนายละเอียดครบทุกด้านอยู่แล้วค่ะ ✨
+              </p>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-2.5">
+              {onUpgradeClick && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVipSpecificModal(null);
+                    onUpgradeClick();
+                  }}
+                  className="prism-gradient-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-white"
+                >
+                  <Crown className="h-4 w-4 text-[#FCE8A6]" />
+                  <span>อัปเกรดสมาชิก VIP (299 บ./เดือน)</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setVipSpecificModal(null)}
+                className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-[#D6D0EE] bg-[#F8F6FE] px-4 text-xs font-semibold text-[#3C3568] transition-colors hover:bg-[#EFEBFB]"
+              >
+                เข้าใจแล้ว · ดูภาพรวมหมวดนี้ต่อ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };

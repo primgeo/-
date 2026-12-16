@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   BookOpenText,
   Briefcase,
   Coins,
@@ -15,6 +16,7 @@ import {
   RotateCcw,
   Share2,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
   DIVINATION_QUESTION_CATEGORIES,
@@ -22,6 +24,12 @@ import {
 } from '../data/divinationQuestions';
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
 import { MembershipTier, OracleCard } from '../types/jitdermtae';
+import {
+  FormattedMoodLines,
+  FormattedOracleText,
+  FormattedSymbolList,
+  ORACLE_ASPECT_EMOJI,
+} from '../utils/formatOracleReading';
 import { DeckPhase, FlippingOracleCard, OracleDeckStage } from './OracleDeckStage';
 
 interface SingleCardSectionProps {
@@ -40,6 +48,7 @@ interface SingleCardSectionProps {
   requiresGuestRegistration?: boolean;
   onPromptRegister?: (reason: string) => void;
   onUpgradeClick?: () => void;
+  onGoToThreeCards?: () => void;
   onRequestReview?: (readingType: string) => void;
   onShareReading?: (payload: {
     card: OracleCard;
@@ -57,14 +66,14 @@ export type SingleFocusTopic =
   | 'health'
   | 'advice';
 
-const FOCUS_TOPICS: Array<{ id: SingleFocusTopic; label: string }> = [
-  { id: 'overview', label: 'ภาพรวมทุกด้าน' },
-  { id: 'study', label: 'หมวดการเรียน' },
-  { id: 'work', label: 'หมวดการงาน' },
-  { id: 'finance', label: 'หมวดการเงิน' },
-  { id: 'love', label: 'หมวดความรัก' },
-  { id: 'health', label: 'หมวดสุขภาพ' },
-  { id: 'advice', label: 'คำแนะนำจากจิตเดิมแท้' },
+const FOCUS_TOPICS: Array<{ id: SingleFocusTopic; label: string; emoji: string }> = [
+  { id: 'overview', label: 'ภาพรวมทุกด้าน', emoji: '🔮' },
+  { id: 'study', label: 'หมวดการเรียน', emoji: '🎓' },
+  { id: 'work', label: 'หมวดการงาน', emoji: '💼' },
+  { id: 'finance', label: 'หมวดการเงิน', emoji: '💰' },
+  { id: 'love', label: 'หมวดความรัก', emoji: '💖' },
+  { id: 'health', label: 'หมวดสุขภาพ', emoji: '🌿' },
+  { id: 'advice', label: 'คำแนะนำจากจิตเดิมแท้', emoji: '🧭' },
 ];
 
 const EXTRA_CARD_POINTS_COST = 50;
@@ -93,16 +102,21 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
   requiresGuestRegistration = false,
   onPromptRegister,
   onUpgradeClick,
+  onGoToThreeCards,
   onRequestReview,
   onShareReading,
 }) => {
   const [shuffledIds, setShuffledIds] = useState<number[]>(() => shuffleIds(cards));
   const [deckPhase, setDeckPhase] = useState<DeckPhase>('idle');
   const [focusTopic, setFocusTopic] = useState<SingleFocusTopic>('overview');
-  const [selectedSubTopicId, setSelectedSubTopicId] = useState<string>('');
   const [pickedCardId, setPickedCardId] = useState<number | null>(null);
   const [unlockedExtraDraw, setUnlockedExtraDraw] = useState(false);
   const [quotaAlert, setQuotaAlert] = useState<string | null>(null);
+  const [vipSpecificModal, setVipSpecificModal] = useState<{
+    categoryLabel: string;
+    topicLabel: string;
+    promptHint: string;
+  } | null>(null);
   const shuffleIntervalRef = useRef<number | null>(null);
 
   const isVip =
@@ -232,21 +246,10 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
     focusTopic === 'overview'
       ? null
       : DIVINATION_QUESTION_CATEGORIES.find((c) => c.id === focusTopic) ?? null;
-  const activeSubTopic =
-    activeCategoryDef?.subTopics.find((st) => st.id === selectedSubTopicId) ?? null;
 
-  const baseFocusLabel =
-    FOCUS_TOPICS.find((t) => t.id === focusTopic)?.label ?? 'ภาพรวมทุกด้าน';
-  const activeFocusLabel = activeSubTopic
-    ? `${baseFocusLabel} · ${activeSubTopic.label}`
-    : baseFocusLabel;
-
-  const getFocusedReadingText = (card: OracleCard): string => {
-    if (focusTopic === 'overview') {
-      return `${card.cardMeaning}\n\nด้านการงาน / การเรียน: ${card.readings.work}\nด้านการเงิน: ${card.readings.finance}\nด้านความรัก: ${card.readings.love}\nด้านสุขภาพ: ${card.readings.health}`;
-    }
-    return getCardReadingByCategory(card, focusTopic);
-  };
+  const activeTopicDef =
+    FOCUS_TOPICS.find((t) => t.id === focusTopic) ?? FOCUS_TOPICS[0];
+  const activeFocusLabel = activeTopicDef.label;
 
   return (
     <section
@@ -257,14 +260,14 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
             <p className="text-sm font-semibold text-[#A83BB6]">
-              สำรับไพ่ปรัชญาและจิตวิทยา · ฐานข้อมูลเฉพาะไพ่ 99 ใบ (ใบที่ 1–99)
+              🃏 สำรับไพ่ปรัชญาและจิตวิทยา · ฐานข้อมูลเฉพาะไพ่ 99 ใบ (ใบที่ 1–99)
             </p>
             <h2 className="mt-2 text-2xl font-bold text-[#1F1947] sm:text-3xl">
               ดวงไพ่จิตเดิมแท้ 99 ใบ — แบบ 1 ใบ
             </h2>
-            <p className="mt-2 text-base text-[#4B4376]">
-              เลือกหมวดที่ต้องการถาม จากนั้นกด “สับไพ่” ให้ไพ่สลับซ้าย–ขวา แล้วกด “หยุด” เพื่อคลี่ไพ่ครบ 99 ใบ
-              (11 แถว แถวละ 9 ใบ) และเลือกหยิบ 1 ใบเพื่อพลิกอ่านคำทำนายฉบับเต็ม
+            <p className="mt-2 text-base leading-relaxed text-[#4B4376]">
+              เลือกหมวดหลักที่ต้องการถาม จากนั้นกด “สับไพ่” ให้ไพ่สลับซ้าย–ขวา แล้วกด “หยุด” เพื่อคลี่ไพ่ครบ 99 ใบ
+              (11 แถว แถวละ 9 ใบ) และเลือกหยิบ 1 ใบเพื่อพลิกอ่านคำทำนายละเอียดครบทุกด้านค่ะ
             </p>
           </div>
 
@@ -280,10 +283,10 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
           )}
         </div>
 
-        {/* Focus Category Selector for 1-Card Reading */}
+        {/* Focus Main Category Selector for 1-Card Reading */}
         <div className="mt-6 rounded-2xl border border-[#DDD9F2] bg-[#F8F6FE] p-4 sm:p-5">
-          <p className="text-xs font-semibold text-[#3948B3]">
-            เลือกหมวดคำถามที่ต้องการ (สามารถสลับดูได้ทั้งก่อนและหลังเปิดไพ่):
+          <p className="text-sm font-bold text-[#3948B3]">
+            ✨ เลือกหมวดหลักที่ต้องการเปิดไพ่ (สามารถสลับดูได้ทั้งก่อนและหลังเปิดไพ่):
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {FOCUS_TOPICS.map((topic) => {
@@ -292,61 +295,71 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                 <button
                   key={topic.id}
                   type="button"
-                  onClick={() => {
-                    setFocusTopic(topic.id);
-                    setSelectedSubTopicId('');
-                  }}
-                  className={`inline-flex h-9 items-center rounded-xl border px-3.5 text-xs font-semibold transition-all duration-150 whitespace-nowrap ${
+                  onClick={() => setFocusTopic(topic.id)}
+                  className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3.5 text-sm font-semibold transition-all duration-150 whitespace-nowrap ${
                     active
                       ? 'prism-gradient-btn border-transparent text-white shadow-xs'
                       : 'border-[#DCD7F2] bg-white text-[#352C68] hover:border-[#2E98A6] hover:bg-[#EEF9FA]'
                   }`}
                 >
-                  {topic.label}
+                  <span aria-hidden="true">{topic.emoji}</span>
+                  <span>{topic.label}</span>
                 </button>
               );
             })}
           </div>
 
+          {focusTopic === 'overview' && (
+            <p className="mt-3.5 rounded-xl border border-[#E4DFF5] bg-white/80 px-3.5 py-2.5 text-xs leading-relaxed text-[#554D80]">
+              💡 โหมดเปิดไพ่ 1 ใบให้คำทำนายละเอียดครบทุกด้านอยู่แล้วค่ะ · แอปของเรายังมี{' '}
+              <strong className="text-[#A83BB6]">คำถามแบบเจาะจงรายหัวข้อ</strong>{' '}
+              (เฉพาะโหมดเปิดไพ่ 3 ใบ สำหรับสมาชิก VIP ขึ้นไป) กดเลือกหมวดหลักด้านบนเพื่อดูตัวอย่างหัวข้อเจาะจงได้ค่ะ
+            </p>
+          )}
+
+          {/* Specific Sub-Topics Preview (Visible to showcase capability, strictly locked to 3-Card VIP Mode) */}
           {activeCategoryDef && (
-            <div className="mt-4 border-t border-[#E4DFF5] pt-3.5">
+            <div className="mt-4 border-t border-[#E4DFF5] pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-[#A83BB6]">
-                  เจาะจงคำถามใน{activeCategoryDef.label} ({activeCategoryDef.subTopics.length} หัวข้อ):
+                <p className="inline-flex items-center gap-1.5 text-xs font-bold text-[#A83BB6]">
+                  <Lock className="h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    คำถามแบบเจาะจงใน{activeCategoryDef.label} ({activeCategoryDef.subTopics.length} หัวข้อ)
+                  </span>
                 </p>
-                {activeSubTopic && (
-                  <p className="text-[11px] text-[#4B4376]">{activeSubTopic.promptHint}</p>
-                )}
+                <span className="inline-flex items-center gap-1 rounded-lg border border-[#E6C7F5] bg-[#FDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#8E24AA]">
+                  <Crown className="h-3 w-3 text-[#D97706]" />
+                  <span>เฉพาะเปิดไพ่ 3 ใบ · สมาชิก VIP ขึ้นไป</span>
+                </span>
               </div>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => setSelectedSubTopicId('')}
-                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    !selectedSubTopicId
-                      ? 'border-[#3948B3] bg-[#3948B3] text-white'
-                      : 'border-[#DDD7F2] bg-white text-[#473866] hover:border-[#2E98A6] hover:bg-[#EEF9FA]'
-                  }`}
-                >
-                  ภาพรวม{activeCategoryDef.label}
-                </button>
-                {activeCategoryDef.subTopics.map((st) => {
-                  const isSelected = selectedSubTopicId === st.id;
-                  return (
-                    <button
-                      key={st.id}
-                      type="button"
-                      onClick={() => setSelectedSubTopicId(st.id)}
-                      className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                        isSelected
-                          ? 'border-[#5846B4] bg-[#5846B4] text-white'
-                          : 'border-[#DDD7F2] bg-white text-[#352C68] hover:border-[#2E98A6] hover:bg-[#EEF9FA]'
-                      }`}
-                    >
-                      {st.label}
-                    </button>
-                  );
-                })}
+              <p className="mt-1.5 text-xs leading-relaxed text-[#554D80]">
+                โหมดเปิดไพ่ 1 ใบ เลือกดูแบบหมวดหลักได้ทันที (คำทำนายครบละเอียดทุกด้านอยู่แล้วค่ะ) ·
+                หัวข้อเจาะจงด้านล่างสงวนสิทธิ์เฉพาะโหมดเปิดไพ่ 3 ใบสำหรับสมาชิก VIP ขึ้นไป
+              </p>
+
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-[#3948B3] bg-[#3948B3] px-3 py-1.5 text-xs font-semibold text-white">
+                  <span aria-hidden="true">{activeTopicDef.emoji}</span>
+                  <span>ภาพรวม{activeCategoryDef.label} (กำลังเลือก)</span>
+                </span>
+
+                {activeCategoryDef.subTopics.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() =>
+                      setVipSpecificModal({
+                        categoryLabel: activeCategoryDef.label,
+                        topicLabel: st.label,
+                        promptHint: st.promptHint,
+                      })
+                    }
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-[#D1BFE8] bg-white/90 px-3 py-1.5 text-xs font-medium text-[#5A4D82] transition-colors hover:border-[#A83BB6] hover:bg-[#FAF2FE] hover:text-[#7E2296]"
+                  >
+                    <Lock className="h-3 w-3 shrink-0 text-[#A83BB6]" />
+                    <span>{st.label}</span>
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -357,7 +370,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
           <div>
             {isVip ? (
               <span className="font-semibold text-[#186A76]">
-                สิทธิ์สมาชิก VIP: เปิดไพ่จิตเดิมแท้ 1 ใบได้ไม่จำกัดครั้งต่อวัน
+                👑 สิทธิ์สมาชิก VIP: เปิดไพ่จิตเดิมแท้ 1 ใบได้ไม่จำกัดครั้งต่อวัน
               </span>
             ) : blockedByTrialEnd ? (
               <span className="font-semibold text-[#92400E]">
@@ -365,7 +378,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
               </span>
             ) : unlockedExtraDraw ? (
               <span className="font-semibold text-[#186A76]">
-                แลก {EXTRA_CARD_POINTS_COST} แต้มสำเร็จ! สามารถสับและเลือกหยิบไพ่เพิ่มได้ 1 ใบด้านล่างค่ะ
+                ✨ แลก {EXTRA_CARD_POINTS_COST} แต้มสำเร็จ! สามารถสับและเลือกหยิบไพ่เพิ่มได้ 1 ใบด้านล่างค่ะ
               </span>
             ) : membershipTierId === 'basic' ? (
               <span>
@@ -494,7 +507,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
               maxPick={1}
               selectedCardIds={pickedCardId ? [pickedCardId] : []}
               customCardBackUrl={customCardBackUrl}
-              promptLabel={`โหมดเปิดไพ่ 1 ใบ · หัวข้อที่เน้น: ${activeFocusLabel}`}
+              promptLabel={`โหมดเปิดไพ่ 1 ใบ · หมวดที่เลือก: ${activeFocusLabel}`}
               onStartShuffle={handleStartShuffle}
               onStopShuffle={handleStopShuffle}
               onPickCard={handlePickCard}
@@ -503,9 +516,9 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
           </div>
         )}
 
-        {/* Revealed Single Card Reading with 3D Flip + Full Content + Clear Category Summary */}
+        {/* Revealed Single Card Reading with 3D Flip + Beautiful Formatted Content & Matching Emojis */}
         {pickedCard && (
-          <div className="mt-8 rounded-2xl border border-[#D4D0EE] bg-gradient-to-b from-[#FAF8FE] to-[#F2FAFB] p-6 sm:p-8">
+          <div className="mt-8 rounded-2xl border border-[#D4D0EE] bg-gradient-to-b from-[#FAF8FE] to-[#F2FAFB] p-5 sm:p-8">
             <div className="grid items-start gap-8 lg:grid-cols-12">
               <div className="flex flex-col items-center lg:col-span-4">
                 <FlippingOracleCard
@@ -516,9 +529,9 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                 />
                 <div className="mt-4 text-center">
                   <p className="text-xs font-semibold text-[#A83BB6] tabular-nums">
-                    ไพ่จิตเดิมแท้ใบที่ {pickedCard.id} จาก 99 ใบ
+                    🃏 ไพ่จิตเดิมแท้ใบที่ {pickedCard.id} จาก 99 ใบ
                   </p>
-                  <h3 className="mt-1 text-xl font-bold text-[#1F1947]">
+                  <h3 className="mt-1 text-2xl font-bold text-[#1F1947]">
                     {pickedCard.thaiName}
                   </h3>
                   <p className="font-serif-en text-sm font-medium text-[#4B4376]">
@@ -530,133 +543,191 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
               <div className="space-y-6 lg:col-span-8">
                 {/* Comprehensive Easy-to-Understand Summary for Selected Category */}
                 <div className="rounded-2xl border border-[#BFE2E8] bg-gradient-to-br from-[#FBF6FE] via-white to-[#ECF9FB] p-5 shadow-2xs sm:p-6">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#2E2563]">
-                    <BookOpenText className="h-4 w-4 text-[#248999]" />
-                    <h4>สรุปคำทำนายฉบับเข้าใจง่าย · {activeFocusLabel}</h4>
+                  <div className="flex items-center gap-2 text-base font-bold text-[#2E2563]">
+                    <BookOpenText className="h-5 w-5 shrink-0 text-[#248999]" />
+                    <h4>
+                      {activeTopicDef.emoji} สรุปคำทำนายฉบับเข้าใจง่าย · {activeFocusLabel}
+                    </h4>
                   </div>
-                  <div className="mt-3 space-y-3 text-sm leading-relaxed text-[#2A2352]">
-                    <p>
-                      ไพ่จิตเดิมแท้ที่คุณหยิบได้คือ <strong>ใบที่ {pickedCard.id} “{pickedCard.thaiName}” ({pickedCard.englishName})</strong>{' '}
-                      ซึ่งสะท้อนพลังงานและอารมณ์หลักของสถานการณ์นี้ว่า{' '}
-                      <span className="whitespace-pre-line">{pickedCard.mood}</span>
-                    </p>
-                    <p className="whitespace-pre-line">
-                      <strong>เจาะลึกใน{activeFocusLabel}:</strong> {getFocusedReadingText(pickedCard)}
-                    </p>
-                    {focusTopic !== 'advice' && (
-                      <p className="rounded-xl border border-[#D4EBF0] bg-[#F2FAFB] px-4 py-3 text-sm leading-relaxed text-[#1A505C]">
-                        <strong>แนวทางที่จิตเดิมแท้แนะนำให้คุณนำไปปรับใช้:</strong> {pickedCard.readings.advice}
+
+                  <div className="mt-4 space-y-4">
+                    <div className="rounded-xl border border-[#EAE4F8] bg-white/90 p-4">
+                      <p className="text-[15px] leading-[1.85] text-[#2A2352]">
+                        🔮 ไพ่จิตเดิมแท้ที่คุณหยิบได้คือ{' '}
+                        <strong className="text-[#1F1947]">
+                          ใบที่ {pickedCard.id} “{pickedCard.thaiName}” ({pickedCard.englishName})
+                        </strong>{' '}
+                        สะท้อนพลังงานและอารมณ์หลักของสถานการณ์นี้ว่า:
                       </p>
+                      <div className="mt-2.5 border-l-3 border-[#C7A6EC] pl-3.5">
+                        <FormattedMoodLines mood={pickedCard.mood} />
+                      </div>
+                    </div>
+
+                    {focusTopic === 'overview' ? (
+                      <div className="space-y-3.5">
+                        <div className="rounded-xl border border-[#E5E2F5] bg-white p-4">
+                          <p className="mb-2 text-sm font-bold text-[#3948B3]">
+                            {ORACLE_ASPECT_EMOJI.meaning} แก่นความหมายสำคัญของหน้าไพ่
+                          </p>
+                          <FormattedOracleText text={pickedCard.cardMeaning} aspect="meaning" />
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl border border-[#DCE0F7] bg-white p-4">
+                        <p className="mb-2.5 text-sm font-bold text-[#3948B3]">
+                          {activeTopicDef.emoji} คำทำนายเน้นด้าน{activeFocusLabel}
+                        </p>
+                        <FormattedOracleText
+                          text={getCardReadingByCategory(pickedCard, focusTopic)}
+                          aspect={focusTopic}
+                        />
+                      </div>
+                    )}
+
+                    {focusTopic !== 'advice' && (
+                      <div className="rounded-xl border border-[#BEE3EA] bg-[#EEF9FB] p-4 sm:p-5">
+                        <p className="mb-2 text-sm font-bold text-[#145866]">
+                          🧭 แนวทางที่จิตเดิมแท้แนะนำให้คุณนำไปปรับใช้
+                        </p>
+                        <FormattedOracleText
+                          text={pickedCard.readings.advice}
+                          aspect="advice"
+                          className="text-[#184B56]"
+                        />
+                      </div>
                     )}
                   </div>
                 </div>
 
-                {/* Full Original Card Meaning, Mood & Symbolism (Un-abridged) */}
-                <div className="rounded-xl border border-[#DCD7F2] bg-white p-5 sm:p-6">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <p className="text-xs font-semibold text-[#A83BB6]">อารมณ์ของภาพ</p>
-                      <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-[#1F1947]">
-                        {pickedCard.mood}
+                {/* Full Original Card Meaning, Mood & Symbolism (Un-abridged & Airy) */}
+                <div className="rounded-2xl border border-[#DCD7F2] bg-white p-5 sm:p-6">
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="rounded-xl border border-[#F1E6F9] bg-[#FDF9FF] p-4">
+                      <p className="mb-2 text-sm font-bold text-[#A83BB6]">
+                        🌙 อารมณ์ของภาพ
                       </p>
+                      <FormattedMoodLines mood={pickedCard.mood} />
                     </div>
-                    <div>
-                      <p className="text-xs font-semibold text-[#3948B3]">ความหมายหลักของหน้าไพ่</p>
-                      <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-[#1F1947]">
-                        {pickedCard.cardMeaning}
+                    <div className="rounded-xl border border-[#E4E8FA] bg-[#F8F9FF] p-4">
+                      <p className="mb-2 text-sm font-bold text-[#3948B3]">
+                        🃏 ความหมายหลักของหน้าไพ่
                       </p>
+                      <FormattedOracleText text={pickedCard.cardMeaning} aspect="meaning" />
                     </div>
                   </div>
-                  <div className="mt-4 border-t border-[#ECE9F8] pt-4">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-[#248999]">
-                      {showIcons && <Eye className="h-3.5 w-3.5" />}
-                      <span>รายละเอียดสัญลักษณ์บนหน้าไพ่</span>
+                  <div className="mt-5 border-t border-[#ECE9F8] pt-5">
+                    <div className="mb-3 flex items-center gap-2 text-sm font-bold text-[#248999]">
+                      {showIcons && <Eye className="h-4 w-4" />}
+                      <span>🔍 รายละเอียดสัญลักษณ์บนหน้าไพ่</span>
                     </div>
-                    <p className="mt-1 whitespace-pre-line text-sm leading-relaxed text-[#3F376A]">
-                      {pickedCard.visualDescription}
-                    </p>
+                    <FormattedSymbolList visualDescription={pickedCard.visualDescription} />
                   </div>
                 </div>
 
-                {/* Full Aspect Readings + Advice */}
+                {/* Full Aspect Readings + Advice (Scannable & Richly Spaced) */}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div
-                    className={`rounded-xl border bg-white p-5 ${
+                    className={`rounded-2xl border bg-white p-5 ${
                       focusTopic === 'work' || focusTopic === 'study'
-                        ? 'border-[#3948B3] ring-1 ring-[#3948B3]/25'
+                        ? 'border-[#3948B3] ring-2 ring-[#3948B3]/20'
                         : 'border-[#DCD7F2]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#2A225A]">
+                    <div className="mb-3 flex items-center gap-2 text-base font-bold text-[#2A225A]">
                       {showIcons &&
                         (focusTopic === 'study' ? (
                           <GraduationCap className="h-4 w-4 text-[#3948B3]" />
                         ) : (
                           <Briefcase className="h-4 w-4 text-[#3948B3]" />
                         ))}
-                      <h4>{focusTopic === 'study' ? 'การเรียน / การศึกษา' : 'การงาน / การเรียน'}</h4>
+                      <h4>
+                        {focusTopic === 'study'
+                          ? '🎓 การเรียน / การศึกษา'
+                          : '💼 การงาน / การเรียน'}
+                      </h4>
                     </div>
-                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#3F376A]">
-                      {focusTopic === 'study'
-                        ? getCardReadingByCategory(pickedCard, 'study')
-                        : pickedCard.readings.work}
-                    </p>
+                    <FormattedOracleText
+                      text={
+                        focusTopic === 'study'
+                          ? getCardReadingByCategory(pickedCard, 'study')
+                          : pickedCard.readings.work
+                      }
+                      aspect={focusTopic === 'study' ? 'study' : 'work'}
+                      className="text-[#352E60]"
+                    />
                   </div>
 
                   <div
-                    className={`rounded-xl border bg-white p-5 ${
-                      focusTopic === 'finance' ? 'border-[#2E98A6] ring-1 ring-[#2E98A6]/25' : 'border-[#DCD7F2]'
+                    className={`rounded-2xl border bg-white p-5 ${
+                      focusTopic === 'finance'
+                        ? 'border-[#2E98A6] ring-2 ring-[#2E98A6]/20'
+                        : 'border-[#DCD7F2]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#2A225A]">
+                    <div className="mb-3 flex items-center gap-2 text-base font-bold text-[#2A225A]">
                       {showIcons && <Coins className="h-4 w-4 text-[#248999]" />}
-                      <h4>การเงิน</h4>
+                      <h4>💰 การเงิน</h4>
                     </div>
-                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#3F376A]">
-                      {pickedCard.readings.finance}
-                    </p>
+                    <FormattedOracleText
+                      text={pickedCard.readings.finance}
+                      aspect="finance"
+                      className="text-[#352E60]"
+                    />
                   </div>
 
                   <div
-                    className={`rounded-xl border bg-white p-5 ${
-                      focusTopic === 'love' ? 'border-[#A83BB6] ring-1 ring-[#A83BB6]/25' : 'border-[#DCD7F2]'
+                    className={`rounded-2xl border bg-white p-5 ${
+                      focusTopic === 'love'
+                        ? 'border-[#A83BB6] ring-2 ring-[#A83BB6]/20'
+                        : 'border-[#DCD7F2]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#2A225A]">
+                    <div className="mb-3 flex items-center gap-2 text-base font-bold text-[#2A225A]">
                       {showIcons && <Heart className="h-4 w-4 text-[#A83BB6]" />}
-                      <h4>ความรัก</h4>
+                      <h4>💖 ความรัก</h4>
                     </div>
-                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#3F376A]">
-                      {pickedCard.readings.love}
-                    </p>
+                    <FormattedOracleText
+                      text={pickedCard.readings.love}
+                      aspect="love"
+                      className="text-[#352E60]"
+                    />
                   </div>
 
                   <div
-                    className={`rounded-xl border bg-white p-5 ${
-                      focusTopic === 'health' ? 'border-[#2E98A6] ring-1 ring-[#2E98A6]/25' : 'border-[#DCD7F2]'
+                    className={`rounded-2xl border bg-white p-5 ${
+                      focusTopic === 'health'
+                        ? 'border-[#2E98A6] ring-2 ring-[#2E98A6]/20'
+                        : 'border-[#DCD7F2]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#2A225A]">
+                    <div className="mb-3 flex items-center gap-2 text-base font-bold text-[#2A225A]">
                       {showIcons && <HeartPulse className="h-4 w-4 text-[#248999]" />}
-                      <h4>สุขภาพ</h4>
+                      <h4>🌿 สุขภาพ</h4>
                     </div>
-                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#3F376A]">
-                      {pickedCard.readings.health}
-                    </p>
+                    <FormattedOracleText
+                      text={pickedCard.readings.health}
+                      aspect="health"
+                      className="text-[#352E60]"
+                    />
                   </div>
 
                   <div
-                    className={`rounded-xl border bg-[#F6F5FD] p-5 sm:col-span-2 ${
-                      focusTopic === 'advice' ? 'border-[#5846B4] ring-1 ring-[#5846B4]/25' : 'border-[#CFC9EC]'
+                    className={`rounded-2xl border bg-[#F6F5FD] p-5 sm:col-span-2 ${
+                      focusTopic === 'advice'
+                        ? 'border-[#5846B4] ring-2 ring-[#5846B4]/20'
+                        : 'border-[#CFC9EC]'
                     }`}
                   >
-                    <div className="flex items-center gap-2 text-sm font-semibold text-[#2A225A]">
+                    <div className="mb-3 flex items-center gap-2 text-base font-bold text-[#2A225A]">
                       {showIcons && <Compass className="h-4 w-4 text-[#5846B4]" />}
-                      <h4>คำแนะนำจากจิตเดิมแท้</h4>
+                      <h4>🧭 คำแนะนำจากจิตเดิมแท้</h4>
                     </div>
-                    <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[#2F285B]">
-                      {pickedCard.readings.advice}
-                    </p>
+                    <FormattedOracleText
+                      text={pickedCard.readings.advice}
+                      aspect="advice"
+                      className="text-[#2B2457]"
+                    />
                   </div>
                 </div>
 
@@ -732,6 +803,125 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
           </div>
         )}
       </div>
+
+      {/* Modal Popup: Specific Question Gating (Exclusive to 3-Card Mode & VIP+) */}
+      {vipSpecificModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="single-vip-specific-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#140E30]/65 p-4 backdrop-blur-xs"
+          onClick={() => setVipSpecificModal(null)}
+        >
+          <div
+            className="relative w-full max-w-md rounded-2xl border border-[#D7C4F3] bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setVipSpecificModal(null)}
+              aria-label="ปิดหน้าต่าง"
+              className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-lg text-[#6A6294] transition-colors hover:bg-[#F3EEFC] hover:text-[#1F1947]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="prism-dark-surface mx-auto flex h-14 w-14 items-center justify-center rounded-2xl text-[#FCE8A6] shadow-md">
+              <Crown className="h-7 w-7" />
+            </div>
+
+            <div className="mt-4 text-center">
+              <span className="inline-flex items-center gap-1 rounded-lg bg-[#FDF3FF] px-3 py-1 text-xs font-bold text-[#9C27B0]">
+                <Lock className="h-3 w-3" />
+                <span>เฉพาะเปิดไพ่ 3 ใบ · สมาชิก VIP ขึ้นไป</span>
+              </span>
+              <h3
+                id="single-vip-specific-title"
+                className="mt-2.5 text-lg font-bold text-[#1F1947]"
+              >
+                {isVip
+                  ? 'คำถามแบบเจาะจง อยู่ในโหมดเปิดไพ่ 3 ใบค่ะ'
+                  : 'คำถามแบบเจาะจง สำหรับสมาชิก VIP ขึ้นไปค่ะ'}
+              </h3>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-[#E6DCF7] bg-[#FAF7FF] px-4 py-3 text-left">
+              <p className="text-xs font-bold text-[#A83BB6]">
+                หัวข้อเจาะจงที่คุณสนใจ ({vipSpecificModal.categoryLabel}):
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-[#1F1947]">
+                ✨ “{vipSpecificModal.topicLabel}”
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#554D80]">
+                {vipSpecificModal.promptHint}
+              </p>
+            </div>
+
+            {isVip ? (
+              <div className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#3C3568]">
+                <p>
+                  👑 สิทธิ์สมาชิก VIP ของคุณเปิดใช้งานแล้ว สามารถเจาะจงคำถามรายหัวข้อได้ไม่จำกัดใน{' '}
+                  <strong className="text-[#1F1947]">โหมดเปิดไพ่ 3 ใบ (อดีต · ปัจจุบัน · อนาคต)</strong> ค่ะ
+                </p>
+                <p className="text-xs text-[#554D80]">
+                  🃏 ส่วนโหมดเปิดไพ่ 1 ใบนี้จะเน้นคำทำนายละเอียดครบทุกด้านของหมวดหลักอยู่แล้วค่ะ
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#3C3568]">
+                <p>
+                  👑 การเลือกคำถามแบบเจาะจงรายหัวข้อ สงวนสิทธิ์เฉพาะ{' '}
+                  <strong className="text-[#1F1947]">
+                    โหมดเปิดไพ่ 3 ใบ สำหรับสมาชิก VIP ขึ้นไป (เริ่มต้น 299 บ./เดือน)
+                  </strong>{' '}
+                  เท่านั้นค่ะ
+                </p>
+                <p className="rounded-xl border border-[#D4EBF0] bg-[#F2FAFB] px-3.5 py-2.5 text-xs leading-relaxed text-[#18525E]">
+                  🃏 สำหรับ <strong>โหมดเปิดไพ่ 1 ใบ</strong> คำทำนายของเรามีความละเอียดครบทุกด้าน (ความหมายหน้าไพ่ · สัญลักษณ์ · การงาน · การเงิน · ความรัก · สุขภาพ และคำแนะนำ) อยู่แล้วค่ะ ✨
+                </p>
+              </div>
+            )}
+
+            <div className="mt-5 flex flex-col gap-2.5">
+              {isVip && onGoToThreeCards ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setVipSpecificModal(null);
+                    onGoToThreeCards();
+                  }}
+                  className="prism-gradient-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-white"
+                >
+                  <span>ไปโหมดเปิดไพ่ 3 ใบแบบเจาะจงเลย</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              ) : (
+                onUpgradeClick && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVipSpecificModal(null);
+                      onUpgradeClick();
+                    }}
+                    className="prism-gradient-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-white"
+                  >
+                    <Crown className="h-4 w-4 text-[#FCE8A6]" />
+                    <span>อัปเกรดสมาชิก VIP (299 บ./เดือน)</span>
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                onClick={() => setVipSpecificModal(null)}
+                className="inline-flex h-10 w-full items-center justify-center rounded-xl border border-[#D6D0EE] bg-[#F8F6FE] px-4 text-xs font-semibold text-[#3C3568] transition-colors hover:bg-[#EFEBFB]"
+              >
+                เข้าใจแล้ว · เปิดไพ่ 1 ใบต่อ
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };
