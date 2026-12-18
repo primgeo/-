@@ -1,26 +1,40 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
   Award,
+  Bell,
   BookMarked,
   BookOpen,
+  CalendarDays,
   CalendarHeart,
+  Clock,
+  Compass,
   Crown,
   GraduationCap,
   HeartHandshake,
   Layers,
   LayoutGrid,
+  Megaphone,
   MessageSquareHeart,
+  Palette,
   ScrollText,
   Sparkles,
   Store,
+  Sun,
   Wand2,
 } from 'lucide-react';
+import {
+  getBangkokTodayDateKey,
+  getDailyAuspiciousInfo,
+  getUpcomingSacredAlerts,
+} from '../data/dailyAuspiciousEngine';
+import { TeacherAnnouncement } from '../types/jitdermtae';
 
 export type AppZoneId = 'home' | 'divination' | 'coaching' | 'membership' | 'knowledge';
 
 export type AppSubTabId =
+  | 'daily-auspicious'
   | 'wheel'
   | 'single-card'
   | 'three-cards'
@@ -66,7 +80,7 @@ export const APP_ZONES: ZoneDefinition[] = [
     numberLabel: 'โซนที่ 1',
     title: 'ดูดวง & พยากรณ์',
     shortTitle: 'ดูดวง',
-    tagline: 'เขย่าเซียมซีเลขศาสตร์ 0–99,00 ไพ่จิตเดิมแท้ 1–3 ใบ และจองดูดวงส่วนตัว 1 ต่อ 1 กับอาจารย์',
+    tagline: 'พลังมงคลประจำวัน ปฏิทิน 100 ปี เซียมซีเลขศาสตร์ ไพ่จิตเดิมแท้ 1–3 ใบ และดูดวงส่วนตัว',
     defaultSubTab: 'wheel',
     headerGradient: 'from-[#4C1D95] via-[#6D28D9] to-[#3730A3]',
     cardBorder: 'border-[#B9A4EC]',
@@ -77,17 +91,24 @@ export const APP_ZONES: ZoneDefinition[] = [
     icon: Sparkles,
     subItems: [
       {
+        id: 'daily-auspicious',
+        label: 'พลังมงคลวันนี้ & ปฏิทิน 100 ปี',
+        shortLabel: 'มงคลวันนี้',
+        subtitle: 'ฟรีทุกวัน · สี ทิศ ฤกษ์ยาม ขอพร & เรื่องเด่น',
+        icon: Sun,
+      },
+      {
         id: 'wheel',
         label: 'เซียมซีเลขศาสตร์ 0–99,00',
         shortLabel: 'เขย่าเซียมซีฟรี',
-        subtitle: 'เขย่าฟรี 2 ครั้ง · เลือก 1 ใน 3 ไม้เซียมซีประจำวัน',
+        subtitle: 'เขย่าฟรีวันละ 3 ครั้ง (7 วัน) · เลือก 1 ใน 3 ไม้เซียมซี',
         icon: Sparkles,
       },
       {
         id: 'single-card',
         label: 'ไพ่จิตเดิมแท้ 1 ใบ',
         shortLabel: 'ไพ่ 1 ใบ',
-        subtitle: 'ทดลองฟรี 1 ใบ · สับไพ่ครบ 99 ใบ',
+        subtitle: 'ฟรีวันละ 1 ใบ (7 วัน) · สับไพ่ครบ 99 ใบ',
         icon: Layers,
       },
       {
@@ -149,7 +170,7 @@ export const APP_ZONES: ZoneDefinition[] = [
     numberLabel: 'โซนที่ 3',
     title: 'สมาชิก กติกา & แต้มสะสม',
     shortTitle: 'สมาชิก & กติกา',
-    tagline: 'กติกาสิทธิ์สมาชิกทั้ง 5 ระดับ เช็คอินสะสมแต้ม แชร์รับค่าแนะนำ 10% และรีวิว',
+    tagline: 'กติกาสิทธิ์สมาชิกทั้ง 4 ระดับ เช็คอินสะสมแต้ม แชร์รับค่าแนะนำ 10% และรีวิว',
     defaultSubTab: 'missions',
     headerGradient: 'from-[#92400E] via-[#C27803] to-[#B45309]',
     cardBorder: 'border-[#E6C56A]',
@@ -163,14 +184,14 @@ export const APP_ZONES: ZoneDefinition[] = [
         id: 'missions',
         label: 'กติกา & ภารกิจสะสมแต้ม',
         shortLabel: 'กติกา & แต้ม',
-        subtitle: 'เช็คอินรายวัน · เปรียบเทียบสิทธิ์ 5 ระดับ',
+        subtitle: 'เช็คอินรายวัน · เปรียบเทียบสิทธิ์ 4 ระดับ',
         icon: ScrollText,
       },
       {
         id: 'membership',
-        label: 'สมัคร / อัปเกรดสมาชิก VIP',
+        label: 'สมัคร / อัปเกรดสมาชิก',
         shortLabel: 'สมัครสมาชิก',
-        subtitle: 'ฟรี · 99 · 299 · 2,999 · 9,999 + ค่าแนะนำ 10%',
+        subtitle: 'ฟรี · 99 · 999 · 6,999 + ค่าแนะนำ 10%',
         icon: Crown,
       },
       {
@@ -230,6 +251,8 @@ export function resolveSectionTarget(sectionId: string): {
   switch (sectionId) {
     case 'home':
       return { zone: 'home', subTab: null, anchorId: 'home' };
+    case 'daily-auspicious':
+      return { zone: 'divination', subTab: 'daily-auspicious', anchorId: 'daily-auspicious' };
     case 'zone-divination':
     case 'wheel':
       return { zone: 'divination', subTab: 'wheel', anchorId: 'wheel' };
@@ -285,13 +308,24 @@ interface HomeZoneSelectorHubProps {
     membership: boolean;
     reviews: boolean;
   };
+  latestAnnouncement?: TeacherAnnouncement | null;
+  onOpenDailyPopup?: () => void;
   onSelectTarget: (sectionId: string) => void;
 }
 
 export const HomeZoneSelectorHub: React.FC<HomeZoneSelectorHubProps> = ({
   visibleSections,
+  latestAnnouncement = null,
+  onOpenDailyPopup,
   onSelectTarget,
 }) => {
+  const todayKey = useMemo(() => getBangkokTodayDateKey(), []);
+  const todayInfo = useMemo(() => getDailyAuspiciousInfo(todayKey), [todayKey]);
+  const nearestSacredAlert = useMemo(() => {
+    const list = getUpcomingSacredAlerts(todayKey, 7);
+    return list[0] ?? null;
+  }, [todayKey]);
+
   const isSubItemVisible = (id: AppSubTabId): boolean => {
     if (id === 'wheel') return visibleSections.wheel;
     if (id === 'single-card') return visibleSections.singleCard;
@@ -305,12 +339,150 @@ export const HomeZoneSelectorHub: React.FC<HomeZoneSelectorHubProps> = ({
     return true;
   };
 
+  const spotlightSwatches = [
+    ...todayInfo.colors.work.slice(0, 2),
+    ...todayInfo.colors.wealth.slice(0, 1),
+  ];
+
   return (
     <section
       id="app-zone-hub"
       className="theme-divination border-b-2 border-[#C4B2EF] py-10 sm:py-14"
     >
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
+        {/* Free Daily Auspicious Spotlight & Teacher's Highlight Strip */}
+        <div className="mb-6 overflow-hidden rounded-3xl border-2 border-[#D4C3F5] bg-gradient-to-br from-[#2B1557] via-[#411E82] to-[#24134A] text-white shadow-md">
+          <div className="p-5 sm:p-6">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="space-y-1.5">
+                <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#FFE89E]">
+                  <Sun className="h-4 w-4" />
+                  <span>พลังมงคลประจำวันนี้ (ฟรีทุกเช้า · ไม่ต้องกรอกวันเกิดก็ดูได้)</span>
+                </p>
+                <h2 className="font-display text-lg font-extrabold leading-snug text-white sm:text-xl tabular-nums">
+                  {todayInfo.fullThaiDate} · {todayInfo.lunar.label} ·{' '}
+                  <span className="text-[#FFE89E]">{todayInfo.kalayokLabel}</span>
+                </h2>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {onOpenDailyPopup && (
+                  <button
+                    type="button"
+                    onClick={onOpenDailyPopup}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-white/25 bg-white/12 px-4 text-xs font-bold text-white transition-colors hover:bg-white/20"
+                  >
+                    <span>สรุปเช้า 10 วินาที</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onSelectTarget('daily-auspicious')}
+                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#FFE89E] px-4 text-sm font-extrabold text-[#2B1557] shadow-xs transition-colors hover:bg-[#FDE084]"
+                >
+                  <CalendarDays className="h-4 w-4" />
+                  <span>ดูครบ 6 หัวข้อ & ปฏิทิน 100 ปี</span>
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+              {/* Lucky colors */}
+              <div className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-3">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-[#FFE89E]">
+                  <Palette className="h-3.5 w-3.5" />
+                  <span>สีมงคลเด่น</span>
+                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  {spotlightSwatches.map((sw) => (
+                    <span key={sw.name} className="inline-flex items-center gap-1 text-xs font-semibold text-white">
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-white/60"
+                        style={{ backgroundColor: sw.hex }}
+                      />
+                      {sw.name}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              {/* Lucky direction */}
+              <div className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-3">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-[#FFE89E]">
+                  <Compass className="h-3.5 w-3.5" />
+                  <span>ทิศมงคลวันนี้</span>
+                </p>
+                <p className="mt-1.5 text-sm font-extrabold text-white">
+                  {todayInfo.direction.luckyDirection}
+                </p>
+                <p className="text-[11px] text-[#E6DCFF]">
+                  เลี่ยง: {todayInfo.direction.avoidDirection}
+                </p>
+              </div>
+
+              {/* Best Ubakong time */}
+              <div className="rounded-2xl border border-white/15 bg-white/10 px-3.5 py-3">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-[#FFE89E]">
+                  <Clock className="h-3.5 w-3.5" />
+                  <span>ฤกษ์ยามดีเด่น</span>
+                </p>
+                <p className="mt-1.5 text-xs font-extrabold leading-relaxed text-white tabular-nums">
+                  {todayInfo.bestTimeSummary}
+                </p>
+              </div>
+
+              {/* Upcoming sacred alert OR teacher highlight */}
+              <button
+                type="button"
+                onClick={() => onSelectTarget('daily-auspicious')}
+                className="rounded-2xl border border-[#FFE89E]/40 bg-[#FFE89E]/12 px-3.5 py-3 text-left transition-colors hover:bg-[#FFE89E]/20"
+              >
+                {nearestSacredAlert ? (
+                  <>
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-[#FFE89E]">
+                      <Bell className="h-3.5 w-3.5" />
+                      <span>{nearestSacredAlert.countdownLabel} · {nearestSacredAlert.thaiDateShort}</span>
+                    </p>
+                    <p className="mt-1.5 line-clamp-2 text-xs font-extrabold text-white">
+                      {nearestSacredAlert.title}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="flex items-center gap-1.5 text-xs font-bold text-[#FFE89E]">
+                      <CalendarDays className="h-3.5 w-3.5" />
+                      <span>ปฏิทิน 100 ปี</span>
+                    </p>
+                    <p className="mt-1.5 text-xs font-extrabold text-white">
+                      เช็กวันธงชัย วันพระ & วันขอเงินพระจันทร์
+                    </p>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {latestAnnouncement && (
+              <div className="mt-3 flex flex-col gap-2 border-t border-white/15 pt-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-2 text-xs text-[#EFE7FF]">
+                  <Megaphone className="mt-0.5 h-4 w-4 shrink-0 text-[#FFE89E]" />
+                  <span>
+                    <strong className="font-extrabold text-[#FFE89E]">เรื่องเด่นจากอาจารย์: </strong>
+                    {latestAnnouncement.title}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onSelectTarget('daily-auspicious')}
+                  className="shrink-0 text-left text-xs font-extrabold text-[#FFE89E] underline-offset-2 hover:underline sm:text-right"
+                >
+                  อ่านประกาศเต็ม →
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+
         {/* Compact 1-Line First-Time Free Trial & Rules Strip */}
         <div className="mb-8 flex flex-col gap-3 rounded-2xl border-2 border-[#E3BE5C] bg-gradient-to-r from-[#FFF9E6] via-[#FFF3CC] to-[#FFF8E8] px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
@@ -319,10 +491,10 @@ export const HomeZoneSelectorHub: React.FC<HomeZoneSelectorHubProps> = ({
             </span>
             <div>
               <p className="font-display text-base font-extrabold text-[#6E2E04]">
-                เข้าแอปครั้งแรกทดลองฟรีทันที: เขย่าเซียมซี 2 ครั้ง + เปิดไพ่จิตเดิมแท้ 1 ใบ
+                สมาชิกฟรีล็อกอินด้วยเบอร์โทรศัพท์: เขย่าเซียมซีฟรีวันละ 3 ครั้ง + เปิดไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน)
               </p>
               <p className="mt-0.5 text-sm font-medium text-[#7C4110]">
-                ลงทะเบียนฟรีรับแต้มต้อนรับ 300 แต้ม หรือดูสิทธิ์สมาชิกทั้ง 5 ระดับได้ในหน้ากติกาค่ะ
+                ไม่ต้องกรอกข้อมูลยุ่งยาก รับแต้มต้อนรับ 300 แต้มทันที และดูสิทธิ์สมาชิกทั้ง 4 ระดับได้ในหน้ากติกาค่ะ
               </p>
             </div>
           </div>
@@ -501,7 +673,11 @@ export const ZoneSubNavHeader: React.FC<ZoneSubNavHeaderProps> = ({
       <div className="mx-auto max-w-[1280px] px-4 py-3.5 sm:px-6">
         <div
           className={`grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
-            visibleSubs.length >= 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'
+            visibleSubs.length >= 5
+              ? 'lg:grid-cols-5'
+              : visibleSubs.length >= 4
+                ? 'lg:grid-cols-4'
+                : 'lg:grid-cols-3'
           }`}
         >
           {visibleSubs.map((sub) => {

@@ -33,6 +33,8 @@ interface NumerologyWheelSectionProps {
   showIcons?: boolean;
   membershipTierId?: MembershipTier['id'];
   freeSpinsLeft?: number;
+  freeTrialDaysUsed?: number;
+  isFreeTrialExpired?: boolean;
   points?: number;
   onCompletedSpin?: (code: string) => void;
   onSpendPointsForSpin?: () => boolean;
@@ -261,6 +263,8 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   showIcons = true,
   membershipTierId = 'free',
   freeSpinsLeft = 3,
+  freeTrialDaysUsed = 1,
+  isFreeTrialExpired = false,
   points = 0,
   onCompletedSpin,
   onSpendPointsForSpin,
@@ -274,6 +278,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   const [candidateEntries, setCandidateEntries] = useState<NumerologyEntry[]>([]);
   const [displayCode, setDisplayCode] = useState<string>('?');
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
+  const [unlockedExtraDraw, setUnlockedExtraDraw] = useState(false);
   const [showNumberPicker, setShowNumberPicker] = useState(false);
   const [quotaAlert, setQuotaAlert] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState<boolean>(() => isSoundEnabled());
@@ -285,7 +290,17 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
   }, []);
 
   const hasUnlimitedWheel = membershipTierId !== 'free';
-  const isOutOfFreeSpins = !hasUnlimitedWheel && freeSpinsLeft <= 0;
+  const blockedByTrialEnd =
+    !requiresGuestRegistration &&
+    membershipTierId === 'free' &&
+    isFreeTrialExpired &&
+    !unlockedExtraDraw;
+  const isOutOfFreeSpins =
+    !requiresGuestRegistration &&
+    !hasUnlimitedWheel &&
+    !blockedByTrialEnd &&
+    freeSpinsLeft <= 0 &&
+    !unlockedExtraDraw;
   const isPickingStick = candidateEntries.length > 0;
 
   // Derive live selectedEntry so in-app edits reflect immediately on screen!
@@ -324,7 +339,13 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
     if (isShaking || entries.length === 0) return;
     if (requiresGuestRegistration && onPromptRegister) {
       onPromptRegister(
-        'คุณทดลองเขย่าเซียมซีฟรีครบ 2 ครั้งแล้วค่ะ ลงทะเบียนฟรี 10 วินาทีเพื่อเขย่าต่อครั้งที่ 3 ของวันนี้ (สิทธิ์สมาชิกฟรี 3 ครั้ง/วัน) พร้อมเก็บแต้มสะสม 300 แต้มไม่ให้หายค่ะ',
+        'ล็อกอินสมาชิกฟรีด้วยเบอร์โทรศัพท์ (ไม่ต้องกรอกข้อมูลเยอะ) เพื่อรับสิทธิ์เขย่าเซียมซีเลขศาสตร์ฟรีวันละ 3 ครั้ง ตลอด 7 วัน พร้อมแต้มต้อนรับ 300 แต้มค่ะ',
+      );
+      return;
+    }
+    if (blockedByTrialEnd) {
+      setQuotaAlert(
+        'ครบสิทธิ์สมาชิกฟรี 7 วันหลังลงทะเบียนแล้วค่ะ สามารถใช้ 30 แต้มเพื่อเขย่าเพิ่ม หรือสมัครสมาชิกพื้นฐาน 99 บ./เดือน เพื่อเขย่าเซียมซีไม่จำกัดค่ะ',
       );
       return;
     }
@@ -341,7 +362,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
     if (isShaking || entries.length === 0) return;
     if (requiresGuestRegistration && onPromptRegister) {
       onPromptRegister(
-        'ลงทะเบียนฟรี 10 วินาทีเพื่อยืนยันเจ้าของแต้มสะสม 300 แต้ม และใช้ 30 แต้มเขย่าเซียมซีเพิ่มได้ทันทีค่ะ',
+        'ล็อกอินสมาชิกฟรีด้วยเบอร์โทรศัพท์ เพื่อยืนยันบัญชีและรับแต้มต้อนรับ 300 แต้มค่ะ',
       );
       return;
     }
@@ -353,6 +374,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
       );
       return;
     }
+    setUnlockedExtraDraw(true);
     beginCylinderShake();
   };
 
@@ -374,13 +396,23 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
     setDisplayCode(entry.code);
     setSelectedCode(entry.code);
     setQuotaAlert(null);
-    onCompletedSpin?.(entry.code);
+    if (unlockedExtraDraw) {
+      setUnlockedExtraDraw(false);
+    } else {
+      onCompletedSpin?.(entry.code);
+    }
   };
 
   const handleManualPick = (entry: NumerologyEntry) => {
     if (requiresGuestRegistration && onPromptRegister) {
       onPromptRegister(
-        'คุณทดลองใช้งานฟรีครบ 2 ครั้งแล้วค่ะ ลงทะเบียนฟรี 10 วินาทีเพื่อเปิดคำทำนายต่อพร้อมรับแต้มสะสม 300 แต้มค่ะ',
+        'ล็อกอินสมาชิกฟรีด้วยเบอร์โทรศัพท์ เพื่อรับสิทธิ์เขย่าเซียมซีเลขศาสตร์ฟรีวันละ 3 ครั้ง ตลอด 7 วัน พร้อมแต้มต้อนรับ 300 แต้มค่ะ',
+      );
+      return;
+    }
+    if (blockedByTrialEnd) {
+      setQuotaAlert(
+        'ครบสิทธิ์สมาชิกฟรี 7 วันหลังลงทะเบียนแล้วค่ะ กดปุ่ม “ใช้ 30 แต้ม เขย่าเพิ่ม 1 ครั้ง” หรือสมัครสมาชิกพื้นฐาน 99 บ./เดือน เพื่อใช้งานไม่จำกัด',
       );
       return;
     }
@@ -400,7 +432,11 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
     setSelectedCode(entry.code);
     setShowNumberPicker(false);
     setQuotaAlert(null);
-    onCompletedSpin?.(entry.code);
+    if (unlockedExtraDraw) {
+      setUnlockedExtraDraw(false);
+    } else {
+      onCompletedSpin?.(entry.code);
+    }
   };
 
   const customSafeLink = sanitizeLinkUrl(selectedEntry?.linkUrl);
@@ -426,15 +462,23 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
           <div className="flex flex-col items-center rounded-2xl border border-[#D8D4F0] bg-white p-6 shadow-2xs sm:p-8 lg:col-span-5">
             {/* Daily Quota Indicator */}
             <div className="mb-4 w-full rounded-xl border border-[#DCE5F4] bg-[#F5F8FD] px-3.5 py-2 text-center text-xs text-[#3C3568]">
-              {hasUnlimitedWheel ? (
+              {requiresGuestRegistration ? (
+                <span className="font-semibold text-[#3948B3]">
+                  ล็อกอินสมาชิกฟรีด้วยเบอร์โทรศัพท์ · รับสิทธิ์เขย่าเซียมซีฟรีวันละ 3 ครั้ง (7 วัน) + 300 แต้ม
+                </span>
+              ) : hasUnlimitedWheel ? (
                 <span className="font-semibold text-[#186A76]">
                   สิทธิ์เซียมซีของคุณ: เขย่าได้ไม่จำกัดครั้งต่อวัน
                 </span>
+              ) : blockedByTrialEnd ? (
+                <span className="font-semibold text-[#92400E]">
+                  ครบสิทธิ์สมาชิกฟรี 7 วันหลังลงทะเบียนแล้ว · ใช้ {EXTRA_SPIN_POINTS_COST} แต้มเพื่อเขย่าเพิ่ม หรืออัปเกรด 99 บ./เดือน
+                </span>
               ) : freeSpinsLeft > 0 ? (
                 <span>
-                  สิทธิ์ฟรีวันนี้ (วันละ 3 ครั้ง):{' '}
-                  <strong className="text-[#3948B3]">คงเหลือ {freeSpinsLeft} ครั้ง</strong> · เขย่าเพิ่มใช้{' '}
-                  <strong>{EXTRA_SPIN_POINTS_COST} แต้ม/ครั้ง</strong>
+                  สมาชิกฟรี (7 วัน — วันที่ <strong className="text-[#3948B3]">{freeTrialDaysUsed}/7</strong>): เขย่าฟรีวันละ 3 ครั้ง (คงเหลือ{' '}
+                  <strong className="text-[#3948B3]">{freeSpinsLeft} ครั้ง</strong> · เขย่าเพิ่มใช้{' '}
+                  <strong>{EXTRA_SPIN_POINTS_COST} แต้ม/ครั้ง</strong>)
                 </span>
               ) : (
                 <span className="font-semibold text-[#92400E]">
@@ -554,7 +598,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
             {!isPickingStick && (
               <div className="mt-5 flex w-full flex-wrap items-center justify-center gap-3">
                 {!isShaking ? (
-                  isOutOfFreeSpins ? (
+                  blockedByTrialEnd || isOutOfFreeSpins ? (
                     <>
                       <button
                         type="button"
@@ -587,7 +631,13 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                       className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-6 text-sm font-semibold text-white shadow-sm transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0"
                     >
                       <Sparkles className="h-4 w-4 text-[#FCE8A6]" />
-                      <span>{selectedEntry ? 'เขย่าเซียมซีอีกครั้ง' : 'กดเขย่าเซียมซี'}</span>
+                      <span>
+                        {requiresGuestRegistration
+                          ? 'ล็อกอินเบอร์โทร · เขย่าเซียมซีฟรี'
+                          : selectedEntry
+                            ? 'เขย่าเซียมซีอีกครั้ง'
+                            : 'กดเขย่าเซียมซี'}
+                      </span>
                     </button>
                   )
                 ) : (
@@ -601,7 +651,7 @@ export const NumerologyWheelSection: React.FC<NumerologyWheelSectionProps> = ({
                   </button>
                 )}
 
-                {!isOutOfFreeSpins && !isShaking && (
+                {!blockedByTrialEnd && !isOutOfFreeSpins && !isShaking && (
                   <button
                     type="button"
                     onClick={() => setShowNumberPicker((prev) => !prev)}

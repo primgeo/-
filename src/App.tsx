@@ -17,8 +17,14 @@ import { AuthModal } from './components/AuthModal';
 import { CartDrawer } from './components/CartDrawer';
 import { CoachingCoursesSection } from './components/CoachingCoursesSection';
 import { ContactFooter } from './components/ContactFooter';
+import {
+  DAILY_POPUP_SEEN_STORAGE_KEY,
+  DailyAuspiciousPopupModal,
+} from './components/DailyAuspiciousPopupModal';
+import { DailyAuspiciousSection } from './components/DailyAuspiciousSection';
 import { HeroPhilosophy } from './components/HeroPhilosophy';
 import { KnowledgeGuideSection } from './components/KnowledgeGuideSection';
+import { LegalTermsModal } from './components/LegalTermsModal';
 import { LiveUsageStatsStrip, PublicSiteStats } from './components/LiveUsageStatsStrip';
 import { MembershipAndReviewsSection } from './components/MembershipAndReviewsSection';
 import { MindProgrammingSection } from './components/MindProgrammingSection';
@@ -38,6 +44,7 @@ import { ShopAndEbooksSection } from './components/ShopAndEbooksSection';
 import { SingleCardSection } from './components/SingleCardSection';
 import { SiteEditorModal } from './components/SiteEditorModal';
 import { SmartGuideOverlay } from './components/SmartGuideOverlay';
+import { SupportChatWidget } from './components/SupportChatWidget';
 import { TeacherProfileSection } from './components/TeacherProfileSection';
 import { ThreeCardSection } from './components/ThreeCardSection';
 import {
@@ -50,6 +57,7 @@ import {
   INITIAL_REVIEWS,
   MEMBERSHIP_TIERS,
 } from './data/catalogData';
+import { getBangkokTodayDateKey } from './data/dailyAuspiciousEngine';
 import { DEFAULT_NUMEROLOGY_DATABASE } from './data/numerologyDatabase';
 import { DEFAULT_ORACLE_CARDS } from './data/oracleCardsDatabase';
 import {
@@ -91,6 +99,7 @@ import {
   ReviewItem,
   SiteCustomization,
   SiteImageSlot,
+  TeacherAnnouncement,
 } from './types/jitdermtae';
 
 const SECTION_LABELS: Record<string, string> = {
@@ -99,6 +108,7 @@ const SECTION_LABELS: Record<string, string> = {
   'zone-coaching': 'โซนโค้ชชิ่ง',
   'zone-membership': 'โซนสมาชิก & กติกา',
   'zone-knowledge': 'โซนความรู้ & ร้านค้า',
+  'daily-auspicious': 'พลังมงคล & ปฏิทิน 100 ปี',
   wheel: 'เขย่าเซียมซี',
   'single-card': 'ไพ่จิตเดิมแท้ 1 ใบ',
   'three-cards': 'ไพ่จิตเดิมแท้ 3 ใบ',
@@ -129,7 +139,6 @@ const SYNCED_REF_POINTS_KEY = 'jitdermtae_synced_ref_points_v1';
 const SYNCED_TIER_BONUS_KEY = 'jitdermtae_synced_tier_bonus_v1';
 const SYNCED_REVIEW_REWARDS_KEY = 'jitdermtae_synced_review_rewards_v1';
 const CLIENT_TOKEN_KEY = 'jitdermtae_client_token_v1';
-const GUEST_USAGE_KEY = 'jitdermtae_guest_usage_v1';
 const VISIT_COUNTED_SESSION_KEY = 'jitdermtae_visit_counted_v1';
 
 function getMemberIdentifier(m: MemberProfile | null | undefined): string {
@@ -139,20 +148,6 @@ function getMemberIdentifier(m: MemberProfile | null | undefined): string {
     return m.contactChannel.trim();
   }
   return m.memberId || '';
-}
-
-function loadGuestUsage(): { spins: number; cards: number } {
-  try {
-    const raw = localStorage.getItem(GUEST_USAGE_KEY);
-    if (!raw) return { spins: 0, cards: 0 };
-    const parsed = JSON.parse(raw) as { spins?: number; cards?: number };
-    return {
-      spins: Math.max(0, Math.floor(Number(parsed.spins) || 0)),
-      cards: Math.max(0, Math.floor(Number(parsed.cards) || 0)),
-    };
-  } catch {
-    return { spins: 0, cards: 0 };
-  }
 }
 
 function getThailandDateKey(date = new Date()): string {
@@ -376,18 +371,7 @@ export default function App() {
     );
   });
 
-  // Free: 3 wheel spins/day, 1 single-card/day for 7 days
-  // Basic: unlimited wheel, 1 single-card/day every day, 3 three-card spreads/day for 7 days
-  const freeSpinsLeft = Math.max(0, 3 - dailyQuota.spinsUsed);
-  const freeCardsLeft = Math.max(0, 1 - dailyQuota.cardsUsed);
-  const basicThreeCardsLeft = Math.max(0, 3 - dailyQuota.threeCardsUsed);
-  const freeTrialDaysUsed = daysBetweenDateKeys(freeTrialStartKey, todayDateKey) + 1;
-  const isFreeTrialExpired = membershipTierId === 'free' && freeTrialDaysUsed > 7;
-  const basicThreeCardTrialDaysUsed =
-    daysBetweenDateKeys(basicThreeCardTrialStartKey, todayDateKey) + 1;
-  const isBasicThreeCardTrialExpired =
-    membershipTierId === 'basic' && basicThreeCardTrialDaysUsed > 7;
-
+  // Free (phone login, valid 7 days after registration):
   // Commerce, Orders, Reviews & UI State
   const [clientToken] = useState<string>(() => loadOrCreateClientToken());
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -401,11 +385,9 @@ export default function App() {
   const [activeSubTab, setActiveSubTab] = useState<AppSubTabId>('wheel');
   const [activeSection, setActiveSection] = useState<string>('home');
   const [navHistory, setNavHistory] = useState<string[]>(['home']);
-  const [guestUsage, setGuestUsage] = useState<{ spins: number; cards: number }>(() =>
-    loadGuestUsage(),
-  );
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isLegalTermsOpen, setIsLegalTermsOpen] = useState(false);
   const [authPromptNotice, setAuthPromptNotice] = useState<string | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isShareQuoteOpen, setIsShareQuoteOpen] = useState(false);
@@ -419,13 +401,55 @@ export default function App() {
     allowTemplateSwitcher: false,
   });
   const [isPointsHistoryOpen, setIsPointsHistoryOpen] = useState(false);
+  const [isSupportChatOpen, setIsSupportChatOpen] = useState(false);
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [bookingRefreshKey, setBookingRefreshKey] = useState(0);
   const [completedReadingCount, setCompletedReadingCount] = useState(0);
   const [publicStats, setPublicStats] = useState<PublicSiteStats | null>(null);
+  const [announcements, setAnnouncements] = useState<TeacherAnnouncement[]>([]);
+  const [welcomePopupPhase, setWelcomePopupPhase] = useState<
+    'waiting-daily' | 'ready-zones' | 'skipped-zones'
+  >(() => {
+    try {
+      const seenDate = localStorage.getItem(DAILY_POPUP_SEEN_STORAGE_KEY);
+      return seenDate !== getBangkokTodayDateKey() ? 'waiting-daily' : 'ready-zones';
+    } catch {
+      return 'ready-zones';
+    }
+  });
+  const [isDailyPopupOpen, setIsDailyPopupOpen] = useState(false);
+  const [isDailyPopupSequence, setIsDailyPopupSequence] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Free membership (phone login): valid for 7 days after registration
+  //   - Siem Si 0-99,00: 3x/day (7 days)
+  //   - Single Card: 1x/day (7 days)
+  //   - Breath Light: 3 trials (within 7 days)
+  // Basic (99 THB/mo): unlimited Siem Si, 1 single-card/day every day, 3 three-card spreads/day for 7 days
+  const freeSpinsLeft = Math.max(0, 3 - dailyQuota.spinsUsed);
+  const freeCardsLeft = Math.max(0, 1 - dailyQuota.cardsUsed);
+  const basicThreeCardsLeft = Math.max(0, 3 - dailyQuota.threeCardsUsed);
+  const effectiveFreeTrialStartKey = (() => {
+    if (member?.registeredAt) {
+      const parsed = new Date(member.registeredAt);
+      if (!Number.isNaN(parsed.getTime())) {
+        return getThailandDateKey(parsed);
+      }
+    }
+    return freeTrialStartKey;
+  })();
+  const freeTrialDaysUsed = Math.max(
+    1,
+    daysBetweenDateKeys(effectiveFreeTrialStartKey, todayDateKey) + 1,
+  );
+  const isFreeTrialExpired =
+    Boolean(member) && !isAdminAuthenticated && membershipTierId === 'free' && freeTrialDaysUsed > 7;
+  const basicThreeCardTrialDaysUsed =
+    daysBetweenDateKeys(basicThreeCardTrialStartKey, todayDateKey) + 1;
+  const isBasicThreeCardTrialExpired =
+    membershipTierId === 'basic' && basicThreeCardTrialDaysUsed > 7;
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -610,6 +634,40 @@ export default function App() {
       .catch(() => undefined);
   };
 
+  const fetchAnnouncements = () => {
+    fetch('/api/announcements')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { announcements?: TeacherAnnouncement[] } | null) => {
+        if (Array.isArray(data?.announcements)) {
+          setAnnouncements(data.announcements);
+        }
+      })
+      .catch(() => undefined);
+  };
+
+  const dismissDailyPopupForToday = () => {
+    try {
+      localStorage.setItem(DAILY_POPUP_SEEN_STORAGE_KEY, getBangkokTodayDateKey());
+    } catch {
+      // Ignore storage errors
+    }
+    setIsDailyPopupOpen(false);
+    setIsDailyPopupSequence(false);
+    setWelcomePopupPhase((prev) => (prev === 'waiting-daily' ? 'ready-zones' : prev));
+  };
+
+  const openFullDailyGuideFromPopup = () => {
+    try {
+      localStorage.setItem(DAILY_POPUP_SEEN_STORAGE_KEY, getBangkokTodayDateKey());
+    } catch {
+      // Ignore storage errors
+    }
+    setIsDailyPopupOpen(false);
+    setIsDailyPopupSequence(false);
+    setWelcomePopupPhase('skipped-zones');
+    scrollToSection('daily-auspicious');
+  };
+
   const fetchAndSyncMemberProfile = async (
     identifier: string,
     options?: { openModalOnPinChallenge?: boolean },
@@ -691,7 +749,7 @@ export default function App() {
     if (!updated) return;
     if (updated && updated.vipRenewalStatus === 'paused') {
       showToast(
-        `สมาชิก VIP ของคุณครบรอบแล้ว กำลังพักสิทธิ์ชั่วคราว (ยอดสะสมเดิม ฿${updated.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })} และรหัส ${updated.referralCode ?? ''} ยังเก็บไว้ครบ ต่ออายุ VIP 299 เพื่อเปิดใช้ต่อได้ทันทีค่ะ)`,
+        `สมาชิกของคุณครบรอบแล้ว กำลังพักสิทธิ์ชั่วคราว (ยอดสะสมเดิม ฿${updated.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })} และรหัส ${updated.referralCode ?? ''} ยังเก็บไว้ครบ ต่ออายุสมาชิก 99 / 999 / 6,999 บ. เพื่อเปิดใช้ต่อได้ทันทีค่ะ)`,
       );
     } else if (updated && (updated.effectiveTierId ?? updated.tierId) !== 'free') {
       const effectiveId = updated.effectiveTierId ?? updated.tierId;
@@ -718,6 +776,7 @@ export default function App() {
       // Ignore storage access errors
     }
     void fetchPublicAndMyReviews(savedIdentifier ?? undefined);
+    fetchAnnouncements();
 
     try {
       const alreadyCounted = sessionStorage.getItem(VISIT_COUNTED_SESSION_KEY);
@@ -739,6 +798,26 @@ export default function App() {
         }
       })
       .catch(() => undefined);
+
+    // Show morning auspicious welcome popup #1 once per Bangkok day, then advance to 4-zone popup #2
+    let dailyPopupTimer: number | null = null;
+    try {
+      const seenDate = localStorage.getItem(DAILY_POPUP_SEEN_STORAGE_KEY);
+      if (seenDate !== getBangkokTodayDateKey()) {
+        dailyPopupTimer = window.setTimeout(() => {
+          setIsDailyPopupSequence(true);
+          setIsDailyPopupOpen(true);
+        }, 700);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    return () => {
+      if (dailyPopupTimer !== null) {
+        window.clearTimeout(dailyPopupTimer);
+      }
+    };
   }, []);
 
   // Poll member profile & refresh immediately on window focus so newly approved 99 THB / VIP memberships unlock seamlessly
@@ -885,21 +964,13 @@ export default function App() {
     membershipTierId === 'vip-monthly' ||
     membershipTierId === 'vip-yearly' ||
     membershipTierId === 'vip-lifetime';
+  const hasPaidPerks = membershipTierId !== 'free';
   const hasUnlimitedWheel = membershipTierId !== 'free';
   const totalCartCount = cartItems.reduce((sum, item) => sum + item.quantity, 0);
 
   const openAuthModal = (reason?: string) => {
     setAuthPromptNotice(reason ?? null);
     setIsAuthOpen(true);
-  };
-
-  const persistGuestUsage = (next: { spins: number; cards: number }) => {
-    setGuestUsage(next);
-    try {
-      localStorage.setItem(GUEST_USAGE_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage errors
-    }
   };
 
   const isUnregisteredGuest = !member && !isAdminAuthenticated;
@@ -1001,13 +1072,13 @@ export default function App() {
       } catch {
         // Ignore
       }
-      const earned = isVip ? target.points * 2 : target.points;
+      const earned = hasPaidPerks ? target.points * 2 : target.points;
       recordPointsChange(
         'earn',
         earned,
         `เช็คอินประจำวัน (${todayDateKey})`,
-        isVip
-          ? 'บันทึกสีบนปฏิทินเช็คอิน · รับแต้มสะสม x2 สำหรับสมาชิก VIP'
+        hasPaidPerks
+          ? 'บันทึกสีบนปฏิทินเช็คอิน · รับแต้มสะสม x2 สำหรับสมาชิกพื้นฐาน 99 / VIP'
           : 'บันทึกสีบนปฏิทินเช็คอินประจำวันเรียบร้อยแล้ว',
       );
       setMissions((prev) =>
@@ -1032,12 +1103,12 @@ export default function App() {
 
     if (target.completed) return;
 
-    const earned = isVip ? target.points * 2 : target.points;
+    const earned = hasPaidPerks ? target.points * 2 : target.points;
     recordPointsChange(
       'earn',
       earned,
       `ภารกิจ: ${target.title}`,
-      isVip ? 'รับแต้มสะสม x2 สำหรับสมาชิก VIP' : 'รับแต้มสะสมจากภารกิจรายวัน',
+      hasPaidPerks ? 'รับแต้มสะสม x2 สำหรับสมาชิกพื้นฐาน 99 / VIP' : 'รับแต้มสะสมจากภารกิจรายวัน',
     );
     setMissions((prev) =>
       prev.map((m) => (m.id === missionId ? { ...m, completed: true } : m)),
@@ -1050,13 +1121,13 @@ export default function App() {
       showToast(`ส่งต่อข้อคิดพลังบวกผ่าน ${channelLabel} เรียบร้อยแล้วค่ะ`);
       return;
     }
-    const earned = isVip ? shareMission.points * 2 : shareMission.points;
+    const earned = hasPaidPerks ? shareMission.points * 2 : shareMission.points;
     recordPointsChange(
       'earn',
       earned,
       `ภารกิจ: แชร์ข้อคิดพลังบวก (${channelLabel})`,
-      isVip
-        ? 'แชร์ข้อคิดจากจิตเดิมแท้ · รับแต้มสะสม x2 สำหรับสมาชิก VIP'
+      hasPaidPerks
+        ? 'แชร์ข้อคิดจากจิตเดิมแท้ · รับแต้มสะสม x2 สำหรับสมาชิกพื้นฐาน 99 / VIP'
         : 'แชร์ข้อคิดพลังบวกจากแอปจิตเดิมแท้เรียบร้อยแล้ว',
     );
     setMissions((prev) =>
@@ -1409,7 +1480,7 @@ export default function App() {
                 <strong className="tabular-nums text-[#92400E]">
                   ฿{member.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                 </strong>{' '}
-                ยังเก็บไว้ครบตลอดค่ะ · ต่ออายุ VIP 299 ด้วยบัญชีเดิมเพื่อเปิดใช้งานต่อได้ทันที
+                ยังเก็บไว้ครบตลอดค่ะ · ต่ออายุสมาชิกพื้นฐาน 99 / VIP 999 / รายปี 6,999 ด้วยบัญชีเดิมเพื่อเปิดใช้งานต่อได้ทันที
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -1418,7 +1489,7 @@ export default function App() {
                 onClick={() => scrollToSection('membership')}
                 className="rounded-lg bg-[#D97706] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#B45309]"
               >
-                ต่ออายุ VIP 299 เพื่อเปิดใช้ต่อ
+                ต่ออายุสมาชิกเพื่อเปิดใช้ต่อ
               </button>
               <button
                 type="button"
@@ -1447,6 +1518,11 @@ export default function App() {
                 privateReading: siteConfig.visibleSections.privateReading,
                 membership: siteConfig.visibleSections.membership,
                 reviews: siteConfig.visibleSections.reviews,
+              }}
+              latestAnnouncement={announcements[0] ?? null}
+              onOpenDailyPopup={() => {
+                setIsDailyPopupSequence(false);
+                setIsDailyPopupOpen(true);
               }}
               onSelectTarget={scrollToSection}
             />
@@ -1498,6 +1574,7 @@ export default function App() {
                     allowTemplateSwitcher: true,
                   })
                 }
+                onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
               />
             )}
           </>
@@ -1525,14 +1602,23 @@ export default function App() {
             />
 
             {/* Zone 1: ดูดวง & พยากรณ์ */}
+            {activeZone === 'divination' && activeSubTab === 'daily-auspicious' && (
+              <DailyAuspiciousSection
+                announcements={announcements}
+                onNavigateSection={scrollToSection}
+              />
+            )}
+
             {activeZone === 'divination' && activeSubTab === 'wheel' && siteConfig.visibleSections.wheel && (
               <NumerologyWheelSection
                 entries={numerologyEntries}
                 showIcons={siteConfig.uiIcons.showCardSectionIcons}
                 membershipTierId={membershipTierId}
-                freeSpinsLeft={hasUnlimitedWheel ? 99 : freeSpinsLeft}
+                freeSpinsLeft={hasUnlimitedWheel ? 99 : isFreeTrialExpired ? 0 : freeSpinsLeft}
+                freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
+                isFreeTrialExpired={isFreeTrialExpired}
                 points={points}
-                requiresGuestRegistration={isUnregisteredGuest && guestUsage.spins >= 2}
+                requiresGuestRegistration={isUnregisteredGuest}
                 onPromptRegister={(reason) => openAuthModal(reason)}
                 onCompletedSpin={() => {
                   trackPublicStatEvent('wheel');
@@ -1541,12 +1627,6 @@ export default function App() {
                     persistDailyQuota({
                       ...dailyQuota,
                       spinsUsed: dailyQuota.spinsUsed + 1,
-                    });
-                  }
-                  if (isUnregisteredGuest) {
-                    persistGuestUsage({
-                      ...guestUsage,
-                      spins: guestUsage.spins + 1,
                     });
                   }
                 }}
@@ -1574,7 +1654,7 @@ export default function App() {
                 freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
                 isFreeTrialExpired={isFreeTrialExpired}
                 points={points}
-                requiresGuestRegistration={isUnregisteredGuest && guestUsage.cards >= 1}
+                requiresGuestRegistration={isUnregisteredGuest}
                 onPromptRegister={(reason) => openAuthModal(reason)}
                 onCardDrawn={() => {
                   trackPublicStatEvent('card');
@@ -1583,12 +1663,6 @@ export default function App() {
                     persistDailyQuota({
                       ...dailyQuota,
                       cardsUsed: dailyQuota.cardsUsed + 1,
-                    });
-                  }
-                  if (isUnregisteredGuest) {
-                    persistGuestUsage({
-                      ...guestUsage,
-                      cards: guestUsage.cards + 1,
                     });
                   }
                 }}
@@ -1648,6 +1722,7 @@ export default function App() {
                 refreshTrigger={bookingRefreshKey}
                 onRefreshMemberProfile={refreshMemberProfile}
                 onBookingConfirmed={handleBookingConfirmed}
+                onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
               />
             )}
 
@@ -1656,6 +1731,9 @@ export default function App() {
               <MindProgrammingSection
                 membershipTierId={membershipTierId}
                 isAdminUnlocked={isAdminAuthenticated}
+                isFreeTrialExpired={isFreeTrialExpired}
+                requiresGuestRegistration={isUnregisteredGuest}
+                onPromptRegister={(reason) => openAuthModal(reason)}
                 refreshTrigger={bookingRefreshKey}
                 brandThai={siteConfig.brandThai}
                 logoUrl={siteImages.logo}
@@ -1678,7 +1756,7 @@ export default function App() {
               <PointsMissionsSection
                 points={points}
                 membershipLabel={currentTier.name}
-                freeSpinsLeft={hasUnlimitedWheel ? 99 : freeSpinsLeft}
+                freeSpinsLeft={hasUnlimitedWheel ? 99 : isFreeTrialExpired ? 0 : freeSpinsLeft}
                 freeCardsLeft={isVip ? 99 : freeCardsLeft}
                 isFreeTrialExpired={isFreeTrialExpired}
                 freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
@@ -1715,6 +1793,7 @@ export default function App() {
                     allowTemplateSwitcher: true,
                   })
                 }
+                onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
               />
             )}
 
@@ -1741,6 +1820,7 @@ export default function App() {
                     allowTemplateSwitcher: true,
                   })
                 }
+                onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
               />
             )}
 
@@ -1825,6 +1905,7 @@ export default function App() {
         siteConfig={siteConfig}
         logoUrl={siteImages.logo}
         onNavigate={scrollToSection}
+        onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
       />
 
       <CartDrawer
@@ -1838,6 +1919,7 @@ export default function App() {
         onUpdateQty={handleUpdateCartQty}
         onRemoveItem={handleRemoveCartItem}
         onCheckout={handleCheckout}
+        onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
       />
 
       <PointsHistoryModal
@@ -1852,7 +1934,7 @@ export default function App() {
         isOpen={isShareModalOpen}
         brandThai={siteConfig.brandThai}
         referralCode={member?.referralCode}
-        isVip={isVip}
+        isVip={hasPaidPerks}
         isVipPaused={isVipPaused}
         savedUnpaidCommission={member?.unpaidCommission ?? 0}
         onClose={() => setIsShareModalOpen(false)}
@@ -1865,7 +1947,7 @@ export default function App() {
         cards={oracleCards}
         customImages={customImages}
         referralCode={member?.referralCode}
-        missionPoints={isVip ? 40 : 20}
+        missionPoints={hasPaidPerks ? 40 : 20}
         alreadyRewarded={Boolean(missions.find((m) => m.id === 'share')?.completed)}
         onClose={() => setIsShareQuoteOpen(false)}
         onShareRewardTriggered={(channelLabel) => handleShareQuoteRewarded(channelLabel)}
@@ -1931,6 +2013,34 @@ export default function App() {
           }
           showToast('ออกจากระบบเรียบร้อยแล้ว');
         }}
+        onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
+      />
+
+      <DailyAuspiciousPopupModal
+        isOpen={
+          isDailyPopupOpen &&
+          !isAuthOpen &&
+          !isAdminOpen &&
+          !isEditorOpen &&
+          !isLegalTermsOpen &&
+          !isCartOpen &&
+          !isShareModalOpen &&
+          !isShareQuoteOpen &&
+          !readingShareState.isOpen &&
+          !isPointsHistoryOpen
+        }
+        latestAnnouncement={announcements[0] ?? null}
+        autoAdvanceSeconds={isDailyPopupSequence ? 12 : 0}
+        hasNextZonePopup={isDailyPopupSequence}
+        onDismissForToday={dismissDailyPopupForToday}
+        onOpenFullGuide={openFullDailyGuideFromPopup}
+      />
+
+      <LegalTermsModal
+        isOpen={isLegalTermsOpen}
+        onClose={() => setIsLegalTermsOpen(false)}
+        brandThai={siteConfig.brandThai}
+        contactLineLabel={siteConfig.contactLineLabel}
       />
 
       <AdminBackofficeModal
@@ -1943,6 +2053,7 @@ export default function App() {
             void refreshMemberProfile(mId);
           }
           void fetchPublicAndMyReviews(member?.email || undefined);
+          fetchAnnouncements();
           fetchPublicStats();
         }}
         onOpenSiteEditor={() => setIsEditorOpen(true)}
@@ -1984,20 +2095,25 @@ export default function App() {
         logoUrl={siteImages.logo}
         activeZone={activeZone}
         activeSection={activeSection}
+        deferWelcome={welcomePopupPhase === 'waiting-daily' || isDailyPopupOpen}
+        skipWelcome={welcomePopupPhase === 'skipped-zones'}
         isAnyModalOpen={
+          isDailyPopupOpen ||
           isCartOpen ||
           isAuthOpen ||
+          isLegalTermsOpen ||
           isPointsHistoryOpen ||
           isShareModalOpen ||
           isShareQuoteOpen ||
           readingShareState.isOpen ||
+          isSupportChatOpen ||
           isAdminOpen ||
           isEditorOpen ||
           Boolean(toastMessage)
         }
         points={points}
         membershipTierId={membershipTierId}
-        isVip={isVip}
+        isVip={hasPaidPerks}
         checkedInToday={checkedInDates.includes(todayDateKey)}
         shareMissionCompleted={Boolean(missions.find((m) => m.id === 'share')?.completed)}
         reviewMissionCompleted={Boolean(missions.find((m) => m.id === 'review')?.completed)}
@@ -2023,13 +2139,41 @@ export default function App() {
         onOpenShareQuote={() => setIsShareQuoteOpen(true)}
       />
 
+      <SupportChatWidget
+        isOpen={isSupportChatOpen}
+        onOpenChange={setIsSupportChatOpen}
+        brandThai={siteConfig.brandThai}
+        logoUrl={siteImages.logo}
+        contactLineUrl={siteConfig.contactLineUrl}
+        contactLineLabel={siteConfig.contactLineLabel}
+        memberTierLabel={
+          member
+            ? `${membershipDisplayLabel} (แต้มสะสม ${points.toLocaleString('th-TH')} แต้ม)`
+            : 'ยังไม่ได้ล็อกอิน (ผู้เข้าชมใหม่)'
+        }
+        isHiddenByOtherModal={
+          isDailyPopupOpen ||
+          isCartOpen ||
+          isAuthOpen ||
+          isLegalTermsOpen ||
+          isPointsHistoryOpen ||
+          isShareModalOpen ||
+          isShareQuoteOpen ||
+          readingShareState.isOpen ||
+          isAdminOpen ||
+          isEditorOpen
+        }
+        onNavigateSection={scrollToSection}
+        onOpenAuth={() => openAuthModal()}
+      />
+
       <OfflineIndicator />
 
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
-          className="prism-dark-surface fixed right-4 bottom-5 z-50 max-w-sm rounded-xl border border-[#8FD4DD]/50 px-4 py-3 text-sm font-medium text-white shadow-xl"
+          className="prism-dark-surface fixed right-4 bottom-20 z-50 max-w-sm rounded-xl border border-[#8FD4DD]/50 px-4 py-3 text-sm font-medium text-white shadow-xl"
         >
           {toastMessage}
         </div>

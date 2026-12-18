@@ -4,6 +4,7 @@ import { MEMBERSHIP_TIERS } from '../data/catalogData';
 import { readFileAsDataUrl } from '../services/imageStore';
 import { MemberProfile, MembershipTier, ReviewItem } from '../types/jitdermtae';
 import { PaymentInfoCard } from './PaymentInfoCard';
+import { DIGITAL_NO_REFUND_TEXT } from './LegalTermsModal';
 import { VerifiedReviewsShowcase } from './VerifiedReviewsShowcase';
 import { YouTubeReviewCard } from './YouTubeReviewCard';
 
@@ -27,14 +28,15 @@ interface MembershipAndReviewsSectionProps {
     review: Omit<ReviewItem, 'id' | 'dateLabel'>,
   ) => Promise<{ ok: boolean; error?: string }> | { ok: boolean; error?: string };
   onOpenShareSamples?: () => void;
+  onOpenLegalTerms?: () => void;
 }
 
 const TIER_NUMERIC_PRICES: Record<MembershipTier['id'], number> = {
   free: 0,
   basic: 99,
-  'vip-monthly': 299,
-  'vip-yearly': 2999,
-  'vip-lifetime': 9999,
+  'vip-monthly': 999,
+  'vip-yearly': 6999,
+  'vip-lifetime': 6999,
 };
 
 export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionProps> = ({
@@ -51,8 +53,9 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
   onRefreshMembershipStatus,
   onSubmitReview,
   onOpenShareSamples,
+  onOpenLegalTerms,
 }) => {
-  // Paid VIP Upgrade Modal state
+  // Paid Membership Upgrade Modal state (Basic 99 / VIP 999 / VIP 6,999)
   const [payingTier, setPayingTier] = useState<MembershipTier | null>(null);
   const [vipName, setVipName] = useState('');
   const [vipEmail, setVipEmail] = useState('');
@@ -63,11 +66,14 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
   const [vipPayoutAccountNumber, setVipPayoutAccountNumber] = useState('');
   const [vipPaymentNote, setVipPaymentNote] = useState('');
   const [vipSlipDataUrl, setVipSlipDataUrl] = useState('');
+  const [acceptedAge20, setAcceptedAge20] = useState(false);
+  const [acceptedNoRefundAndPdpa, setAcceptedNoRefundAndPdpa] = useState(false);
   const [vipError, setVipError] = useState('');
   const [vipBusy, setVipBusy] = useState(false);
   const [vipSubmittedCode, setVipSubmittedCode] = useState<string | null>(null);
 
-  const isPayingVipTier =
+  const isPaidReferralTier =
+    payingTier?.id === 'basic' ||
     payingTier?.id === 'vip-monthly' ||
     payingTier?.id === 'vip-yearly' ||
     payingTier?.id === 'vip-lifetime';
@@ -115,6 +121,8 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
     setVipError('');
     setVipSubmittedCode(null);
     setVipSlipDataUrl('');
+    setAcceptedAge20(false);
+    setAcceptedNoRefundAndPdpa(false);
   };
 
   const handleSlipFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -142,28 +150,34 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
     setVipError('');
 
     if (!vipName.trim() || !vipContact.trim()) {
-      setVipError(
-        isPayingVipTier
-          ? 'กรุณากรอกชื่อ-นามสกุล อีเมล และช่องทางติดต่อ (LINE ID / เบอร์โทร) ให้ครบถ้วนค่ะ'
-          : 'กรุณากรอกชื่อเล่น และเบอร์โทรศัพท์ หรือ LINE ID ให้ครบถ้วนค่ะ',
-      );
+      setVipError('กรุณากรอกชื่อ-นามสกุลจริง และเบอร์โทรศัพท์หรือ LINE ID ให้ครบถ้วนค่ะ');
       return;
     }
 
-    if (isPayingVipTier && !vipEmail.trim().includes('@')) {
-      setVipError('สำหรับสมาชิก VIP กรุณากรอกอีเมลให้ถูกต้อง เพื่อใช้ส่งข้อมูลสิทธิ์และเอกสารค่าแนะนำค่ะ');
+    if (isPaidReferralTier && !vipEmail.trim().includes('@')) {
+      setVipError('กรุณากรอกอีเมลให้ถูกต้อง เพื่อเก็บข้อมูลหลังบ้านและแจ้งสรุปสิทธิ์สมาชิกค่ะ');
       return;
     }
 
     if (
-      isPayingVipTier &&
+      isPaidReferralTier &&
       (!vipPayoutBankName.trim() ||
         !vipPayoutAccountName.trim() ||
         !vipPayoutAccountNumber.trim())
     ) {
       setVipError(
-        'สำหรับสมาชิก VIP กรุณากรอกข้อมูลบัญชีรับโอนค่าแนะนำ 10% (ชื่อธนาคาร ชื่อบัญชี และเลขที่บัญชี) ให้ครบถ้วนค่ะ',
+        'กรุณากรอกข้อมูลบัญชีรับโอนค่าแนะนำ 10% (ชื่อธนาคาร ชื่อบัญชี และเลขที่บัญชี) ให้ครบถ้วนสำหรับข้อมูลหลังบ้านค่ะ',
       );
+      return;
+    }
+
+    if (!acceptedAge20) {
+      setVipError('กรุณาติ๊กยืนยันว่าคุณมีอายุ 20 ปีบริบูรณ์ขึ้นไปเพื่อสมัครสมาชิกรายเดือน/รายปีและเข้าร่วมรับค่าแนะนำ 10% ค่ะ');
+      return;
+    }
+
+    if (!acceptedNoRefundAndPdpa) {
+      setVipError('กรุณาติ๊กยอมรับนโยบายไม่คืนเงินสินค้าดิจิทัล ข้อจำกัดความรับผิดชอบ และ PDPA ก่อนยืนยันค่ะ');
       return;
     }
 
@@ -175,12 +189,12 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
         body: JSON.stringify({
           tierId: payingTier.id,
           memberName: vipName.trim(),
-          memberEmail: isPayingVipTier ? vipEmail.trim().toLowerCase() : '',
+          memberEmail: isPaidReferralTier ? vipEmail.trim().toLowerCase() : '',
           memberContact: vipContact.trim(),
           referredByCode: vipRefCode.trim().toUpperCase(),
-          payoutBankName: isPayingVipTier ? vipPayoutBankName.trim() : '',
-          payoutAccountName: isPayingVipTier ? vipPayoutAccountName.trim() : '',
-          payoutAccountNumber: isPayingVipTier ? vipPayoutAccountNumber.trim() : '',
+          payoutBankName: isPaidReferralTier ? vipPayoutBankName.trim() : '',
+          payoutAccountName: isPaidReferralTier ? vipPayoutAccountName.trim() : '',
+          payoutAccountNumber: isPaidReferralTier ? vipPayoutAccountNumber.trim() : '',
           paymentNote: vipPaymentNote.trim(),
           slipImageDataUrl: vipSlipDataUrl || undefined,
         }),
@@ -253,26 +267,26 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
               เลือกสมาชิกที่เหมาะกับคุณ
             </h2>
             <p className="mt-2 text-base text-[#4B4376]">
-              เริ่มใช้งานได้ฟรีทันที หรือเลือกสมาชิกพื้นฐาน (99 บ./เดือน) และระดับ VIP (299–9,999 บ.) เพื่อเปิดไพ่ไม่จำกัด รับ Ebook ส่วนลดพิเศษ และรหัสแนะนำเพื่อนรับค่าแนะนำ 10%
+              เริ่มใช้งานได้ฟรี 7 วัน หรือเลือก <strong>สมาชิกพื้นฐาน (99 บ./เดือน)</strong>, <strong>VIP รายเดือน (999 บ./เดือน)</strong> และ <strong>VIP รายปี (6,999 บ./ปี)</strong> — ทุกแผนรับส่วนลด 10% แต้มภารกิจ x2 และรหัสแนะนำเพื่อนรับค่าแนะนำ 10% เท่ากันทุกแผน
             </p>
           </div>
 
           {member?.vipRenewalStatus === 'paused' && (
             <div className="mt-6 rounded-2xl border border-[#F3D999] bg-[#FFFBEB] p-4 sm:p-5 text-xs leading-relaxed text-[#78350F]">
               <p className="text-sm font-bold text-[#92400E]">
-                บัญชีของคุณ ({member.name}) กำลังอยู่ในสถานะ “พักสิทธิ์ VIP ชั่วคราว”
+                บัญชีของคุณ ({member.name}) กำลังอยู่ในสถานะ “พักสิทธิ์สมาชิกชั่วคราว”
               </p>
               <p className="mt-1">
                 รหัสแนะนำเดิม <strong className="text-[#4C1D95]">{member.referralCode || '-'}</strong> และยอดค่าแนะนำเดิม{' '}
                 <strong className="tabular-nums text-[#92400E]">
                   ฿{member.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                 </strong>{' '}
-                ยังเก็บไว้ครบในบัญชีเดิมนี้ค่ะ · กดปุ่มต่ออายุ <strong>สมาชิก VIP รายเดือน (299 บาท)</strong> ด้านล่าง ข้อมูลเดิมจะถูกดึงให้อัตโนมัติ และเมื่ออาจารย์อนุมัติ สิทธิ์ VIP + ค่าแนะนำ 10% + ยอดเดิมจะกลับมาเปิดใช้ต่อทันทีค่ะ
+                ยังเก็บไว้ครบในบัญชีเดิมนี้ค่ะ · กดปุ่มต่ออายุ <strong>สมาชิกพื้นฐาน (99 บ.) / VIP รายเดือน (999 บ.) / VIP รายปี (6,999 บ.)</strong> ด้านล่าง ข้อมูลเดิมจะถูกดึงให้อัตโนมัติ และเมื่ออาจารย์อนุมัติ สิทธิ์ + ค่าแนะนำ 10% + ยอดเดิมจะกลับมาเปิดใช้ต่อทันทีค่ะ
               </p>
             </div>
           )}
 
-          <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          <div className="mt-9 grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
             {MEMBERSHIP_TIERS.map((tier) => {
               const isCurrent = currentTierId === tier.id;
               return (
@@ -364,8 +378,8 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                   >
                     {isCurrent
                       ? 'กำลังใช้งานแพ็กเกจนี้'
-                      : member?.vipRenewalStatus === 'paused' && tier.id === 'vip-monthly'
-                        ? 'ต่ออายุ VIP 299 (ใช้รหัสเดิมต่อ)'
+                      : member?.vipRenewalStatus === 'paused' && tier.id !== 'free'
+                        ? `ต่ออายุ${tier.name} (ใช้รหัสเดิมต่อ)`
                         : `สมัคร${tier.name}`}
                   </button>
                 </article>
@@ -385,16 +399,16 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                 </div>
                 <div className="space-y-1.5">
                   <h3 className="text-base font-bold text-[#1F1947]">
-                    ชวนเพื่อนรับ +100 แต้มทันที (ทุกแผน) · และรับค่าแนะนำ 10% (สำหรับ VIP รายเดือน 299 บ. ขึ้นไป)
+                    ชวนเพื่อนรับ +100 แต้มทันที (ทุกแผน) · และรับค่าแนะนำ 10% + ส่วนลด 10% + แต้ม x2 (พื้นฐาน 99 / VIP 999 / VIP 6,999)
                   </h3>
                   <p className="text-xs leading-relaxed text-[#4B4376]">
-                    • <strong>สมาชิกทุกระดับ (รวมสมาชิกฟรี &amp; พื้นฐาน 99 บ.):</strong> แชร์ลิงก์หรือรหัสแนะนำส่วนตัวให้เพื่อน เมื่อเพื่อนติดตั้งแอปและลงทะเบียน (แม้สมัครสมาชิกฟรี) ระบบจะเพิ่ม <strong>+100 แต้มอัตโนมัติภายใน 3–5 นาที</strong>
+                    • <strong>สมาชิกทุกระดับ (รวมสมาชิกฟรี):</strong> แชร์ลิงก์หรือรหัสแนะนำส่วนตัวให้เพื่อน เมื่อเพื่อนติดตั้งแอปและลงทะเบียน (แม้สมัครสมาชิกฟรี) ระบบจะเพิ่ม <strong>+100 แต้มอัตโนมัติภายใน 3–5 นาที</strong>
                   </p>
                   <p className="text-xs leading-relaxed text-[#4B4376]">
-                    • <strong>สมาชิก VIP (รายเดือน 299 บ. / รายปี 2,999 บ. / ตลอดชีพ 9,999 บ.):</strong> รับค่าแนะนำ <strong>10%</strong> เพิ่มเติมเมื่อเพื่อนสมัคร VIP หรือสั่งซื้อสินค้า · <strong>ตัดยอดทุกวันสิ้นเดือน และโอนจ่ายทุกวันที่ 10 ของเดือนถัดไป</strong> เมื่อยอดสะสมครบ <strong>500 บาท</strong> (หักภาษี ณ ที่จ่าย 3% ตามกฎหมาย · ยอดไม่ครบ 500 บาทหรือยอดระหว่างเดือนระบบทบยอดไปรอบถัดไปให้อัตโนมัติค่ะ)
+                    • <strong>สมาชิกพื้นฐาน (99 บ./เดือน) · VIP รายเดือน (999 บ./เดือน) · VIP รายปี (6,999 บ./ปี):</strong> รับส่วนลดสินค้า/Ebook/ดูดวงส่วนตัว <strong>10%</strong> + แต้มภารกิจรายวัน <strong>x2 เท่า</strong> + ค่าแนะนำ <strong>10%</strong> เท่ากันทุกแผน · <strong>ตัดยอดทุกวันสิ้นเดือน และโอนจ่ายทุกวันที่ 10 ของเดือนถัดไป</strong> เมื่อยอดสะสมครบ <strong>500 บาท</strong> (จ่ายในนามบุคคลธรรมดา วนีย์ณัท เจริญพันธ์ โอนจ่ายเต็มจำนวน 100% ไม่มีหักภาษี ณ ที่จ่าย · ผู้รับเงินยื่นภาษีประจำปี ภ.ง.ด.90 เองตามกฎหมาย · ยอดไม่ครบ 500 บ. ทบรอบถัดไปอัตโนมัติ)
                   </p>
                   <p className="text-xs leading-relaxed text-[#4B4376]">
-                    • <strong>กรณี VIP รายเดือนหยุดต่ออายุในเดือนถัดไป:</strong> ระบบจะ <strong>พักสิทธิ์รับค่าแนะนำ 10%</strong> และปรับสิทธิ์ใช้งานเป็นสมาชิกฟรีชั่วคราวทันที แต่ <strong>เก็บยอดค่าแนะนำสะสมเดิมและรหัสแนะนำเดิมไว้ครบตลอด</strong> เมื่อเข้าสู่ระบบด้วยบัญชีเดิมแล้วกลับมาต่ออายุ VIP 299 รหัสเดิมและยอดเดิมจะกลับมาใช้งานต่อได้ทันทีค่ะ
+                    • <strong>เงื่อนไขอายุ &amp; การพักสิทธิ์:</strong> ผู้สมัครสมาชิกชำระเงินและเข้าร่วมรับค่าแนะนำ 10% ต้องมีอายุ <strong>20 ปีบริบูรณ์ขึ้นไป</strong> · กรณีหยุดต่ออายุในรอบถัดไป ระบบจะพักสิทธิ์รับค่าแนะนำ 10% ชั่วคราวแต่ <strong>เก็บยอดสะสมและรหัสแนะนำเดิมไว้ครบตลอด</strong> เมื่อต่ออายุด้วยบัญชีเดิมจะใช้งานต่อได้ทันทีค่ะ
                   </p>
                 </div>
               </div>
@@ -457,8 +471,8 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                       2. เมื่ออาจารย์กดยืนยันในระบบหลังบ้าน สิทธิ์{' '}
                       <strong>
                         {payingTier.id === 'basic'
-                          ? 'สมาชิกพื้นฐาน ฿99/เดือน (ปลดล็อกคู่มือ 2027 ครบ 11 บท + เขย่าเซียมซีไม่จำกัด + โบนัส 1,000 แต้ม)'
-                          : `${payingTier.name} (ปลดล็อกคู่มือ 2027 ครบ 11 บท + สิทธิ์ VIP + รหัสแนะนำ 10%)`}
+                          ? 'สมาชิกพื้นฐาน ฿99/เดือน (ส่วนลด 10% + รหัสแนะนำ 10% + แต้ม x2 + คู่มือ 2027 ครบ 11 บท + เซียมซีไม่จำกัด + โบนัส 1,000 แต้ม)'
+                          : `${payingTier.name} (ส่วนลด 10% + รหัสแนะนำ 10% + แต้ม x2 + สิทธิ์ VIP ครบทุกฟีเจอร์)`}
                       </strong>{' '}
                       จะเปิดใช้งานให้อัตโนมัติทันทีค่ะ
                     </p>
@@ -500,114 +514,69 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                 <form onSubmit={handleSubmitVipPayment} className="mt-4 space-y-4">
                   <PaymentInfoCard amount={TIER_NUMERIC_PRICES[payingTier.id]} compact />
 
-                  {isPayingVipTier ? (
-                    <>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="block text-xs font-medium text-[#3B1F6B]">
-                            ชื่อ-นามสกุลจริง *
-                          </label>
-                          <input
-                            type="text"
-                            value={vipName}
-                            onChange={(e) => setVipName(e.target.value)}
-                            placeholder="ชื่อ-นามสกุลสำหรับเอกสารรับค่าแนะนำ"
-                            className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-[#3B1F6B]">
-                            อีเมล *
-                          </label>
-                          <input
-                            type="email"
-                            value={vipEmail}
-                            onChange={(e) => setVipEmail(e.target.value)}
-                            placeholder="name@example.com"
-                            className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
-                          />
-                        </div>
-                      </div>
+                  {/* Full Member Details for Back-Office (Required for Basic 99, VIP 999, VIP 6,999) */}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-[#3B1F6B]">
+                        ชื่อ-นามสกุลจริง *
+                      </label>
+                      <input
+                        type="text"
+                        value={vipName}
+                        onChange={(e) => setVipName(e.target.value)}
+                        placeholder="ชื่อ-นามสกุลสำหรับบันทึกข้อมูลสมาชิก"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#3B1F6B]">
+                        อีเมล *
+                      </label>
+                      <input
+                        type="email"
+                        value={vipEmail}
+                        onChange={(e) => setVipEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
+                      />
+                    </div>
+                  </div>
 
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="block text-xs font-medium text-[#3B1F6B]">
-                            LINE ID หรือ เบอร์โทรศัพท์ *
-                          </label>
-                          <input
-                            type="text"
-                            value={vipContact}
-                            onChange={(e) => setVipContact(e.target.value)}
-                            placeholder="ช่องทางติดต่อกลับ"
-                            className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-[#3B1F6B]">
-                            รหัสผู้แนะนำจากเพื่อน (ถ้ามี)
-                          </label>
-                          <input
-                            type="text"
-                            value={vipRefCode}
-                            onChange={(e) => setVipRefCode(e.target.value.toUpperCase())}
-                            placeholder="เช่น JDT0001"
-                            className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs uppercase text-[#241442]"
-                          />
-                        </div>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label className="block text-xs font-medium text-[#3B1F6B]">
-                            ชื่อเล่น *
-                          </label>
-                          <input
-                            type="text"
-                            value={vipName}
-                            onChange={(e) => setVipName(e.target.value)}
-                            placeholder="เช่น พี่นิด / คุณอริสา"
-                            className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-xs font-medium text-[#3B1F6B]">
-                            เบอร์โทรศัพท์ หรือ LINE ID *
-                          </label>
-                          <input
-                            type="text"
-                            value={vipContact}
-                            onChange={(e) => setVipContact(e.target.value)}
-                            placeholder="เช่น 081-234-5678 หรือ @arisa"
-                            className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
-                          />
-                        </div>
-                      </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-medium text-[#3B1F6B]">
+                        เบอร์โทรศัพท์ หรือ LINE ID *
+                      </label>
+                      <input
+                        type="text"
+                        value={vipContact}
+                        onChange={(e) => setVipContact(e.target.value)}
+                        placeholder="เช่น 081-234-5678 หรือ @lineid"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#3B1F6B]">
+                        รหัสผู้แนะนำจากเพื่อน (ถ้ามี)
+                      </label>
+                      <input
+                        type="text"
+                        value={vipRefCode}
+                        onChange={(e) => setVipRefCode(e.target.value.toUpperCase())}
+                        placeholder="เช่น JDT0001"
+                        className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs uppercase text-[#241442]"
+                      />
+                    </div>
+                  </div>
 
-                      <div>
-                        <label className="block text-xs font-medium text-[#3B1F6B]">
-                          รหัสผู้แนะนำจากเพื่อน (ถ้ามี)
-                        </label>
-                        <input
-                          type="text"
-                          value={vipRefCode}
-                          onChange={(e) => setVipRefCode(e.target.value.toUpperCase())}
-                          placeholder="เช่น JDT0001"
-                          className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs uppercase text-[#241442]"
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  {isPayingVipTier && (
+                  {isPaidReferralTier && (
                     <div className="rounded-xl border border-[#CFC5EF] bg-[#F7F4FE] p-3.5 space-y-3">
                       <div>
                         <p className="text-xs font-bold text-[#3B1F6B]">
-                          บัญชีรับโอนค่าแนะนำ 10% ของคุณ (บังคับกรอกสำหรับสมาชิก VIP) *
+                          บัญชีรับโอนค่าแนะนำ 10% ของคุณ (บันทึกข้อมูลหลังบ้านสำหรับทุกแผน 99 / 999 / 6,999) *
                         </p>
                         <p className="mt-0.5 text-[11px] leading-relaxed text-[#5B4B80]">
-                          ใช้สำหรับโอนจ่ายค่าแนะนำ 10% อัตโนมัติทุกวันที่ 10 ของเดือนถัดไป เมื่อยอดสะสมครบ 500 บาท
+                          จ่ายในนามบุคคลธรรมดา (วนีย์ณัท เจริญพันธ์) โอนเต็มจำนวน 100% ทุกวันที่ 10 ของเดือนถัดไป เมื่อยอดสะสมครบ 500 บาท
                         </p>
                       </div>
 
@@ -686,6 +655,43 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                     </div>
                   </div>
 
+                  {/* Legal Consent Checkboxes: 20+ Age & Digital No-Refund + PDPA */}
+                  <div className="space-y-2 rounded-xl border border-[#E5DDF5] bg-[#FAF8FF] p-3.5 text-[11px] leading-relaxed text-[#3B2A5A]">
+                    <label className="flex cursor-pointer items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={acceptedAge20}
+                        onChange={(e) => setAcceptedAge20(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[#4C1D95]"
+                      />
+                      <span>
+                        ข้าพเจ้ายืนยันว่ามีอายุ <strong>20 ปีบริบูรณ์ขึ้นไป</strong> ในการสมัครสมาชิกแบบชำระเงินและเข้าร่วมโปรแกรมแนะนำเพื่อนรับค่าแนะนำ 10% (จ่ายในนามบุคคลธรรมดา วนีย์ณัท เจริญพันธ์ โอนเต็มจำนวน 100% โดยผู้รับเงินรับผิดชอบการยื่นภาษีประจำปี ภ.ง.ด.90 เองตามกฎหมาย)
+                      </span>
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-2">
+                      <input
+                        type="checkbox"
+                        checked={acceptedNoRefundAndPdpa}
+                        onChange={(e) => setAcceptedNoRefundAndPdpa(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-[#4C1D95]"
+                      />
+                      <span>
+                        ข้าพเจ้ายอมรับ <strong>{DIGITAL_NO_REFUND_TEXT}</strong> รวมถึงข้อจำกัดความรับผิดชอบและ{' '}
+                        {onOpenLegalTerms ? (
+                          <button
+                            type="button"
+                            onClick={onOpenLegalTerms}
+                            className="font-bold text-[#4C1D95] underline hover:text-[#6D28D9]"
+                          >
+                            นโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)
+                          </button>
+                        ) : (
+                          <strong>นโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA)</strong>
+                        )}
+                      </span>
+                    </label>
+                  </div>
+
                   {vipError && (
                     <p role="alert" className="text-xs font-medium text-[#B91C1C]">
                       {vipError}
@@ -708,8 +714,8 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                       {vipBusy
                         ? 'กำลังส่งข้อมูล...'
                         : payingTier.id === 'basic'
-                          ? 'แจ้งชำระเงินสมัครสมาชิกพื้นฐาน'
-                          : 'แจ้งชำระเงินสมัคร VIP'}
+                          ? 'แจ้งชำระเงินสมัครสมาชิกพื้นฐาน (฿99)'
+                          : `แจ้งชำระเงินสมัคร${payingTier.name}`}
                     </button>
                   </div>
                 </form>
@@ -770,7 +776,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
               <h3 className="text-lg font-bold text-[#241442]">เล่าประสบการณ์ของคุณ</h3>
               <p className="mt-1 text-xs leading-relaxed text-[#645382]">
                 แบ่งปันความรู้สึกจริงหลังใช้งานเพื่อเป็นกำลังใจให้เพื่อนร่วมทาง · รับ{' '}
-                <strong className="text-[#248999]">+30 แต้ม (VIP +60 แต้ม)</strong>
+                <strong className="text-[#248999]">+30 แต้ม (พื้นฐาน 99 / VIP +60 แต้ม)</strong>
               </p>
 
               <div className="mt-5 space-y-4">

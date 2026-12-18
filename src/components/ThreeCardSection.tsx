@@ -399,7 +399,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
             ) : (
               <span>
                 โหมดไพ่ 3 ใบ: สมาชิกพื้นฐาน 99 บ. (เปิดภาพรวมหมวดฟรีวันละ 3 ครั้ง นาน 7 วัน) ·{' '}
-                <strong className="text-[#A83BB6]">VIP 299 บ. ปลดล็อกคำถามเจาะจงไม่จำกัด</strong> · หรือใช้{' '}
+                <strong className="text-[#A83BB6]">VIP 999 บ. ปลดล็อกคำถามเจาะจงไม่จำกัด</strong> · หรือใช้{' '}
                 <strong className="text-[#3948B3]">{THREE_CARD_POINTS_COST} แต้ม/ครั้ง</strong>
               </span>
             )}
@@ -485,7 +485,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                     {activeCategoryMeta.emoji} กำลังเลือก{' '}
                     <strong className="text-[#1F1947]">ภาพรวม{activeCategoryMeta.label}</strong>{' '}
                     {!isVip &&
-                      '· หากต้องการเลือกคำถามแบบเจาะจงรายหัวข้อ สงวนสิทธิ์เฉพาะสมาชิก VIP ขึ้นไป (299 บ./เดือน) ค่ะ'}
+                      '· หากต้องการเลือกคำถามแบบเจาะจงรายหัวข้อ สงวนสิทธิ์เฉพาะสมาชิก VIP ขึ้นไป (999 บ./เดือน) ค่ะ'}
                   </p>
                 )}
               </div>
@@ -641,7 +641,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                 คุณสามารถใช้ <strong>{THREE_CARD_POINTS_COST} แต้มสะสม</strong> เพื่อเปิดไพ่ 3 ใบในหัวข้อ “
                 <strong>{topicHeadingLabel}</strong>” ได้ทันที (แต้มคงเหลือ{' '}
                 <strong className="tabular-nums text-[#3948B3]">{points.toLocaleString('th-TH')} แต้ม</strong>) หรือสมัคร{' '}
-                <strong>สมาชิก VIP (299 บาท/เดือน)</strong> เพื่อเปิดไพ่ 3 ใบและเจาะจงคำถามได้ไม่จำกัดค่ะ
+                <strong>สมาชิก VIP (999 บาท/เดือน)</strong> เพื่อเปิดไพ่ 3 ใบและเจาะจงคำถามได้ไม่จำกัดค่ะ
               </p>
             </div>
           )}
@@ -1045,7 +1045,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
               <p>
                 👑 การเลือกเจาะจงคำถามรายหัวข้อในโหมดเปิดไพ่ 3 ใบ สงวนสิทธิ์เฉพาะ{' '}
                 <strong className="text-[#1F1947]">
-                  สมาชิก VIP ขึ้นไป (เริ่มต้น 299 บ./เดือน)
+                  สมาชิก VIP ขึ้นไป (เริ่มต้น 999 บ./เดือน)
                 </strong>{' '}
                 เพื่อรับสิทธิ์เปิดไพ่ 3 ใบเจาะลึกได้ไม่จำกัดคำถามค่ะ
               </p>
@@ -1066,7 +1066,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                   className="prism-gradient-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-white"
                 >
                   <Crown className="h-4 w-4 text-[#FCE8A6]" />
-                  <span>อัปเกรดสมาชิก VIP (299 บ./เดือน)</span>
+                  <span>อัปเกรดสมาชิก VIP (999 บ./เดือน)</span>
                 </button>
               )}
 

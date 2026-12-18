@@ -17,6 +17,7 @@ import {
   Link2,
   Lock,
   LogOut,
+  Megaphone,
   MessageSquare,
   PauseCircle,
   Receipt,
@@ -47,6 +48,7 @@ import {
   ReviewItem,
   ReviewModerationStatus,
 } from '../types/jitdermtae';
+import { AdminAnnouncementsTab } from './AdminAnnouncementsTab';
 import { AdminBookingScheduleTab } from './AdminBookingScheduleTab';
 import { AdminMindProgrammingTab } from './AdminMindProgrammingTab';
 
@@ -66,6 +68,7 @@ type AdminTab =
   | 'members'
   | 'referrals'
   | 'reviews'
+  | 'announcements'
   | 'accounting'
   | 'tools';
 type ToolsSubTab = 'ebook-links' | 'bookings' | 'site-editor';
@@ -73,9 +76,9 @@ type ToolsSubTab = 'ebook-links' | 'bookings' | 'site-editor';
 const TIER_LABELS: Record<MembershipTier['id'], string> = {
   free: 'สมาชิกฟรี',
   basic: 'สมาชิกพื้นฐาน (99 บ.)',
-  'vip-monthly': 'VIP รายเดือน (299 บ.)',
-  'vip-yearly': 'VIP รายปี (2,999 บ.)',
-  'vip-lifetime': 'VIP ตลอดชีพ (9,999 บ.)',
+  'vip-monthly': 'VIP รายเดือน (999 บ.)',
+  'vip-yearly': 'VIP รายปี (6,999 บ.)',
+  'vip-lifetime': 'VIP ตลอดชีพ (เดิม)',
 };
 
 function isSafeImageDataUrl(value?: string): value is string {
@@ -147,10 +150,10 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   >('all');
   const [reviewFilter, setReviewFilter] = useState<'all' | ReviewModerationStatus>('all');
 
-  // Payout modal state (with automatic 3% WHT & month-end cutoff cycle)
+  // Payout modal state (individual payer default 0% WHT & month-end cutoff cycle)
   const [payoutTarget, setPayoutTarget] = useState<MemberProfile | null>(null);
   const [payoutAmount, setPayoutAmount] = useState('');
-  const [payoutApplyWht, setPayoutApplyWht] = useState(true);
+  const [payoutApplyWht, setPayoutApplyWht] = useState(false);
   const [payoutCutoffCycle, setPayoutCutoffCycle] = useState('');
   const [payoutRecipientBank, setPayoutRecipientBank] = useState('');
   const [payoutRecipientTaxId, setPayoutRecipientTaxId] = useState('');
@@ -551,7 +554,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
       member.closedCycleUnpaid > 0 ? member.closedCycleUnpaid : member.unpaidCommission;
     setPayoutTarget(member);
     setPayoutAmount(defaultGross.toFixed(2));
-    setPayoutApplyWht(true);
+    setPayoutApplyWht(false);
     setPayoutCutoffCycle(cycleMonth);
     const defaultBank = [
       member.payoutBankName,
@@ -1125,19 +1128,19 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
             </div>
           )}
 
-          {/* ≥ 500 THB Payout Alert Banner (Month-End Cutoff -> Pay on 10th + 3% WHT) */}
+          {/* ≥ 500 THB Payout Alert Banner (Month-End Cutoff -> Pay on 10th · Individual Payer 100%) */}
           {stats && stats.eligiblePayoutAlerts.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F3D999] bg-[#FFFBEB] px-5 py-3 text-xs text-[#78350F] sm:px-6">
               <div className="flex items-center gap-2.5">
                 <AlertTriangle className="h-4 w-4 shrink-0 text-[#D97706]" />
                 <div>
                   <span className="font-bold">
-                    แจ้งเตือนค่าแนะนำครบ 500 บ. (ตัดยอดสิ้นเดือน {stats.payoutSchedule.closedCycleLabel} · จ่ายวันที่ 10 · หัก ณ ที่จ่าย 3%):
+                    แจ้งเตือนค่าแนะนำครบ 500 บ. (ตัดยอดสิ้นเดือน {stats.payoutSchedule.closedCycleLabel} · จ่ายวันที่ 10 · โอนเต็มจำนวน 100%):
                   </span>{' '}
                   {stats.eligiblePayoutAlerts
                     .map((a) =>
                       a.eligibleForCyclePayout
-                        ? `${a.name} พร้อมจ่ายรอบนี้ ฿${a.closedCycleUnpaid.toLocaleString('th-TH', { minimumFractionDigits: 2 })} (โอนสุทธิ 97% = ฿${a.estimatedNetTransfer.toLocaleString('th-TH', { minimumFractionDigits: 2 })})`
+                        ? `${a.name} พร้อมจ่ายรอบนี้ ฿${a.closedCycleUnpaid.toLocaleString('th-TH', { minimumFractionDigits: 2 })} (โอนเต็มจำนวน 100% = ฿${a.estimatedNetTransfer.toLocaleString('th-TH', { minimumFractionDigits: 2 })})`
                         : `${a.name} สะสมรวม ฿${a.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })} (รอตัดรอบสิ้นเดือน ${stats.payoutSchedule.currentMonthLabel})`,
                     )
                     .join(' · ')}
@@ -1153,20 +1156,20 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
             </div>
           )}
 
-          {/* Paused VIP Members Alert Banner (Immediate Pause + Saved Balance & Original Code) */}
+          {/* Paused Members Alert Banner (Immediate Pause + Saved Balance & Original Code) */}
           {pausedVipMembers.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F3D999] bg-[#FFF8E6] px-5 py-3 text-xs text-[#78350F] sm:px-6">
               <div className="flex items-center gap-2.5">
                 <PauseCircle className="h-4 w-4 shrink-0 text-[#D97706]" />
                 <div>
                   <span className="font-bold">
-                    สมาชิก VIP พักสิทธิ์ชั่วคราว {pausedVipMembers.length} ท่าน (ครบรอบอายุสมาชิกแล้ว):
+                    สมาชิกพักสิทธิ์ชั่วคราว {pausedVipMembers.length} ท่าน (ครบรอบอายุสมาชิกแล้ว):
                   </span>{' '}
                   ระบบพักสิทธิ์ค่าแนะนำ 10% และปรับเป็นฟรีชั่วคราวแล้ว โดยเก็บยอดสะสมเดิม (รวม ฿
                   {pausedVipMembers
                     .reduce((sum, m) => sum + m.unpaidCommission, 0)
                     .toLocaleString('th-TH', { minimumFractionDigits: 2 })}
-                  ) และรหัสแนะนำเดิมไว้ครบพร้อมเปิดใช้ต่อเมื่อต่ออายุ VIP 299
+                  ) และรหัสแนะนำเดิมไว้ครบพร้อมเปิดใช้ต่อเมื่อต่ออายุสมาชิก (99 / 999 / 6,999 บ.)
                 </div>
               </div>
               <button
@@ -1220,6 +1223,11 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                   id: 'reviews',
                   label: `รีวิวชุมชน${pendingReviewsCount > 0 ? ` (รออนุมัติ ${pendingReviewsCount})` : ` (${adminReviews.length})`}`,
                   icon: MessageSquare,
+                },
+                {
+                  id: 'announcements',
+                  label: 'เรื่องเด่น & ประกาศ',
+                  icon: Megaphone,
                 },
                 {
                   id: 'accounting',
@@ -1342,9 +1350,11 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                       {(stats?.memberCounts.total ?? 0).toLocaleString('th-TH')} คน
                     </p>
                     <p className="mt-1 text-[11px] text-[#59487A]">
-                      ฟรี {stats?.memberCounts.free ?? 0} · พื้นฐาน {stats?.memberCounts.basic ?? 0} · รายเดือน{' '}
-                      {stats?.memberCounts.vipMonthly ?? 0} · รายปี {stats?.memberCounts.vipYearly ?? 0} · ตลอดชีพ{' '}
-                      {stats?.memberCounts.vipLifetime ?? 0}
+                      ฟรี {stats?.memberCounts.free ?? 0} · พื้นฐาน {stats?.memberCounts.basic ?? 0} · VIP รายเดือน{' '}
+                      {stats?.memberCounts.vipMonthly ?? 0} · VIP รายปี {stats?.memberCounts.vipYearly ?? 0}
+                      {(stats?.memberCounts.vipLifetime ?? 0) > 0
+                        ? ` · ตลอดชีพ (เดิม) ${stats?.memberCounts.vipLifetime}`
+                        : ''}
                     </p>
                   </div>
 
@@ -1747,10 +1757,12 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                       ['all', `ทั้งหมด (${stats?.memberCounts.total ?? 0})`],
                       ['free', `สมาชิกฟรี (${stats?.memberCounts.free ?? 0})`],
                       ['basic', `สมาชิกพื้นฐาน 99 บ. (${stats?.memberCounts.basic ?? 0})`],
-                      ['vip-monthly', `VIP รายเดือน (${stats?.memberCounts.vipMonthly ?? 0})`],
-                      ['vip-yearly', `VIP รายปี (${stats?.memberCounts.vipYearly ?? 0})`],
-                      ['vip-lifetime', `VIP ตลอดชีพ (${stats?.memberCounts.vipLifetime ?? 0})`],
-                      ['vip-paused', `VIP พักสิทธิ์ชั่วคราว (${pausedVipMembers.length})`],
+                      ['vip-monthly', `VIP รายเดือน 999 บ. (${stats?.memberCounts.vipMonthly ?? 0})`],
+                      ['vip-yearly', `VIP รายปี 6,999 บ. (${stats?.memberCounts.vipYearly ?? 0})`],
+                      ...((stats?.memberCounts.vipLifetime ?? 0) > 0
+                        ? ([['vip-lifetime', `VIP ตลอดชีพเดิม (${stats?.memberCounts.vipLifetime ?? 0})`]] as const)
+                        : []),
+                      ['vip-paused', `สมาชิกพักสิทธิ์ชั่วคราว (${pausedVipMembers.length})`],
                     ] as const
                   ).map(([val, label]) => (
                     <button
@@ -1842,7 +1854,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                               <p className="mt-1 text-[11px] font-medium text-[#92400E]">
                                 หยุดคำนวณค่าแนะนำ 10% ชั่วคราว · เก็บรหัสเดิม ({m.referralCode || '-'}) และยอดสะสมเดิม ฿
                                 {m.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}{' '}
-                                ไว้ครบจนกว่าจะกลับมาต่ออายุ VIP 299
+                                ไว้ครบจนกว่าจะกลับมาต่ออายุสมาชิก (99 / 999 / 6,999 บ.)
                               </p>
                             )}
                           </div>
@@ -1922,14 +1934,14 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
               </div>
             )}
 
-            {/* ==================== TAB 4: REFERRAL 10% · MONTH-END CUTOFF · PAY ON 10TH · WHT 3% ==================== */}
+            {/* ==================== TAB 4: REFERRAL 10% · MONTH-END CUTOFF · PAY ON 10TH · INDIVIDUAL PAYER ==================== */}
             {activeTab === 'referrals' && (
               <div className="space-y-6">
-                {/* Payout Schedule & 3% WHT Rules Card */}
+                {/* Payout Schedule & Individual Payer Rules Card */}
                 <div className="rounded-2xl border border-[#DFD2F7] bg-[#FAF8FF] p-4 sm:p-5 text-xs leading-relaxed text-[#473866]">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-bold text-sm text-[#3B1F6B]">
-                      รอบตัดยอดสิ้นเดือน · โอนจ่ายทุกวันที่ 10 · คำนวณภาษีหัก ณ ที่จ่าย 3% อัตโนมัติ
+                      รอบตัดยอดสิ้นเดือน · โอนจ่ายทุกวันที่ 10 · โอนเต็มจำนวน 100% ในนามบุคคลธรรมดา
                     </p>
                     {stats && (
                       <span className="rounded-lg bg-[#4C1D95] px-2.5 py-1 text-[11px] font-semibold text-[#F8DC88]">
@@ -1937,7 +1949,14 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                       </span>
                     )}
                   </div>
-                  <ul className="mt-2 space-y-1">
+                  {stats?.payerInfo && (
+                    <div className="mt-2.5 rounded-xl border border-[#D8C7F5] bg-white px-3.5 py-2.5 text-xs text-[#241442]">
+                      <span className="font-bold text-[#4C1D95]">ผู้จ่ายเงินในนามบุคคลธรรมดา:</span>{' '}
+                      <strong>{stats.payerInfo.name}</strong> · เลขประจำตัวผู้เสียภาษี:{' '}
+                      <strong className="tabular-nums">{stats.payerInfo.taxId}</strong> · โอนจ่ายเต็มจำนวน 100% (ไม่มีหักภาษี ณ ที่จ่าย · เฉพาะข้อมูลหลังบ้าน)
+                    </div>
+                  )}
+                  <ul className="mt-2.5 space-y-1">
                     <li>
                       • <strong>ตัดยอดทุกวันสิ้นเดือน ({stats?.payoutSchedule.closedCycleLabel || '-'})</strong>: ยอดที่ปิดรอบสิ้นเดือนและรวมยอดยกมาครบ <strong>500 บาทขึ้นไป</strong> จะขึ้นสถานะพร้อมโอนวันที่ 10
                     </li>
@@ -1945,10 +1964,10 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                       • <strong>ยอดไม่ถึง 500 บ. หรือยอดระหว่างเดือน ({stats?.payoutSchedule.currentMonthLabel || '-'})</strong>: ระบบเก็บแยกและ <strong>ทบยอดไปรวมรอบสิ้นเดือนถัดไปโดยอัตโนมัติ</strong>
                     </li>
                     <li>
-                      • <strong>ภาษีหัก ณ ที่จ่าย 3% (ภ.ง.ด.3)</strong>: ระบบคำนวณแยกให้ครบทั้ง <strong>ยอดก่อนหัก 100%</strong>, <strong>หัก ณ ที่จ่าย 3%</strong>, และ <strong>ยอดโอนสุทธิ 97%</strong> จากบัญชี {PAYMENT_ACCOUNT_INFO.bankName} {PAYMENT_ACCOUNT_INFO.accountNumber}
+                      • <strong>สถานะผู้จ่ายเงินบุคคลธรรมดา (หัก ณ ที่จ่าย 0%)</strong>: โอนจ่ายเต็มจำนวน <strong>100%</strong> จากบัญชี {PAYMENT_ACCOUNT_INFO.bankName} {PAYMENT_ACCOUNT_INFO.accountNumber} โดยผู้รับค่าแนะนำยื่นรายได้ประจำปี (ภ.ง.ด.90) ด้วยตนเองตามกฎหมาย
                     </li>
                     <li>
-                      • <strong>กติกา VIP รายเดือน 299 บ. พักสิทธิ์ชั่วคราว</strong>: หากครบ 30 วันแล้วไม่ต่ออายุในเดือนถัดไป ระบบจะ <strong>พักสิทธิ์รับค่าแนะนำ 10% และลดสิทธิ์ใช้งานเป็นฟรีชั่วคราวทันที</strong> โดยยังคง <strong>เก็บยอดสะสมเดิมและรหัสแนะนำเดิมไว้ครบตลอด</strong> เมื่อกลับมาต่ออายุด้วยบัญชีเดิมจะเปิดใช้งานต่อพร้อมยอดเดิมทันทีค่ะ
+                      • <strong>กติกาพักสิทธิ์ชั่วคราว (พื้นฐาน 99 / VIP 999 / VIP 6,999)</strong>: หากครบกำหนดรอบสมาชิกแล้วไม่ต่ออายุ ระบบจะ <strong>พักสิทธิ์รับค่าแนะนำ 10% และลดสิทธิ์ใช้งานเป็นฟรีชั่วคราวทันที</strong> โดยยังคง <strong>เก็บยอดสะสมเดิมและรหัสแนะนำเดิมไว้ครบตลอด</strong> เมื่อกลับมาต่ออายุด้วยบัญชีเดิมจะเปิดใช้งานต่อพร้อมยอดเดิมทันทีค่ะ
                     </li>
                   </ul>
                 </div>
@@ -1964,25 +1983,24 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                       onClick={() =>
                         downloadCsvWithAuth(
                           '/api/admin/wht/export.csv',
-                          `jitdermtae-wht-3pct-pnd3-${new Date().toISOString().slice(0, 10)}.csv`,
+                          `jitdermtae-referral-payouts-${new Date().toISOString().slice(0, 10)}.csv`,
                         )
                       }
                       className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#D4C3F2] bg-white px-3 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC]"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      <span>ส่งออกรายงานหัก ณ ที่จ่าย 3% (ภ.ง.ด.3 .CSV)</span>
+                      <span>ส่งออกรายงานการจ่ายค่าแนะนำ 10% (.CSV)</span>
                     </button>
                   </div>
 
                   {activeReferrers.length === 0 ? (
                     <div className="rounded-2xl border border-[#EAE2F8] bg-[#FAF8FF] p-8 text-center text-sm text-[#645382]">
-                      ยังไม่มีสมาชิก VIP ที่มีรหัสแนะนำส่วนตัวในระบบ
+                      ยังไม่มีสมาชิกที่มีรหัสแนะนำส่วนตัวในระบบ
                     </div>
                   ) : (
                     <div className="space-y-3">
                       {activeReferrers.map((ref) => {
-                        const cycleWht = Math.round(ref.closedCycleUnpaid * 3) / 100;
-                        const cycleNet = Math.round((ref.closedCycleUnpaid - cycleWht) * 100) / 100;
+                        const cycleNet = Math.round(ref.closedCycleUnpaid * 100) / 100;
                         return (
                           <div
                             key={ref.memberId}
@@ -2056,7 +2074,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                                 </p>
                                 {ref.closedCycleUnpaid > 0 && (
                                   <p className="text-[11px] font-semibold tabular-nums text-[#1E6B3C]">
-                                    หัก 3% (฿{cycleWht.toLocaleString('th-TH', { minimumFractionDigits: 2 })}) → โอนสุทธิ ฿
+                                    โอนเต็มจำนวน 100% (บุคคลธรรมดา 0% WHT) = ฿
                                     {cycleNet.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                                   </p>
                                 )}
@@ -2077,7 +2095,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                                     className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#4C1D95] px-3.5 text-xs font-semibold text-white hover:bg-[#3B1578]"
                                   >
                                     <Upload className="h-3.5 w-3.5" />
-                                    <span>คำนวณหัก 3% · โอน &amp; แนบสลิป</span>
+                                    <span>คำนวณโอนจ่าย (100%) &amp; แนบสลิป</span>
                                   </button>
                                 )}
                               </div>
@@ -2089,10 +2107,10 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                   )}
                 </div>
 
-                {/* Completed Payouts History (with WHT 3% & SCB Transfer Slips) */}
+                {/* Completed Payouts History (with SCB Transfer Slips) */}
                 <div className="space-y-3">
                   <h3 className="text-base font-bold text-[#241442]">
-                    ประวัติการโอนจ่ายค่าแนะนำ · ภาษีหัก ณ ที่จ่าย 3% &amp; คลังสลิป ({stats?.payouts.length ?? 0} รายการ)
+                    ประวัติการโอนจ่ายค่าแนะนำ 10% &amp; คลังสลิป ({stats?.payouts.length ?? 0} รายการ)
                   </h3>
                   {!stats || stats.payouts.length === 0 ? (
                     <div className="rounded-2xl border border-[#EAE2F8] bg-[#FAF8FF] p-6 text-center text-xs text-[#645382]">
@@ -2159,10 +2177,10 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-base font-bold text-[#241442]">
-                      สมุดบัญชีรายรับ-รายจ่าย และภาษีหัก ณ ที่จ่าย 3% (ภ.ง.ด.3 / 50 ทวิ)
+                      สมุดบัญชีรายรับ-รายจ่าย และรายงานการจ่ายค่าแนะนำ 10% (ในนามบุคคลธรรมดา)
                     </h3>
                     <p className="text-xs text-[#645382]">
-                      สรุปรายรับจริงทุกช่องทาง รายจ่ายค่าแนะนำก่อนหัก (100%) และยอดภาษีหัก ณ ที่จ่าย 3% ที่ต้องนำส่งสรรพากร พร้อมไฟล์ CSV
+                      สรุปรายรับจริงทุกช่องทาง รายจ่ายค่าแนะนำ 10% (โอนเต็มจำนวน 100%) และรายการหัก ณ ที่จ่าย (ถ้ามี) พร้อมส่งออกไฟล์ CSV สำหรับยื่นภาษีประจำปี
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -2171,13 +2189,13 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                       onClick={() =>
                         downloadCsvWithAuth(
                           '/api/admin/wht/export.csv',
-                          `jitdermtae-wht-3pct-pnd3-${new Date().toISOString().slice(0, 10)}.csv`,
+                          `jitdermtae-referral-payouts-${new Date().toISOString().slice(0, 10)}.csv`,
                         )
                       }
                       className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#D4C3F2] bg-white px-3.5 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC]"
                     >
                       <Download className="h-4 w-4" />
-                      <span>ส่งออกรายงานหัก 3% (ภ.ง.ด.3 .CSV)</span>
+                      <span>ส่งออกรายงานจ่ายค่าแนะนำ (.CSV)</span>
                     </button>
                     <button
                       type="button"
@@ -2204,7 +2222,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                     </p>
                   </div>
                   <div className="rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] p-3.5">
-                    <p className="text-[11px] text-[#645382]">รายรับสมาชิก VIP</p>
+                    <p className="text-[11px] text-[#645382]">รายรับสมาชิก</p>
                     <p className="mt-1 font-display text-base font-bold tabular-nums text-[#241442]">
                       ฿{(stats?.revenue.membershipsTotal ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                     </p>
@@ -2222,7 +2240,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                     </p>
                   </div>
                   <div className="rounded-xl border border-[#DFD2F7] bg-[#F3EEFC] p-3.5">
-                    <p className="text-[11px] text-[#4C1D95]">หัก ณ ที่จ่าย 3% (ภ.ง.ด.3)</p>
+                    <p className="text-[11px] text-[#4C1D95]">หัก ณ ที่จ่าย (ถ้ามี)</p>
                     <p className="mt-1 font-display text-base font-bold tabular-nums text-[#4C1D95]">
                       ฿{(stats?.revenue.totalWhtWithheld ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                     </p>
@@ -2238,7 +2256,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                 {/* Monthly Summary Table */}
                 <div>
                   <h4 className="mb-2 text-sm font-bold text-[#241442]">
-                    สรุปรายรับ-รายจ่าย และภาษีหัก ณ ที่จ่าย 3% รายเดือน
+                    สรุปรายรับ-รายจ่าย และรายการจ่ายค่าแนะนำรายเดือน
                   </h4>
                   {!stats || stats.revenue.monthlyBreakdown.length === 0 ? (
                     <div className="rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] p-6 text-center text-xs text-[#645382]">
@@ -2253,7 +2271,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                             <th className="px-4 py-2.5 text-right font-semibold">รายการ</th>
                             <th className="px-4 py-2.5 text-right font-semibold">รายรับรวม</th>
                             <th className="px-4 py-2.5 text-right font-semibold">รายจ่ายค่าแนะนำ</th>
-                            <th className="px-4 py-2.5 text-right font-semibold">หัก ณ ที่จ่าย 3%</th>
+                            <th className="px-4 py-2.5 text-right font-semibold">หัก ณ ที่จ่าย (ถ้ามี)</th>
                             <th className="px-4 py-2.5 text-right font-semibold">สุทธิ</th>
                           </tr>
                         </thead>
@@ -2624,6 +2642,17 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
               />
             )}
 
+            {/* ================= TAB: TEACHER ANNOUNCEMENTS & HIGHLIGHTS ================= */}
+            {activeTab === 'announcements' && adminToken && (
+              <AdminAnnouncementsTab
+                adminToken={adminToken}
+                onSessionExpired={() => {
+                  setAdminToken(null);
+                  setAuthError('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
+                }}
+              />
+            )}
+
             {/* ================= TAB: COMMUNITY REVIEWS MODERATION ================= */}
             {activeTab === 'reviews' && (
               <div className="space-y-4">
@@ -2786,7 +2815,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
         </div>
       )}
 
-      {/* ================= RECORD PAYOUT & 3% WHT CALCULATOR MODAL ================= */}
+      {/* ================= RECORD PAYOUT MODAL (INDIVIDUAL PAYER DEFAULT 0% WHT) ================= */}
       {payoutTarget && (
         <div
           role="dialog"
@@ -2797,7 +2826,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
             <div className="flex items-start justify-between gap-3 border-b border-[#EFEAF9] pb-3">
               <div>
                 <p className="text-xs font-semibold text-[#6D28D9]">
-                  คำนวณจ่ายค่าแนะนำ 10% · หักภาษี ณ ที่จ่าย 3% (ภ.ง.ด.3)
+                  บันทึกโอนจ่ายค่าแนะนำ 10% · โอนเต็มจำนวน 100% ในนามบุคคลธรรมดา
                 </p>
                 <h4 className="mt-0.5 font-display text-base font-bold text-[#241442]">
                   โอนให้ {payoutTarget.name} ({payoutTarget.referralCode})
@@ -2870,7 +2899,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                 </div>
               </div>
 
-              {/* Automatic 3% Withholding Tax Breakdown Box */}
+              {/* Individual Payer / Optional WHT Breakdown Box */}
               <div className="rounded-xl border border-[#DFD2F7] bg-[#F8F5FF] p-4 space-y-2">
                 <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#3B1F6B]">
                   <input
@@ -2879,7 +2908,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                     onChange={(e) => setPayoutApplyWht(e.target.checked)}
                     className="h-4 w-4 accent-[#4C1D95]"
                   />
-                  <span>หักภาษี ณ ที่จ่าย 3% อัตโนมัติ (สำหรับยื่น ภ.ง.ด.3 &amp; ออก 50 ทวิ)</span>
+                  <span>หักภาษี ณ ที่จ่าย 3% (กรณีนิติบุคคลเท่านั้น · บุคคลธรรมดาไม่ต้องติ๊ก โอนเต็ม 100%)</span>
                 </label>
 
                 <div className="space-y-1 border-t border-[#E5DDF5] pt-2 text-xs tabular-nums">
@@ -2888,7 +2917,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                     <span>฿{payoutGrossNum.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between text-[#B45309]">
-                    <span>หักภาษี ณ ที่จ่าย {payoutApplyWht ? '3%' : '0%'} (เก็บนำส่งสรรพากร)</span>
+                    <span>หักภาษี ณ ที่จ่าย {payoutApplyWht ? '3%' : '0% (บุคคลธรรมดา)'}</span>
                     <span>-฿{payoutWhtNum.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                   </div>
                   <div className="flex justify-between border-t border-[#DFD2F7] pt-1.5 text-sm font-bold text-[#1E6B3C]">
@@ -2914,7 +2943,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-semibold text-[#3B1F6B]">
-                    เลขบัตร ปชช./ผู้เสียภาษี (สำหรับ 50 ทวิ)
+                    เลขบัตร ปชช./ผู้เสียภาษีผู้รับเงิน (บันทึกหลังบ้าน)
                   </label>
                   <input
                     type="text"
@@ -2937,13 +2966,13 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
 
               <div>
                 <label className="block text-xs font-semibold text-[#3B1F6B]">
-                  ที่อยู่ผู้รับเงิน (สำหรับออกหนังสือรับรอง 50 ทวิ)
+                  ที่อยู่ผู้รับเงิน (บันทึกหลักฐานหลังบ้าน)
                 </label>
                 <input
                   type="text"
                   value={payoutRecipientTaxAddress}
                   onChange={(e) => setPayoutRecipientTaxAddress(e.target.value)}
-                  placeholder="ระบุที่อยู่สำหรับออกใบหัก ณ ที่จ่าย (ไม่บังคับ)"
+                  placeholder="ระบุที่อยู่ผู้รับเงิน (ไม่บังคับ)"
                   className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
                 />
               </div>

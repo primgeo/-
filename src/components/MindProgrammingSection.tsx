@@ -52,6 +52,9 @@ import { ShareSiemSiImageModal } from './ShareSiemSiImageModal';
 interface MindProgrammingSectionProps {
   membershipTierId: MembershipTier['id'];
   isAdminUnlocked?: boolean;
+  isFreeTrialExpired?: boolean;
+  requiresGuestRegistration?: boolean;
+  onPromptRegister?: (reason: string) => void;
   refreshTrigger?: number;
   brandThai?: string;
   logoUrl?: string;
@@ -832,6 +835,9 @@ const BREATH_LOTUS_SLOTS = [
 export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
   membershipTierId,
   isAdminUnlocked = false,
+  isFreeTrialExpired = false,
+  requiresGuestRegistration = false,
+  onPromptRegister,
   refreshTrigger = 0,
   brandThai = 'จิตเดิมแท้',
   logoUrl,
@@ -934,7 +940,8 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
   const maxTrialsForTier = isBasicTier ? MAX_BASIC_TRIALS : MAX_FREE_TRIALS;
   const activeTrialsUsed = isBasicTier ? basicTrialsUsed : freeTrialsUsed;
   const trialsRemaining = Math.max(0, maxTrialsForTier - activeTrialsUsed);
-  const isLockedForNewDraw = !isVipUnlocked && trialsRemaining === 0;
+  const blockedByFreeExpiry = !isVipUnlocked && membershipTierId === 'free' && isFreeTrialExpired;
+  const isLockedForNewDraw = !isVipUnlocked && (trialsRemaining === 0 || blockedByFreeExpiry);
 
   const activeCategory = useMemo(
     () =>
@@ -967,11 +974,19 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
   };
 
   const handleProceedToShaker = () => {
+    if (requiresGuestRegistration && onPromptRegister) {
+      onPromptRegister(
+        'ล็อกอินสมาชิกฟรีด้วยเบอร์โทรศัพท์ (ไม่ต้องกรอกข้อมูลเยอะ) เพื่อรับสิทธิ์ทดลองวงแสงลมหายใจ 3 ครั้ง ภายใน 7 วันหลังลงทะเบียน พร้อมแต้มต้อนรับ 300 แต้มค่ะ',
+      );
+      return;
+    }
     if (isLockedForNewDraw) {
       onNotify?.(
-        isBasicTier
-          ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีวงแสงลมหายใจครบ 7 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ'
-          : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองวงแสงลมหายใจครบ 3 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ',
+        blockedByFreeExpiry
+          ? 'ครบสิทธิ์สมาชิกฟรี 7 วันหลังลงทะเบียนแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน เพื่อปลดล็อกวงแสงลมหายใจ 99 ชุดไม่จำกัดค่ะ'
+          : isBasicTier
+            ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีวงแสงลมหายใจครบ 7 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ'
+            : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองวงแสงลมหายใจครบ 3 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ',
       );
       onUpgradeClick();
       return;
@@ -1001,11 +1016,19 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
   };
 
   const handleStartShaking = () => {
+    if (requiresGuestRegistration && onPromptRegister) {
+      onPromptRegister(
+        'ล็อกอินสมาชิกฟรีด้วยเบอร์โทรศัพท์ เพื่อรับสิทธิ์ทดลองวงแสงลมหายใจ 3 ครั้ง ภายใน 7 วันหลังลงทะเบียน พร้อมแต้มต้อนรับ 300 แต้มค่ะ',
+      );
+      return;
+    }
     if (isLockedForNewDraw) {
       onNotify?.(
-        isBasicTier
-          ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีวงแสงลมหายใจครบ 7 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ'
-          : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองวงแสงลมหายใจครบ 3 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ',
+        blockedByFreeExpiry
+          ? 'ครบสิทธิ์สมาชิกฟรี 7 วันหลังลงทะเบียนแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน เพื่อปลดล็อกวงแสงลมหายใจ 99 ชุดไม่จำกัดค่ะ'
+          : isBasicTier
+            ? 'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีวงแสงลมหายใจครบ 7 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ'
+            : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองวงแสงลมหายใจครบ 3 ครั้งแล้วค่ะ กรุณาอัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดค่ะ',
       );
       onUpgradeClick();
       return;
@@ -1105,7 +1128,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
         }
         if (nextTrials >= MAX_BASIC_TRIALS) {
           onNotify?.(
-            'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีวงแสงลมหายใจครบ 7 ครั้งแล้วค่ะ อัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ',
+            'คุณใช้สิทธิ์สมาชิกพื้นฐานเปิดฟรีวงแสงลมหายใจครบ 7 ครั้งแล้วค่ะ อัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน เพื่อปลดล็อกครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ',
           );
         }
       } else {
@@ -1118,7 +1141,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
         }
         if (nextTrials >= MAX_FREE_TRIALS) {
           onNotify?.(
-            'คุณใช้สิทธิ์สมาชิกฟรีทดลองวงแสงลมหายใจครบ 3 ครั้งแล้วค่ะ อัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ',
+            'คุณใช้สิทธิ์สมาชิกฟรีทดลองวงแสงลมหายใจครบ 3 ครั้งแล้วค่ะ อัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน เพื่อปลดล็อกครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ',
           );
         }
       }
@@ -1310,7 +1333,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                   </span>
                 </p>
                 <p className="text-xs font-medium text-[#4F457D] sm:text-sm">
-                  เปิดฟรีได้ 7 ครั้ง จากนั้นอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดทุกวันค่ะ
+                  เปิดฟรีได้ 7 ครั้ง จากนั้นอัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน เพื่อปลดล็อกใช้งานไม่จำกัดทุกวันค่ะ
                 </p>
               </div>
             ) : (
@@ -1322,7 +1345,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                   </span>
                 </p>
                 <p className="text-xs font-medium text-[#4F457D] sm:text-sm">
-                  ทดลองฟรีได้ 3 ครั้ง จากนั้นอัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน เพื่อปลดล็อกครบ 99 ชุดไม่จำกัดทุกวันค่ะ
+                  ทดลองฟรีได้ 3 ครั้ง จากนั้นอัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน เพื่อปลดล็อกครบ 99 ชุดไม่จำกัดทุกวันค่ะ
                 </p>
               </div>
             )}
@@ -1345,7 +1368,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                 className="prism-gradient-btn inline-flex h-11 items-center gap-1.5 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition-transform hover:scale-[1.01] whitespace-nowrap"
               >
                 <Crown className="h-4 w-4" />
-                <span>สมัคร VIP ฿299</span>
+                <span>สมัคร VIP ฿999</span>
               </button>
             )}
           </div>
@@ -1570,7 +1593,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                             : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองครบ 3 ครั้งแล้วค่ะ'}
                         </p>
                         <p className="mt-1">
-                          อัปเกรดเป็น <strong className="text-[#8B1F9E]">VIP รายเดือน 299 บาท/เดือน</strong> เพื่อปลดล็อกวงแสงลมหายใจครบทั้ง 99 ชุดข้อความ ฝึกหายใจรับพลังใจและฟังเสียงอ่านได้ทุกวันไม่จำกัด พร้อมสิทธิ์เปิดไพ่ไม่จำกัดค่ะ
+                          อัปเกรดเป็น <strong className="text-[#8B1F9E]">VIP รายเดือน 999 บาท/เดือน</strong> เพื่อปลดล็อกวงแสงลมหายใจครบทั้ง 99 ชุดข้อความ ฝึกหายใจรับพลังใจและฟังเสียงอ่านได้ทุกวันไม่จำกัด พร้อมสิทธิ์เปิดไพ่ไม่จำกัดค่ะ
                         </p>
                       </div>
                     </div>
@@ -1580,7 +1603,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                       className="prism-gradient-btn mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition-transform hover:scale-[1.01] whitespace-nowrap"
                     >
                       <Crown className="h-4 w-4" />
-                      <span>อัปเกรดเป็น VIP รายเดือน 299 บาท/เดือน</span>
+                      <span>อัปเกรดเป็น VIP รายเดือน 999 บาท/เดือน</span>
                     </button>
                   </div>
                 ) : (
@@ -1778,7 +1801,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                         className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition-transform hover:scale-[1.01] whitespace-nowrap"
                       >
                         <Crown className="h-4 w-4" />
-                        <span>อัปเกรด VIP รายเดือน 299 บ./เดือน</span>
+                        <span>อัปเกรด VIP รายเดือน 999 บ./เดือน</span>
                       </button>
                     )}
                   </div>
@@ -1791,7 +1814,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                           : 'ครบสิทธิ์สมาชิกฟรีทดลอง 3 ครั้งแล้วค่ะ'}
                       </p>
                       <p className="mt-1 leading-relaxed">
-                        ต้องการใช้งานวงแสงลมหายใจครบทั้ง 99 ชุดข้อความและฟังเสียงอ่านนำต่อทุกวันไม่จำกัด แนะนำอัปเกรดเป็น <strong>VIP รายเดือน 299 บาท/เดือน</strong> ได้เลยค่ะ
+                        ต้องการใช้งานวงแสงลมหายใจครบทั้ง 99 ชุดข้อความและฟังเสียงอ่านนำต่อทุกวันไม่จำกัด แนะนำอัปเกรดเป็น <strong>VIP รายเดือน 999 บาท/เดือน</strong> ได้เลยค่ะ
                       </p>
                     </div>
                   )}
@@ -1996,7 +2019,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                             className="prism-gradient-btn inline-flex h-12 items-center gap-2 rounded-xl px-6 text-sm font-bold text-white shadow-sm whitespace-nowrap"
                           >
                             <Crown className="h-4 w-4" />
-                            <span>อัปเกรด VIP ฿299 เพื่อเปิดไม่จำกัด</span>
+                            <span>อัปเกรด VIP ฿999 เพื่อเปิดไม่จำกัด</span>
                           </button>
                         ) : (
                           <button

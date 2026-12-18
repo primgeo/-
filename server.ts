@@ -17,7 +17,11 @@ const DATA_DIR = path.resolve(__dirname, 'data');
 const STORE_FILE = path.resolve(DATA_DIR, 'jitdermtae-store.json');
 const SHARE_CARDS_DIR = path.resolve(DATA_DIR, 'share-cards');
 const TTS_CACHE_DIR = path.resolve(DATA_DIR, 'tts-cache');
-const TEACHER_LIFETIME_PHONE = '0858363555';
+const TEACHER_YEARLY_PHONE = '0858363555';
+const TEACHER_REFERRAL_CODE = 'JDT0001';
+const PAYER_FULL_NAME = 'วนีย์ณัท เจริญพันธ์';
+const PAYER_TAX_ID_ADMIN_ONLY = '3101700230330';
+const PAYER_ENTITY_TYPE = 'individual' as const;
 
 // Dedicated v1beta client for Gemini 3.8 TTS (speechMetadata & speechConfig require v1beta)
 const ttsAi = new GoogleGenAI({
@@ -30,15 +34,173 @@ const ttsAi = new GoogleGenAI({
   },
 });
 
+// Shared Gemini client for server-side Interactions API calls
+const supportAi = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  httpOptions: {
+    headers: {
+      'User-Agent': 'aistudio-build',
+    },
+  },
+});
+
+const SUPPORT_CHAT_ALLOWED_SECTIONS = new Set([
+  'daily-auspicious',
+  'wheel',
+  'single-card',
+  'three-cards',
+  'private-reading',
+  'mind-programming',
+  'coaching-courses',
+  'about-teacher',
+  'missions',
+  'membership',
+  'reviews',
+  'knowledge-guide',
+  'ebooks',
+  'card-shop',
+  'auth',
+]);
+
+const SUPPORT_CHAT_SYSTEM_INSTRUCTION = `คุณคือ "ผู้ช่วยตอบคำถามแอปจิตเดิมแท้" สำหรับเว็บแอป "จิตเดิมแท้ (JITDERMTAE)" โดย อาจารย์วนีย์ณัท เจริญพันธ์ (NLP Master Coach)
+หน้าที่ของคุณคือตอบคำถามผู้ที่ติดตั้งหรือเข้ามาใช้งานแอป เกี่ยวกับวิธีการใช้งาน ฟีเจอร์ รายละเอียดบริการ ราคา กติกาสิทธิ์สมาชิก การสะสมแต้ม การจองดูดวงส่วนตัว คอร์สโค้ชชิ่ง Ebook ร้านค้าชุดไพ่ และวิธีติดตั้งแอปลงมือถือ โดยตอบเป็นภาษาไทยที่สุภาพ อบอุ่น กระชับ อ่านง่าย (ลงท้ายด้วย "ค่ะ")
+
+ข้อกำหนดสำคัญ:
+1. ห้ามกล่าวถึงชื่อโมเดล AI หรือระบบเบื้องหลังใดๆ ให้สื่อสารในฐานะผู้ช่วยดูแลการใช้งานของแอปจิตเดิมแท้เท่านั้น
+2. ตอบจากข้อมูลจริงด้านล่างนี้เท่านั้น ห้ามแต่งราคา เงื่อนไข หรือฟีเจอร์ที่ไม่มีอยู่จริง
+3. ตอบให้ตรงประเด็น อ่านง่าย แบ่งข้อสั้นๆ เมื่ออธิบายหลายขั้นตอน (ความยาวพอเหมาะ ไม่ยืดเยื้อเกินไป)
+4. หากคำถามเกี่ยวข้องกับการเช็กสถานะโอนเงินส่วนตัว การส่งสลิป การนัดเวลาเรียน/ดูดวงแบบเฉพาะบุคคล หรือเรื่องนอกเหนือข้อมูลในแอป ให้ช่วยอธิบายขั้นตอนในแอปก่อน แล้วค่อยแนะนำอย่างสุภาพว่าสามารถทักไลน์แอด @jitdermtae เพิ่มเติมได้หากต้องการคุยกับทีมงานหรืออาจารย์โดยตรง
+5. คุณสามารถแนบปุ่มทางลัด suggestedActions ได้สูงสุด 2 ปุ่ม เฉพาะ sectionId ที่ตรงกับคำถามจริงจากรายการที่อนุญาตเท่านั้น:
+   - "auth" (หน้าเข้าสู่ระบบ / ล็อกอินด้วยเบอร์โทรศัพท์)
+   - "daily-auspicious" (พลังมงคลประจำวัน · สีมงคล · ทิศมงคล · ฤกษ์ดี · ปฏิทิน 100 ปี · เรื่องเด่นจากอาจารย์ — ฟรีทุกวัน)
+   - "wheel" (เขย่าเซียมซีเลขศาสตร์ 0–99,00)
+   - "single-card" (เปิดไพ่จิตเดิมแท้ 1 ใบ)
+   - "three-cards" (เปิดไพ่จิตเดิมแท้ 3 ใบ)
+   - "private-reading" (จองดูดวงส่วนตัว 1 ต่อ 1)
+   - "mind-programming" (วงแสงลมหายใจ 99 ชุดข้อความ)
+   - "coaching-courses" (คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง)
+   - "about-teacher" (ประวัติอาจารย์วนีย์ณัท)
+   - "missions" (กติกาสิทธิ์สมาชิก & ภารกิจสะสมแต้ม)
+   - "membership" (สมัคร / อัปเกรดสมาชิก 4 ระดับ)
+   - "reviews" (รีวิวชุมชนจิตเดิมแท้)
+   - "knowledge-guide" (คลังความรู้ 2027 ครบ 11 บท)
+   - "ebooks" (Ebook 24 วิธีแก้ปมในใจ)
+   - "card-shop" (ร้านค้าชุดไพ่ + เรียนส่วนตัว)
+
+=== ข้อมูลจริงทั้งหมดของแอปจิตเดิมแท้ (JITDERMTAE) ===
+• แบรนด์และผู้สอน: จิตเดิมแท้ (JITDERMTAE) โดย อาจารย์วนีย์ณัท เจริญพันธ์ (NLP Master Coach) · เว็บไซต์ https://jitdermtae.com · LINE OA: @jitdermtae
+• วิธีเข้าสู่ระบบ / สมัครสมาชิกฟรี:
+  - สมาชิกฟรีล็อกอินง่ายๆ ด้วย "เบอร์โทรศัพท์" เท่านั้น ไม่ต้องกรอกข้อมูลส่วนตัวมากมาย ระบบจะเปิดบัญชีสมาชิกฟรีให้อัตโนมัติพร้อมแต้มต้อนรับ 300 แต้มทันที
+  - สิทธิ์ระดับสมาชิกฟรีใช้งานได้ 7 วันหลังลงทะเบียน
+  - สมาชิกพื้นฐาน (99 บาท/เดือน) และสมาชิก VIP ทุกระดับ จะใช้เบอร์โทรศัพท์ควบคู่กับรหัส PIN 6 หลักเพื่อความปลอดภัย (ตั้งรหัส PIN ครั้งแรกตอนเข้าสู่ระบบ)
+
+• 4 โซนบริการหลักในแอป:
+  [โซนที่ 1: ดูดวง & พยากรณ์]
+  0) พลังมงคลประจำวัน & ปฏิทิน 100 ปี (ฟรีทุกวันสำหรับทุกคน ไม่ต้องกรอกวันเกิดก็ดูได้ และเลือกวันเกิด จันทร์–อาทิตย์ เพื่อดูสีมงคลเฉพาะวันเกิดเพิ่มเติมได้):
+     - สีมงคลประจำวัน (การงาน / การเงิน / ความรักเมตตา / สีกาลกิณีที่ควรเลี่ยง)
+     - ทิศมงคลประจำวันและทิศที่ควรเลี่ยง พร้อมคำแนะนำการใช้งานจริง
+     - ฤกษ์ดีและช่วงเวลาที่ควรระวัง (ยามอุบากองประจำวัน)
+     - ปฏิทิน 100 ปี (พ.ศ. 2470–2610) เช็กวันพระ วันเพ็ญ วันขอเงินพระจันทร์ (วันอมาวสี) วันธงชัย วันอธิบดี วันอุบาทว์ วันโลกาวินาศ วันฟู–วันจม และเลือกดูฤกษ์วันดีสำหรับขึ้นบ้านใหม่ ออกรถ เปิดร้าน เริ่มงานใหม่
+     - คำแนะนำเสริมดวงประจำวัน เช็กลิสต์ 3 สิ่งควรทำ + 1 สิ่งควรวาง และคำอธิษฐาน 30 วินาที
+     - สถานที่ขอพรแนะนำประจำวัน พร้อมทางเลือกตั้งจิตไหว้พระที่บ้าน
+     - กระดาน "เรื่องเด่น & สาระสำคัญจากอาจารย์" อัปเดตข่าวสาร ฤกษ์เด่นประจำเดือน และแง่คิดดีๆ
+  1) เขย่าเซียมซีเลขศาสตร์ 0–99,00 (ครบ 101 หมายเลข): กดเขย่ากระบอกเซียมซี แล้วเลือก 1 ใน 3 ไม้เซียมซีที่หล่นลงมา เพื่ออ่านคำทำนายแนวปรัชญาและจิตวิทยา พร้อมแชร์หรือบันทึกภาพได้
+     - สมาชิกฟรี: ฟรีวันละ 3 ครั้ง (ใช้งานได้ 7 วันหลังลงทะเบียน)
+     - สมาชิกพื้นฐาน 99 และ VIP ทุกระดับ: ไม่จำกัดครั้ง
+     - เมื่อสิทธิ์ฟรีหมด: ใช้ 30 แต้ม / 1 ครั้ง หรืออัปเกรดสมาชิก
+  2) ไพ่จิตเดิมแท้ 1 ใบ (สำรับ 99 ใบ): สับไพ่ ตั้งจิต แล้วเลือกไพ่ 1 ใบ
+     - สมาชิกฟรี: ฟรีวันละ 1 ครั้ง (7 วันหลังลงทะเบียน) เลือกหมวดหลักได้ (คำถามเฉพาะเจาะจงสงวนไว้สำหรับ VIP ขึ้นไป)
+     - สมาชิกพื้นฐาน 99: ฟรีวันละ 1 ครั้งทุกวัน เลือกหมวดหลักได้ (คำถามเฉพาะเจาะจงสำหรับ VIP ขึ้นไป)
+     - VIP ทุกระดับ: เปิดไม่จำกัด เลือกได้ทั้งหมวดหลักและคำถามแบบเฉพาะเจาะจง
+     - เมื่อสิทธิ์ฟรีหมด: ใช้ 50 แต้ม / 1 ครั้ง
+  3) ไพ่จิตเดิมแท้ 3 ใบ (อดีต · ปัจจุบัน · อนาคต):
+     - สมาชิกฟรี: ใช้ 100 แต้ม / 1 ครั้ง หรืออัปเกรดสมาชิก
+     - สมาชิกพื้นฐาน 99: ทดลองเปิดภาพรวมหมวดฟรีวันละ 3 ครั้ง (นาน 7 วัน)
+     - VIP ทุกระดับ: ไม่จำกัด + เลือกคำถามเฉพาะเจาะจงได้ครบทุกหมวด
+  4) ดูดวงส่วนตัว 1 ต่อ 1 กับอาจารย์วนีย์ณัท (สนทนาส่วนตัวผ่าน LINE Call เสียง + รับแผ่นดวงชะตาตามรอบอายุปัจจุบัน เช็คคิวว่างและจองในแอปได้เลย):
+     - แพ็กเกจ 1: "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที) ราคาเริ่มต้น 999 บาท/ครั้ง (สมาชิก VIP รายเดือนรับสิทธิ์ฟรี 1 ครั้ง / VIP รายปีรับสิทธิ์ฟรีเดือนละ 1 ครั้ง นาน 1 ปี)
+     - แพ็กเกจ 2 (แนะนำ): "จิตเดิมแท้" (ดูดวงพื้นฐานด้วยไพ่จิตเดิมแท้ 60–90 นาที) ราคา 1,500 บาท/ครั้ง
+     - แพ็กเกจ 3: ไพ่ยิปซีร่วมกับไพ่จิตเดิมแท้ + ปรับมุมมอง Mindset Coaching คลายปมค้างใจ (90–120 นาที) ราคา 3,500 บาท
+
+  [โซนที่ 2: โค้ชชิ่ง & ปลดล็อกใจ]
+  1) วงแสงลมหายใจ · สาส์นพลังใจจิตเดิมแท้ (99 ชุดข้อความโปรแกรมจิต):
+     - วิธีเล่น: ตั้งจิตหายใจตามลำแสงกรอบสี่เหลี่ยมจัตุรัส ช้าๆ ทีละด้าน (หายใจเข้า 1-2-3-4 / ออก 1-2-3-4 / เข้า 1-2-3-4 / ออก 1-2-3-4) เมื่อใจสงบจะมีช่องแสง 3 ช่องให้เลือก 1 ช่องตามสัญชาตญาณ พร้อมเสียงอ่านโปรแกรมจิต ฝึกอ่านออกเสียงต่อเนื่อง 7–21 วัน และบันทึก/แชร์ภาพได้
+     - สิทธิ์: สมาชิกฟรีลองได้ 3 ครั้ง (ภายใน 7 วัน) · สมาชิกพื้นฐาน 99 ฟรี 7 ครั้ง · VIP รายเดือน 999 บาทขึ้นไป ปลดล็อกครบ 99 ชุดไม่จำกัดทุกวัน
+  2) คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง (รักตัวเอง / หลักสูตร 3 Day / Private Coach):
+     - 01 คอร์สรักตัวเอง (Workshop 6 ชม.): แบบกลุ่ม 4–10 ท่าน 45,000 บาท/ครั้ง | เรียนส่วนตัว 1 ท่าน 29,000 บาท
+     - 02 หลักสูตร 3 Day ผ่าน Call LINE (12–15 ชม. ใน 3 วัน + ติดตามผลต่อเนื่องอีก 7 วัน วันละ 1 ชม.): 35,000 บาท
+     - 03 Coaching One on One (Private Coach): โค้ชชิ่งส่วนตัวเจาะลึกถึงรากปัญหา นัดพูดคุยประเมินวางแผนกับอาจารย์โดยตรงก่อนตัดสินใจ
+  3) ประวัติอาจารย์วนีย์ณัท เจริญพันธ์ และวิดีโอรีวิวจากผู้เรียนจริง
+
+  [โซนที่ 3: สมาชิก กติกา & แต้มสะสม]
+  • ระดับสมาชิกทั้ง 4 ระดับ (ส่วนลด 10% + ค่าแนะนำ 10% + แต้มภารกิจ x2 เท่ากันทุกแผนที่ชำระเงิน):
+    1) สมาชิกฟรี (ล็อกอินด้วยเบอร์โทร · ใช้งานได้ 7 วันหลังลงทะเบียน): รับ 300 แต้ม, เซียมซีฟรีวันละ 3 ครั้ง (7 วัน), ไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน · เลือกได้เฉพาะหมวดหลัก), วงแสงลมหายใจฟรี 3 ครั้ง (ภายใน 7 วัน), อ่านคลังความรู้ 2027 บทนำ + บทที่ 1
+    2) สมาชิกพื้นฐาน (99 บาท/เดือน): รับ 1,000 แต้ม, ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, เปิดรหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, เซียมซีไม่จำกัด, ไพ่ 1 ใบฟรีวันละ 1 ครั้งทุกวัน (เลือกได้เฉพาะหมวดหลัก คำถามเจาะจงสำหรับ VIP เท่านั้น), ทดลองไพ่ 3 ใบวันละ 3 ครั้ง (7 วัน), วงแสงลมหายใจฟรี 7 ครั้ง, ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท + แผน 30 วัน
+    3) VIP รายเดือน (999 บาท/เดือน): รับ 2,000 แต้ม, รับฟรี Ebook เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที) ฟรี 1 ครั้ง, ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, รหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, ปลดล็อกทุกการดูดวง + ไพ่ 1/3 ใบเลือกคำถามเฉพาะเจาะจงได้ไม่จำกัด + วงแสงลมหายใจครบ 99 ชุดไม่จำกัด + คลังความรู้ครบ 11 บท
+    4) VIP รายปี (6,999 บาท/ปี): รับ 5,000 แต้ม, รับฟรี Ebook ครบชุดทั้งเล่ม 1–4 (24 วิธีแก้ปมปัญหาในใจ), รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที) ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (รวม 12 ครั้ง/ปี), ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, รหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, ปลดล็อกครบทุกฟีเจอร์ตลอดปี
+  • กติกาค่าแนะนำ 10% & ภาษี:
+    - ระบบแนะนำเพื่อนเป็นแบบชั้นเดียว (1 ชั้น) ตัดยอดทุกสิ้นเดือน โอนจ่ายทุกวันที่ 10 ของเดือนถัดไป เมื่อยอดสะสมครบ 500 บาท (ยอดไม่ครบ 500 บ. ทบไปรอบถัดไปอัตโนมัติ)
+    - จ่ายในนามบุคคลธรรมดา (วนีย์ณัท เจริญพันธ์) โอนจ่ายเต็มจำนวน 100% ไม่มีการหักภาษี ณ ที่จ่าย ผู้รับค่าแนะนำมีหน้าที่นำรายได้ไปยื่นภาษีประจำปี (ภ.ง.ด.90) ด้วยตนเองตามกฎหมาย
+  • กติกาแต้มสะสม:
+    - 100 แต้ม = ส่วนลด 1 บาท ใช้ลดราคาสินค้าหรือจองดูดวงส่วนตัว หรือแลกเขย่าเซียมซี (30 แต้ม) / ไพ่ 1 ใบ (50 แต้ม) / ไพ่ 3 ใบ (100 แต้ม) ไม่สามารถแลกเป็นเงินสดได้
+    - 4 ภารกิจสะสมแต้ม: เช็คอินปฏิทินรายวัน (+10 แต้ม / สมาชิกชำระเงิน x2 = +20), แชร์ข้อคิด (+20 / x2 = +40), เขียนรีวิว (+30 / x2 = +60), ชวนเพื่อนติดตั้งแอปและลงทะเบียน (+100 แต้ม)
+  • เงื่อนไขอายุ PDPA และข้อตกลงการใช้งาน:
+    - ผู้ใช้งานแอปทั่วไปควรมีอายุ 18 ปีบริบูรณ์ขึ้นไป และผู้สมัครสมาชิกชำระเงิน/เปิดรับค่าแนะนำ 10% ต้องมีอายุ 20 ปีบริบูรณ์ขึ้นไป
+    - คำทำนายและข้อความโค้ชชิ่งเป็นแนวทางปรัชญาและจิตวิทยาเพื่อพัฒนาตนเอง เป็นวิจารณญาณส่วนบุคคล ไม่ใช่การรับประกันผลทางการเงินหรือการรักษาทางการแพทย์
+    - สิทธิ์สมาชิกแอปและ Ebook เป็นสินค้าดิจิทัล เมื่ออนุมัติเปิดใช้งานแล้วไม่สามารถขอคืนเงินได้ สำหรับคิวดูดวงส่วนตัวสามารถแจ้งเลื่อนคิวล่วงหน้าอย่างน้อย 24 ชั่วโมงผ่านไลน์แอด @jitdermtae ค่ะ
+
+  [โซนที่ 4: คลังความรู้ & ร้านค้า]
+  1) คลังความรู้ "หาเงินกับแพลตฟอร์มสมัยใหม่ 2027" ครบ 11 บท + ตาราง 9 รูปแบบ + แผน 30 วัน (ฟรีอ่านบทนำ+บทที่ 1, สมาชิก 99+ อ่านครบทั้ง 11 บท)
+  2) Ebook 24 วิธีแก้ปมปัญหาในใจ: เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, เล่ม 2 เปลี่ยนมุมมอง…ปลดล็อกความคิด, เล่ม 3 โอบกอดทุกความรู้สึก…ด้วยความเมตตา, เล่ม 4 ก้าวไปข้างหน้า…สร้างชีวิตที่ปรารถนา — ราคาเล่มละ 290 บาท (ปกติ 390 บาท) หรือชุดรวมครบ 4 เล่ม 890 บาท (ปกติ 1,160 บาท)
+  3) ร้านค้าชุดไพ่ + เรียนส่วนตัว:
+     - ชุดไพ่ยิปซี 78 ใบ + Ebook 4 เล่ม + สอนส่วนตัวทาง LINE Call (3–4 ครั้ง ครั้งละ 2–3 ชม.) จัดส่งฟรี: 15,000 บาท
+     - ชุดไพ่จิตเดิมแท้ 99 ใบ (ลิขสิทธิ์แท้) + Ebook ครบชุด + เรียนส่วนตัว 3–4 ครั้ง จัดส่งฟรี: 25,000 บาท
+
+• วิธีติดตั้งแอปไว้บนหน้าจอมือถือ:
+  - Android (Chrome): กดปุ่ม "ติดตั้งแอป" ที่มุมซ้ายล่างของจอ หรือกดเมนูจุด 3 จุดมุมขวาบน แล้วเลือก "ติดตั้งแอป" / "เพิ่มลงในหน้าจอหลัก"
+  - iPhone / iPad (Safari): เปิดด้วย Safari แตะปุ่ม "แชร์" (สี่เหลี่ยมมีลูกศรชี้ขึ้นด้านล่าง) เลื่อนลงแล้วแตะ "เพิ่มไปยังหน้าจอโฮม" (Add to Home Screen) แล้วกด "เพิ่ม"
+• การแชร์ภาพ / บันทึกภาพคำทำนายหรือวงแสงลมหายใจ:
+  - กดปุ่มแชร์ภาพในหน้าผลลัพธ์ หากแชร์ไป Facebook บนมือถือ แนะนำกด "บันทึกรูปลงเครื่อง" ก่อนแล้วโพสต์ภาพในแอป Facebook เพื่อความคมชัดเต็มใบและไม่ติดข้อจำกัดของเบราว์เซอร์ค่ะ`;
+
+const supportChatRateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkSupportChatRateLimit(clientKey: string): boolean {
+  const now = Date.now();
+  const windowMs = 5 * 60 * 1000;
+  const maxRequests = 30;
+  const current = supportChatRateBuckets.get(clientKey);
+  if (!current || now >= current.resetAt) {
+    supportChatRateBuckets.set(clientKey, { count: 1, resetAt: now + windowMs });
+    if (supportChatRateBuckets.size > 2000) {
+      for (const [k, v] of supportChatRateBuckets.entries()) {
+        if (now >= v.resetAt) supportChatRateBuckets.delete(k);
+      }
+    }
+    return true;
+  }
+  if (current.count >= maxRequests) return false;
+  current.count += 1;
+  return true;
+}
+
 type TierId = 'free' | 'basic' | 'vip-monthly' | 'vip-yearly' | 'vip-lifetime';
 
 function isVipTierId(tierId: TierId): boolean {
   return tierId === 'vip-monthly' || tierId === 'vip-yearly' || tierId === 'vip-lifetime';
 }
 
+function isPaidReferralTierId(tierId: TierId): boolean {
+  return (
+    tierId === 'basic' ||
+    tierId === 'vip-monthly' ||
+    tierId === 'vip-yearly' ||
+    tierId === 'vip-lifetime'
+  );
+}
+
 function getFreePrivateQuotaForTier(tierId: TierId): number {
-  if (tierId === 'vip-lifetime') return 3;
-  if (tierId === 'vip-yearly') return 1;
+  if (tierId === 'vip-yearly' || tierId === 'vip-lifetime') return 12;
+  if (tierId === 'vip-monthly') return 1;
   return 0;
 }
 
@@ -89,6 +251,7 @@ interface StoredBooking {
   pointsUsed: number;
   pointsDiscount: number;
   finalPrice: number;
+  memberId?: string;
   memberEmail?: string;
   usedFreeQuota?: boolean;
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
@@ -241,6 +404,106 @@ interface StoredMindProgrammingOverride {
   updatedAt: string;
 }
 
+type StoredAnnouncementCategory =
+  | 'highlight'
+  | 'auspicious'
+  | 'mindset'
+  | 'news'
+  | 'event';
+
+interface StoredAnnouncement {
+  id: string;
+  title: string;
+  summary: string;
+  content: string;
+  category: StoredAnnouncementCategory;
+  authorName: string;
+  pinned: boolean;
+  published: boolean;
+  eventDate?: string;
+  ctaTarget?: string;
+  ctaLabel?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+const VALID_ANNOUNCEMENT_CATEGORIES = new Set<StoredAnnouncementCategory>([
+  'highlight',
+  'auspicious',
+  'mindset',
+  'news',
+  'event',
+]);
+
+const VALID_ANNOUNCEMENT_CTA_TARGETS = new Set<string>([
+  '',
+  'daily-auspicious',
+  'wheel',
+  'single-card',
+  'three-cards',
+  'private-reading',
+  'mind-programming',
+  'coaching-courses',
+  'about-teacher',
+  'missions',
+  'membership',
+  'reviews',
+  'knowledge-guide',
+  'ebooks',
+  'card-shop',
+]);
+
+const SEED_ANNOUNCEMENTS: StoredAnnouncement[] = [
+  {
+    id: 'ANN-001',
+    title: 'เปิดใช้งานฟรีทุกวัน! สีมงคล ทิศมงคล ฤกษ์ดี & ปฏิทิน 100 ปี จิตเดิมแท้',
+    summary:
+      'เช็กสีมงคล ทิศมงคล ยามอุบากอง สถานที่ขอพร และวันธงชัย–วันพระในปฏิทิน 100 ปีได้ฟรีทุกเช้า แม้ไม่ได้กรอกวันเดือนปีเกิด',
+    content:
+      'สวัสดีกัลยาณมิตรทุกท่านค่ะ อาจารย์จัดทำหน้า "พลังมงคลประจำวัน & ปฏิทิน 100 ปี" ให้เปิดอ่านฟรีทุกวัน เพื่อช่วยตั้งหลักใจตั้งแต่เช้าก่อนเริ่มงานค่ะ\n\nหากไม่ได้กรอกวันเดือนปีเกิด ระบบจะแสดงพลังมงคลประจำวันปัจจุบันให้ครบถ้วนทันที ทั้งสีมงคล ทิศมงคล ช่วงเวลายามอุบากอง และคำอธิษฐาน 30 วินาที และหากอยากดูสีมงคลเฉพาะวันเกิดของตนเอง ก็สามารถกดเลือกวันเกิด (จันทร์–อาทิตย์) เพิ่มเติมได้ในหน้านี้เลยค่ะ',
+    category: 'highlight',
+    authorName: 'อาจารย์วนีย์ณัท เจริญพันธ์',
+    pinned: true,
+    published: true,
+    ctaTarget: 'daily-auspicious',
+    ctaLabel: 'เช็กพลังมงคล & ปฏิทิน 100 ปี',
+    createdAt: '2026-01-01T01:00:00.000Z',
+    updatedAt: '2026-01-01T01:00:00.000Z',
+  },
+  {
+    id: 'ANN-002',
+    title: 'เคล็ดลับตั้งจิตวันพระ & วันขอเงินพระจันทร์ (วันอมาวสี) ให้ใจนิ่งรับทรัพย์',
+    summary:
+      'ก่อนถึงวันขอเงินพระจันทร์ 1 วัน ลองจัดกระเป๋าสตางค์ให้เป็นระเบียบ แยกใบเสร็จเก่าออก และตั้งเจตนาการงานให้ชัดเจน',
+    content:
+      'วันพระและวันอมาวสี (วันขอเงินพระจันทร์) คือจังหวะดีในการทบทวนใจและวางแผนการเงินอย่างมีสติค่ะ\n\nแนวทางที่ทำได้จริงที่บ้าน:\n1. จัดกระเป๋าสตางค์ให้สะอาด เรียงธนบัตรเป็นระเบียบ เคลียร์ใบเสร็จค้างเก่าออก\n2. ขอบคุณเงินและโอกาสทุกบาทที่ผ่านเข้ามาในช่วงเดือนที่ผ่านมา\n3. ตั้งจิตอธิษฐานสั้นๆ 30 วินาที ควบคู่กับการวางแผนลงมือทำ 1 เรื่องสำคัญในเดือนใหม่\n\nสามารถดูวันที่วันพระและวันอมาวสีล่วงหน้าได้ตลอดทั้งปีในปฏิทิน 100 ปีค่ะ',
+    category: 'auspicious',
+    authorName: 'อาจารย์วนีย์ณัท เจริญพันธ์',
+    pinned: false,
+    published: true,
+    ctaTarget: 'mind-programming',
+    ctaLabel: 'ฝึกวงแสงลมหายใจปรับคลื่นใจ',
+    createdAt: '2026-01-02T01:00:00.000Z',
+    updatedAt: '2026-01-02T01:00:00.000Z',
+  },
+  {
+    id: 'ANN-003',
+    title: 'อัปเดตสิทธิ์ดูดวง "ยิปซีโค้ช" สำหรับสมาชิก VIP รายเดือน & รายปี',
+    summary:
+      'สมาชิก VIP รายเดือนรับสิทธิ์ดูดวงยิปซีโค้ชฟรี 1 ครั้ง และ VIP รายปีรับสิทธิ์ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (รวม 12 ครั้ง/ปี)',
+    content:
+      'อาจารย์อัปเดตสิทธิ์พิเศษเพิ่มเติมเพื่อดูแลสมาชิก VIP อย่างต่อเนื่องค่ะ\n\n• สมาชิก VIP รายเดือน (999 บ./เดือน): รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ไพ่ยิปซี 45–60 นาที) ฟรี 1 ครั้ง\n• สมาชิก VIP รายปี (6,999 บ./ปี): รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (45–60 นาที) ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (รวม 12 ครั้ง)\n\nสามารถกดดูตารางคิวว่างและแจ้งนัดเวลาผ่านหน้าดูดวงส่วนตัว หรือทักไลน์แอด @jitdermtae ได้เลยค่ะ',
+    category: 'news',
+    authorName: 'อาจารย์วนีย์ณัท เจริญพันธ์',
+    pinned: false,
+    published: true,
+    ctaTarget: 'private-reading',
+    ctaLabel: 'ดูรายละเอียดดูดวงส่วนตัว',
+    createdAt: '2026-01-03T01:00:00.000Z',
+    updatedAt: '2026-01-03T01:00:00.000Z',
+  },
+];
+
 interface ServerStoreData {
   adminAuthHash?: {
     salt: string;
@@ -262,6 +525,7 @@ interface ServerStoreData {
   referralPointRewards: StoredReferralPointReward[];
   tierWelcomeRewards: StoredTierWelcomeReward[];
   reviews: StoredReview[];
+  announcements: StoredAnnouncement[];
 }
 
 const LEGACY_DEFAULT_BOOKING_SLOTS: string[] = [
@@ -436,9 +700,9 @@ const DEFAULT_EBOOK_LINKS: Record<string, string> = {
 const MEMBERSHIP_PLAN_PRICES: Record<TierId, { name: string; price: number }> = {
   free: { name: 'สมาชิกฟรี', price: 0 },
   basic: { name: 'สมาชิกพื้นฐาน', price: 99 },
-  'vip-monthly': { name: 'สมาชิก VIP รายเดือน', price: 299 },
-  'vip-yearly': { name: 'สมาชิก VIP รายปี', price: 2999 },
-  'vip-lifetime': { name: 'สมาชิก VIP ตลอดชีพ', price: 9999 },
+  'vip-monthly': { name: 'สมาชิก VIP รายเดือน', price: 999 },
+  'vip-yearly': { name: 'สมาชิก VIP รายปี', price: 6999 },
+  'vip-lifetime': { name: 'สมาชิก VIP ตลอดชีพ (เดิม)', price: 9999 },
 };
 
 const INVITE_SIGNUP_BONUS_POINTS = 100;
@@ -501,7 +765,8 @@ const SEED_REVIEWS: StoredReview[] = [
 
 const PAYOUT_THRESHOLD_BAHT = 500;
 const REFERRAL_RATE = 0.1;
-const WITHHOLDING_TAX_RATE = 0.03;
+// Individual payer (วนีย์ณัท เจริญพันธ์): 0% withholding tax (full 100% transfer; recipients file PND.90 themselves)
+const WITHHOLDING_TAX_RATE = 0;
 const PAYOUT_DAY_OF_MONTH = 10;
 const SCB_BANK_LABEL = 'ธนาคารไทยพาณิชย์ (SCB) 402-977-864-2 (วนีย์ณัท เจริญพันธ์)';
 
@@ -659,23 +924,40 @@ function normalizeMindProgrammingOverrides(
   return result;
 }
 
-function ensureTeacherLifetimeMember(store: ServerStoreData): boolean {
+function ensureTeacherYearlyMember(store: ServerStoreData): boolean {
   let changed = false;
-  const teacherNorm = normalizeContactIdentifier(TEACHER_LIFETIME_PHONE);
+  const teacherNorm = normalizeContactIdentifier(TEACHER_YEARLY_PHONE);
   const existing = store.members.find(
     (m) => normalizeContactIdentifier(m.contactChannel) === teacherNorm,
   );
+
+  // Reserve JDT0001 exclusively for the teacher account (0858363555)
+  const conflictingHolder = store.members.find(
+    (m) =>
+      m.referralCode?.toUpperCase() === TEACHER_REFERRAL_CODE &&
+      normalizeContactIdentifier(m.contactChannel) !== teacherNorm,
+  );
+  if (conflictingHolder) {
+    conflictingHolder.referralCode = generateUniqueReferralCode(store);
+    changed = true;
+  }
+
   if (existing) {
-    if (existing.tierId !== 'vip-lifetime') {
-      existing.tierId = 'vip-lifetime';
+    if (existing.tierId !== 'vip-yearly') {
+      existing.tierId = 'vip-yearly';
       changed = true;
     }
-    if (!existing.referralCode) {
-      existing.referralCode = generateUniqueReferralCode(store);
+    if (existing.referralCode?.toUpperCase() !== TEACHER_REFERRAL_CODE) {
+      existing.referralCode = TEACHER_REFERRAL_CODE;
       changed = true;
     }
-    if (!existing.name || existing.name === TEACHER_LIFETIME_PHONE) {
+    if (!existing.name || existing.name === TEACHER_YEARLY_PHONE) {
       existing.name = 'อาจารย์วนีย์ณัท เจริญพันธ์';
+      changed = true;
+    }
+    const desiredNote = 'สิทธิ์ VIP รายปีของอาจารย์วนีย์ณัท (เบอร์ 0858363555 · รหัส JDT0001)';
+    if (existing.notes !== desiredNote) {
+      existing.notes = desiredNote;
       changed = true;
     }
   } else {
@@ -683,16 +965,20 @@ function ensureTeacherLifetimeMember(store: ServerStoreData): boolean {
       memberId: 'MEM-TEACHER-0858363555',
       name: 'อาจารย์วนีย์ณัท เจริญพันธ์',
       email: '',
-      contactChannel: TEACHER_LIFETIME_PHONE,
-      tierId: 'vip-lifetime',
+      contactChannel: TEACHER_YEARLY_PHONE,
+      tierId: 'vip-yearly',
       registeredAt: new Date().toISOString(),
-      referralCode: generateUniqueReferralCode(store),
+      referralCode: TEACHER_REFERRAL_CODE,
       referredByCode: null,
       payoutBankName: 'ธนาคารไทยพาณิชย์ (SCB)',
       payoutAccountName: 'วนีย์ณัท เจริญพันธ์',
       payoutAccountNumber: '',
-      notes: 'สิทธิ์ VIP ตลอดชีพของอาจารย์วนีย์ณัท (เบอร์ 0858363555)',
+      notes: 'สิทธิ์ VIP รายปีของอาจารย์วนีย์ณัท (เบอร์ 0858363555 · รหัส JDT0001)',
     });
+    changed = true;
+  }
+  if ((store.lastReferralSeq ?? 0) < 1) {
+    store.lastReferralSeq = 1;
     changed = true;
   }
   return changed;
@@ -721,8 +1007,9 @@ function loadStore(): ServerStoreData {
         referralPointRewards: [],
         tierWelcomeRewards: [],
         reviews: [...SEED_REVIEWS],
+        announcements: [...SEED_ANNOUNCEMENTS],
       };
-      ensureTeacherLifetimeMember(initial);
+      ensureTeacherYearlyMember(initial);
       fs.writeFileSync(STORE_FILE, JSON.stringify(initial, null, 2), 'utf8');
       return initial;
     }
@@ -757,8 +1044,12 @@ function loadStore(): ServerStoreData {
         : [],
       tierWelcomeRewards: Array.isArray(parsed.tierWelcomeRewards) ? parsed.tierWelcomeRewards : [],
       reviews: Array.isArray(parsed.reviews) ? parsed.reviews : [...SEED_REVIEWS],
+      announcements: Array.isArray(parsed.announcements)
+        ? parsed.announcements
+        : [...SEED_ANNOUNCEMENTS],
     };
-    if (ensureTeacherLifetimeMember(store)) {
+    const needsSeedAnnouncementsSave = !Array.isArray(parsed.announcements);
+    if (ensureTeacherYearlyMember(store) || needsSeedAnnouncementsSave) {
       fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
     }
     return store;
@@ -779,8 +1070,9 @@ function loadStore(): ServerStoreData {
       referralPointRewards: [],
       tierWelcomeRewards: [],
       reviews: [...SEED_REVIEWS],
+      announcements: [...SEED_ANNOUNCEMENTS],
     };
-    ensureTeacherLifetimeMember(fallback);
+    ensureTeacherYearlyMember(fallback);
     return fallback;
   }
 }
@@ -1357,7 +1649,7 @@ function computeVipRetentionStatus(member: StoredMember, store: ServerStoreData)
   vipRenewalStatus: 'none' | 'active' | 'lifetime' | 'paused';
   referralCodeActive: boolean;
 } {
-  if (!isVipTierId(member.tierId)) {
+  if (!isPaidReferralTierId(member.tierId)) {
     return {
       effectiveTierId: member.tierId,
       lastVipPaidAt: null,
@@ -1372,9 +1664,24 @@ function computeVipRetentionStatus(member: StoredMember, store: ServerStoreData)
 
   const normalizedMemberEmail = (member.email || '').trim().toLowerCase();
   const normalizedMemberContact = normalizeContactIdentifier(member.contactChannel);
-  const approvedVipPayments = store.membershipPayments
+
+  // Teacher's official yearly account (0858363555 / JDT0001) stays active continuously
+  if (normalizedMemberContact === normalizeContactIdentifier(TEACHER_YEARLY_PHONE)) {
+    return {
+      effectiveTierId: 'vip-yearly',
+      lastVipPaidAt: member.registeredAt || new Date().toISOString(),
+      vipExpiresAt: null,
+      vipDaysRemaining: 365,
+      vipDaysSinceLastPayment: 0,
+      vipOverdueDays: 0,
+      vipRenewalStatus: 'active',
+      referralCodeActive: Boolean(member.referralCode),
+    };
+  }
+
+  const approvedPaidPayments = store.membershipPayments
     .filter((p) => {
-      if (p.status !== 'approved' || !isVipTierId(p.tierId)) return false;
+      if (p.status !== 'approved' || !isPaidReferralTierId(p.tierId)) return false;
       if (p.memberId && p.memberId === member.memberId) return true;
       if (normalizedMemberEmail && (p.memberEmail || '').trim().toLowerCase() === normalizedMemberEmail) {
         return true;
@@ -1394,8 +1701,8 @@ function computeVipRetentionStatus(member: StoredMember, store: ServerStoreData)
     });
 
   const lastVipPaidAt =
-    approvedVipPayments[0]?.approvedAt ||
-    approvedVipPayments[0]?.createdAt ||
+    approvedPaidPayments[0]?.approvedAt ||
+    approvedPaidPayments[0]?.createdAt ||
     member.registeredAt ||
     new Date().toISOString();
 
@@ -1501,8 +1808,10 @@ function computeMemberProfile(member: StoredMember, store: ServerStoreData) {
     (bk) =>
       bk.usedFreeQuota &&
       bk.status !== 'cancelled' &&
-      bk.memberEmail &&
-      bk.memberEmail.toLowerCase() === member.email.toLowerCase(),
+      ((bk.memberId && bk.memberId === member.memberId) ||
+        (Boolean(member.email) &&
+          Boolean(bk.memberEmail) &&
+          bk.memberEmail!.toLowerCase() === member.email.toLowerCase())),
   ).length;
   const freePrivateReadingRemaining = Math.max(
     0,
@@ -1601,9 +1910,9 @@ function creditReferralCommissionIfEligible(
   );
   if (!referrer) return;
   if (referrer.memberId === params.referredMemberId) return; // Block self-referral
-  if (!isVipTierId(referrer.tierId)) return; // Only VIP members (299+/mo) earn 10% cash commission
+  if (!isPaidReferralTierId(referrer.tierId)) return; // Paid plans (Basic 99 / VIP 999 / VIP 6,999) earn 10% cash commission
   const referrerRetention = computeVipRetentionStatus(referrer, store);
-  if (!referrerRetention.referralCodeActive) return; // Paused immediately when VIP cycle expires without renewal
+  if (!referrerRetention.referralCodeActive) return; // Paused immediately when subscription cycle expires without renewal
 
   const commissionAmount = Math.round(params.paidAmount * REFERRAL_RATE * 100) / 100;
   if (commissionAmount <= 0) return;
@@ -1819,6 +2128,11 @@ function buildAdminDashboardStats(store: ServerStoreData) {
     });
 
   return {
+    payerInfo: {
+      name: PAYER_FULL_NAME,
+      type: PAYER_ENTITY_TYPE,
+      taxId: PAYER_TAX_ID_ADMIN_ONLY,
+    },
     payoutSchedule,
     memberCounts,
     revenue: {
@@ -2422,10 +2736,9 @@ async function startServer() {
     if (
       tierId !== 'basic' &&
       tierId !== 'vip-monthly' &&
-      tierId !== 'vip-yearly' &&
-      tierId !== 'vip-lifetime'
+      tierId !== 'vip-yearly'
     ) {
-      res.status(400).json({ error: 'กรุณาเลือกแพ็กเกจสมาชิกที่ถูกต้อง' });
+      res.status(400).json({ error: 'กรุณาเลือกแพ็กเกจสมาชิกที่ถูกต้อง (พื้นฐาน 99 / VIP รายเดือน 999 / VIP รายปี 6,999)' });
       return;
     }
 
@@ -2440,27 +2753,17 @@ async function startServer() {
     const payoutAccountName = cleanText(req.body?.payoutAccountName, 120);
     const payoutAccountNumber = cleanText(req.body?.payoutAccountNumber, 40);
 
-    const isVipPlan = isVipTierId(tierId);
+    const isPaidPlan = isPaidReferralTierId(tierId);
 
     if (!memberName || !memberContact) {
-      res.status(400).json({ error: 'กรุณากรอกชื่อเล่นและเบอร์โทรศัพท์ หรือ LINE ID ให้ครบถ้วนค่ะ' });
+      res.status(400).json({ error: 'กรุณากรอกชื่อ-นามสกุล และเบอร์โทรศัพท์ หรือ LINE ID ให้ครบถ้วนค่ะ' });
       return;
     }
 
-    if (isVipPlan && (!memberEmail || !memberEmail.includes('@'))) {
-      res.status(400).json({
-        error: 'สำหรับสมาชิก VIP กรุณากรอกชื่อ-นามสกุล อีเมล และช่องทางติดต่อให้ครบถ้วนค่ะ',
-      });
-      return;
-    }
-
-    if (
-      isVipPlan &&
-      (!payoutBankName || !payoutAccountName || !payoutAccountNumber)
-    ) {
+    if (isPaidPlan && (!payoutBankName || !payoutAccountName || !payoutAccountNumber)) {
       res.status(400).json({
         error:
-          'สำหรับสมาชิก VIP กรุณากรอกข้อมูลบัญชีธนาคารรับค่าแนะนำ 10% (ชื่อธนาคาร ชื่อบัญชี และเลขที่บัญชี) ให้ครบถ้วนค่ะ',
+          'กรุณากรอกข้อมูลบัญชีธนาคารรับค่าแนะนำ 10% (ชื่อธนาคาร ชื่อบัญชี และเลขที่บัญชี) ให้ครบถ้วนเพื่อบันทึกข้อมูลหลังบ้านค่ะ',
       });
       return;
     }
@@ -2705,6 +3008,7 @@ async function startServer() {
       Math.min(originalPrice - vipDiscount, Math.floor(pointsUsed / 100)),
     );
     let finalPrice = Math.max(0, originalPrice - vipDiscount - pointsDiscount);
+    const memberId = cleanText(req.body?.memberId, 60);
     const memberEmail = normalizeEmail(req.body?.memberEmail);
     const requestedFreeQuota = Boolean(req.body?.useFreeQuota);
 
@@ -2728,34 +3032,67 @@ async function startServer() {
     }
 
     let usedFreeQuota = false;
+    let resolvedMemberId = memberId || undefined;
     let updatedFreeQuota: { total: number; used: number; remaining: number } | undefined;
 
     if (requestedFreeQuota) {
-      if (!memberEmail || !memberEmail.includes('@')) {
+      if (packageId !== 'private-gypsy-basic') {
+        res.status(400).json({
+          error: 'สิทธิ์ดูดวงส่วนตัวฟรีสำหรับสมาชิก VIP ใช้ได้เฉพาะแบบที่ 1 “ยิปซีโค้ช” (45–60 นาที) ค่ะ',
+        });
+        return;
+      }
+      const normalizedContactPhone = normalizeContactIdentifier(customerContact);
+      const matchedMember =
+        (memberId ? store.members.find((m) => m.memberId === memberId) : undefined) ||
+        (memberEmail && memberEmail.includes('@')
+          ? store.members.find((m) => m.email.toLowerCase() === memberEmail.toLowerCase())
+          : undefined) ||
+        (normalizedContactPhone
+          ? store.members.find(
+              (m) => normalizeContactIdentifier(m.contactChannel) === normalizedContactPhone,
+            )
+          : undefined);
+      if (!matchedMember) {
         res.status(400).json({
           error: 'กรุณาเข้าสู่ระบบสมาชิก VIP ก่อนใช้สิทธิ์ดูดวงส่วนตัวฟรีค่ะ',
         });
         return;
       }
-      const matchedMember = store.members.find((m) => m.email === memberEmail);
-      if (!matchedMember) {
-        res.status(400).json({ error: 'ไม่พบบัญชีสมาชิกสำหรับใช้สิทธิ์ดูดวงส่วนตัวฟรีค่ะ' });
-        return;
-      }
-      const totalQuota = getFreePrivateQuotaForTier(matchedMember.tierId);
-      const usedCount = store.bookings.filter(
+      resolvedMemberId = matchedMember.memberId;
+      const retention = computeVipRetentionStatus(matchedMember, store);
+      const totalQuota = getFreePrivateQuotaForTier(retention.effectiveTierId);
+      const memberFreeBookings = store.bookings.filter(
         (bk) =>
           bk.usedFreeQuota &&
           bk.status !== 'cancelled' &&
-          bk.memberEmail &&
-          bk.memberEmail.toLowerCase() === matchedMember.email.toLowerCase(),
-      ).length;
+          ((bk.memberId && bk.memberId === matchedMember.memberId) ||
+            (Boolean(matchedMember.email) &&
+              Boolean(bk.memberEmail) &&
+              bk.memberEmail!.toLowerCase() === matchedMember.email.toLowerCase())),
+      );
+      const usedCount = memberFreeBookings.length;
       if (totalQuota <= 0 || usedCount >= totalQuota) {
         res.status(400).json({
           error:
             totalQuota <= 0
-              ? 'แพ็กเกจสมาชิกปัจจุบันยังไม่มีสิทธิ์ดูดวงส่วนตัวฟรีค่ะ (สิทธิ์ฟรีสำหรับ VIP รายปี 1 ครั้ง และ VIP ตลอดชีพ 3 ครั้ง)'
-              : `คุณใช้สิทธิ์ดูดวงส่วนตัวฟรีครบ ${totalQuota}/${totalQuota} ครั้งแล้วค่ะ`,
+              ? 'แพ็กเกจสมาชิกปัจจุบันยังไม่มีสิทธิ์ดูดวงส่วนตัวฟรีค่ะ (สิทธิ์ฟรีแบบที่ 1 “ยิปซีโค้ช” สำหรับ VIP รายเดือน 1 ครั้ง และ VIP รายปี เดือนละ 1 ครั้ง นาน 1 ปี)'
+              : `คุณใช้สิทธิ์ดูดวงแบบที่ 1 “ยิปซีโค้ช” ฟรีครบ ${totalQuota}/${totalQuota} ครั้งแล้วค่ะ`,
+        });
+        return;
+      }
+      const requestedMonth = preferredDate.slice(0, 7);
+      const alreadyUsedThisMonth = memberFreeBookings.some(
+        (bk) => bk.preferredDate.slice(0, 7) === requestedMonth,
+      );
+      if (
+        (retention.effectiveTierId === 'vip-yearly' ||
+          retention.effectiveTierId === 'vip-lifetime') &&
+        alreadyUsedThisMonth
+      ) {
+        res.status(400).json({
+          error:
+            'สิทธิ์ดูดวง “ยิปซีโค้ช” ฟรีของสมาชิก VIP รายปี ใช้ได้เดือนละ 1 ครั้งค่ะ (เดือนนี้ใช้สิทธิ์ไปแล้ว สามารถเลือกจองรอบเดือนถัดไปหรือจองเพิ่มพร้อมส่วนลด 10% ได้ค่ะ)',
         });
         return;
       }
@@ -2824,6 +3161,7 @@ async function startServer() {
       pointsUsed,
       pointsDiscount,
       finalPrice,
+      memberId: resolvedMemberId,
       memberEmail: memberEmail || undefined,
       usedFreeQuota,
       status: 'pending',
@@ -2964,9 +3302,9 @@ async function startServer() {
     const referrerMemberId = cleanText(req.body?.referrerMemberId, 40).toUpperCase();
     const rawGross = req.body?.grossAmount ?? req.body?.amount;
     const grossAmount = roundBaht(Number(rawGross) || 0);
-    // Server-authoritative 3% WHT calculation (default enabled unless explicitly false)
-    const applyWithholdingTax = req.body?.applyWithholdingTax !== false;
-    const withholdingTaxRate = applyWithholdingTax ? WITHHOLDING_TAX_RATE : 0;
+    // Individual payer (วนีย์ณัท เจริญพันธ์): default 0% withholding tax (full 100% transfer)
+    const applyWithholdingTax = req.body?.applyWithholdingTax === true;
+    const withholdingTaxRate = applyWithholdingTax ? 0.03 : 0;
     const withholdingTaxAmount = roundBaht(grossAmount * withholdingTaxRate);
     const netTransferAmount = roundBaht(grossAmount - withholdingTaxAmount);
 
@@ -3085,22 +3423,24 @@ async function startServer() {
     res.send(csv);
   });
 
-  // Dedicated Thai PND.3 / 50-Tawi Withholding Tax (3%) Export CSV
+  // Admin-only Payout & Tax Summary Export CSV (Individual Payer: วนีย์ณัท เจริญพันธ์)
   app.get('/api/admin/wht/export.csv', requireAdmin, (_req, res) => {
     const store = loadStore();
     const stats = buildAdminDashboardStats(store);
     const headers = [
       'วันที่โอนจ่าย',
       'รหัสใบจ่าย',
+      'ผู้จ่ายเงิน (ในนามบุคคลธรรมดา)',
+      'เลขประจำตัวผู้เสียภาษีผู้จ่าย',
       'รอบตัดยอด (ปี-เดือน)',
       'ชื่อผู้รับเงิน (ผู้แนะนำ)',
       'รหัสแนะนำ',
-      'เลขบัตรประชาชน/ผู้เสียภาษี',
-      'ที่อยู่ (สำหรับออก 50 ทวิ)',
+      'เลขบัตรประชาชน/ผู้เสียภาษีผู้รับ',
+      'ที่อยู่ผู้รับเงิน',
       'บัญชีปลายทาง',
-      'ยอดค่าแนะนำก่อนหัก 100% (บาท)',
+      'ยอดค่าแนะนำ 100% (บาท)',
       'อัตราหัก ณ ที่จ่าย (%)',
-      'ภาษีหัก ณ ที่จ่าย นำส่ง ภ.ง.ด.3 (บาท)',
+      'ภาษีหัก ณ ที่จ่าย (บาท)',
       'ยอดโอนสุทธิจาก SCB (บาท)',
       'มีสลิปแนบ',
       'หมายเหตุ',
@@ -3108,6 +3448,8 @@ async function startServer() {
     const rows = stats.payouts.map((p) => [
       p.transferDate.slice(0, 10),
       p.payoutId,
+      PAYER_FULL_NAME,
+      PAYER_TAX_ID_ADMIN_ONLY,
       p.cutoffCycle,
       p.referrerName,
       p.referrerCode,
@@ -3128,7 +3470,7 @@ async function startServer() {
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader(
       'Content-Disposition',
-      `attachment; filename="jitdermtae-wht-3pct-pnd3-${new Date().toISOString().slice(0, 10)}.csv"`,
+      `attachment; filename="jitdermtae-referral-payouts-${new Date().toISOString().slice(0, 10)}.csv"`,
     );
     res.send(csv);
   });
@@ -3414,7 +3756,7 @@ async function startServer() {
     const matchedMember = memberEmail
       ? store.members.find((m) => m.email === memberEmail)
       : undefined;
-    const isVipMember = matchedMember ? isVipTierId(matchedMember.tierId) : false;
+    const isPaidMember = matchedMember ? isPaidReferralTierId(matchedMember.tierId) : false;
 
     const now = new Date();
     const dateLabel = now.toLocaleDateString('th-TH', {
@@ -3435,7 +3777,7 @@ async function startServer() {
       memberEmail: memberEmail || undefined,
       clientToken: clientToken || undefined,
       pointsRewarded: false,
-      rewardPoints: isVipMember ? 60 : 30,
+      rewardPoints: isPaidMember ? 60 : 30,
       createdAt: now.toISOString(),
     };
 
@@ -3483,11 +3825,11 @@ async function startServer() {
     if (status === 'approved') {
       target.approvedAt = new Date().toISOString();
       if (!target.pointsRewarded) {
-        // Check if author is currently VIP to honor x2 points
+        // Check if author is currently on any paid plan (Basic 99 / VIP 999 / VIP 6,999) to honor x2 points
         const authorMember = target.memberEmail
           ? store.members.find((m) => m.email === target.memberEmail)
           : undefined;
-        target.rewardPoints = authorMember && isVipTierId(authorMember.tierId) ? 60 : 30;
+        target.rewardPoints = authorMember && isPaidReferralTierId(authorMember.tierId) ? 60 : 30;
         target.pointsRewarded = true;
       }
     }
@@ -3503,6 +3845,159 @@ async function startServer() {
     store.reviews = store.reviews.filter((r) => r.id !== reviewId);
     if (store.reviews.length === before) {
       res.status(404).json({ error: 'ไม่พบรีวิวนี้ในระบบ' });
+      return;
+    }
+    saveStore(store);
+    res.json({ ok: true });
+  });
+
+  // --- Teacher's Highlights & Announcements Routes ---
+  const sortAnnouncements = (list: StoredAnnouncement[]): StoredAnnouncement[] =>
+    [...list].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return b.updatedAt.localeCompare(a.updatedAt);
+    });
+
+  app.get('/api/announcements', (_req, res) => {
+    const store = loadStore();
+    const published = sortAnnouncements(
+      (store.announcements || []).filter((item) => item.published)
+    );
+    res.json({ announcements: published });
+  });
+
+  app.get('/api/admin/announcements', requireAdmin, (_req, res) => {
+    const store = loadStore();
+    res.json({ announcements: sortAnnouncements(store.announcements || []) });
+  });
+
+  app.post('/api/admin/announcements', requireAdmin, (req, res) => {
+    const title = cleanText(req.body?.title, 160);
+    const summary = cleanText(req.body?.summary, 400);
+    const content = cleanText(req.body?.content, 4000);
+    const rawCategory = String(req.body?.category ?? 'highlight').trim() as StoredAnnouncementCategory;
+    const category: StoredAnnouncementCategory = VALID_ANNOUNCEMENT_CATEGORIES.has(rawCategory)
+      ? rawCategory
+      : 'highlight';
+    const authorName = cleanText(req.body?.authorName, 100) || 'อาจารย์วนีย์ณัท เจริญพันธ์';
+    const pinned = Boolean(req.body?.pinned);
+    const published = req.body?.published === undefined ? true : Boolean(req.body?.published);
+    const rawEventDate = cleanText(req.body?.eventDate, 20);
+    const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(rawEventDate) ? rawEventDate : '';
+    const rawCtaTarget = cleanText(req.body?.ctaTarget, 40);
+    const ctaTarget = VALID_ANNOUNCEMENT_CTA_TARGETS.has(rawCtaTarget) ? rawCtaTarget : '';
+    const ctaLabel = cleanText(req.body?.ctaLabel, 60);
+
+    if (!title || !summary) {
+      res.status(400).json({ error: 'กรุณากรอกหัวข้อและสรุปสั้นของประกาศ' });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const newItem: StoredAnnouncement = {
+      id: `ANN-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`,
+      title,
+      summary,
+      content: content || summary,
+      category,
+      authorName,
+      pinned,
+      published,
+      ...(eventDate ? { eventDate } : {}),
+      ...(ctaTarget ? { ctaTarget } : {}),
+      ...(ctaLabel ? { ctaLabel } : {}),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+
+    const store = loadStore();
+    store.announcements = [newItem, ...(store.announcements || [])];
+    saveStore(store);
+    res.status(201).json({ announcement: newItem });
+  });
+
+  app.patch('/api/admin/announcements/:announcementId', requireAdmin, (req, res) => {
+    const announcementId = cleanText(req.params.announcementId, 60);
+    const store = loadStore();
+    const target = (store.announcements || []).find((item) => item.id === announcementId);
+    if (!target) {
+      res.status(404).json({ error: 'ไม่พบประกาศนี้ในระบบ' });
+      return;
+    }
+
+    if (req.body?.title !== undefined) {
+      const nextTitle = cleanText(req.body.title, 160);
+      if (!nextTitle) {
+        res.status(400).json({ error: 'หัวข้อประกาศห้ามเว้นว่าง' });
+        return;
+      }
+      target.title = nextTitle;
+    }
+    if (req.body?.summary !== undefined) {
+      const nextSummary = cleanText(req.body.summary, 400);
+      if (!nextSummary) {
+        res.status(400).json({ error: 'สรุปสั้นห้ามเว้นว่าง' });
+        return;
+      }
+      target.summary = nextSummary;
+    }
+    if (req.body?.content !== undefined) {
+      const nextContent = cleanText(req.body.content, 4000);
+      target.content = nextContent || target.summary;
+    }
+    if (req.body?.category !== undefined) {
+      const rawCategory = String(req.body.category).trim() as StoredAnnouncementCategory;
+      if (VALID_ANNOUNCEMENT_CATEGORIES.has(rawCategory)) {
+        target.category = rawCategory;
+      }
+    }
+    if (req.body?.authorName !== undefined) {
+      const nextAuthor = cleanText(req.body.authorName, 100);
+      if (nextAuthor) target.authorName = nextAuthor;
+    }
+    if (req.body?.pinned !== undefined) {
+      target.pinned = Boolean(req.body.pinned);
+    }
+    if (req.body?.published !== undefined) {
+      target.published = Boolean(req.body.published);
+    }
+    if (req.body?.eventDate !== undefined) {
+      const rawEventDate = cleanText(req.body.eventDate, 20);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(rawEventDate)) {
+        target.eventDate = rawEventDate;
+      } else {
+        delete target.eventDate;
+      }
+    }
+    if (req.body?.ctaTarget !== undefined) {
+      const rawCtaTarget = cleanText(req.body.ctaTarget, 40);
+      if (rawCtaTarget && VALID_ANNOUNCEMENT_CTA_TARGETS.has(rawCtaTarget)) {
+        target.ctaTarget = rawCtaTarget;
+      } else {
+        delete target.ctaTarget;
+      }
+    }
+    if (req.body?.ctaLabel !== undefined) {
+      const nextCtaLabel = cleanText(req.body.ctaLabel, 60);
+      if (nextCtaLabel) {
+        target.ctaLabel = nextCtaLabel;
+      } else {
+        delete target.ctaLabel;
+      }
+    }
+
+    target.updatedAt = new Date().toISOString();
+    saveStore(store);
+    res.json({ announcement: target });
+  });
+
+  app.delete('/api/admin/announcements/:announcementId', requireAdmin, (req, res) => {
+    const announcementId = cleanText(req.params.announcementId, 60);
+    const store = loadStore();
+    const before = (store.announcements || []).length;
+    store.announcements = (store.announcements || []).filter((item) => item.id !== announcementId);
+    if (store.announcements.length === before) {
+      res.status(404).json({ error: 'ไม่พบประกาศนี้ในระบบ' });
       return;
     }
     saveStore(store);
@@ -3922,6 +4417,166 @@ async function startServer() {
 
   app.post('/api/tts', handleThaiTtsRequest);
   app.post('/api/mind-programming/tts', handleThaiTtsRequest);
+
+  app.post('/api/support-chat', async (req: Request, res: Response) => {
+    const clientIp =
+      (typeof req.headers['x-forwarded-for'] === 'string'
+        ? req.headers['x-forwarded-for'].split(',')[0]?.trim()
+        : '') ||
+      req.ip ||
+      'unknown';
+
+    if (!checkSupportChatRateLimit(clientIp)) {
+      res.status(429).json({
+        error: 'คุณส่งคำถามถี่เกินไปสักครู่ค่ะ กรุณารอประมาณ 1–2 นาทีแล้วลองถามใหม่อีกครั้งนะคะ',
+      });
+      return;
+    }
+
+    const rawMessage = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    const message = rawMessage.slice(0, 800);
+    if (!message) {
+      res.status(400).json({ error: 'กรุณาพิมพ์คำถามที่ต้องการสอบถามก่อนส่งนะคะ' });
+      return;
+    }
+
+    if (!process.env.GEMINI_API_KEY) {
+      res.status(503).json({
+        error: 'ระบบผู้ช่วยตอบคำถามยังไม่พร้อมใช้งานชั่วคราว สามารถติดต่อสอบถามทางไลน์แอด @jitdermtae ได้เลยค่ะ',
+      });
+      return;
+    }
+
+    const rawHistory = Array.isArray(req.body?.history) ? req.body.history : [];
+    const safeHistory: Array<{ role: 'user' | 'assistant'; text: string }> = [];
+    for (const entry of rawHistory.slice(-8)) {
+      if (!entry || typeof entry !== 'object') continue;
+      const role = (entry as { role?: unknown }).role;
+      const text = (entry as { text?: unknown }).text;
+      if ((role === 'user' || role === 'assistant') && typeof text === 'string') {
+        const trimmed = text.trim().slice(0, 600);
+        if (trimmed) safeHistory.push({ role, text: trimmed });
+      }
+    }
+
+    const memberTierContext =
+      typeof req.body?.memberTierLabel === 'string' && req.body.memberTierLabel.trim()
+        ? req.body.memberTierLabel.trim().slice(0, 60)
+        : '';
+
+    const promptParts: string[] = [];
+    if (memberTierContext) {
+      promptParts.push(`สถานะผู้ใช้ปัจจุบันในแอป: ${memberTierContext}`);
+    }
+    if (safeHistory.length > 0) {
+      promptParts.push(
+        'ประวัติการสนทนาก่อนหน้า:\n' +
+          safeHistory
+            .map((h) => `${h.role === 'user' ? 'ผู้ใช้' : 'ผู้ช่วย'}: ${h.text}`)
+            .join('\n'),
+      );
+    }
+    promptParts.push(`คำถามล่าสุดของผู้ใช้:\n${message}`);
+    const fullInput = promptParts.join('\n\n');
+
+    try {
+      const interaction = await supportAi.interactions.create({
+        model: 'gemini-helium',
+        input: fullInput,
+        system_instruction: SUPPORT_CHAT_SYSTEM_INSTRUCTION,
+        generation_config: {
+          thinking_level: 'low',
+        },
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
+            properties: {
+              reply: {
+                type: 'string',
+                description:
+                  'Warm, polite, concise Thai answer for the user (plain text with line breaks, no markdown headers).',
+              },
+              suggestedActions: {
+                type: 'array',
+                description: 'Up to 2 helpful in-app navigation shortcuts relevant to the question.',
+                items: {
+                  type: 'object',
+                  properties: {
+                    label: {
+                      type: 'string',
+                      description: 'Short Thai button label (2-5 words).',
+                    },
+                    sectionId: {
+                      type: 'string',
+                      description: 'Allowed sectionId to navigate to in the app.',
+                    },
+                  },
+                  required: ['label', 'sectionId'],
+                },
+              },
+            },
+            required: ['reply'],
+          },
+        },
+        store: false,
+      });
+
+      const rawOutput = interaction.output_text?.trim() || '';
+      let replyText = '';
+      let suggestedActions: Array<{ label: string; sectionId: string }> = [];
+
+      if (rawOutput) {
+        try {
+          const parsed = JSON.parse(rawOutput) as {
+            reply?: unknown;
+            suggestedActions?: unknown;
+          };
+          if (typeof parsed.reply === 'string') {
+            replyText = parsed.reply.trim();
+          }
+          if (Array.isArray(parsed.suggestedActions)) {
+            suggestedActions = parsed.suggestedActions
+              .filter(
+                (item): item is { label: string; sectionId: string } =>
+                  Boolean(item) &&
+                  typeof item === 'object' &&
+                  typeof (item as { label?: unknown }).label === 'string' &&
+                  typeof (item as { sectionId?: unknown }).sectionId === 'string' &&
+                  SUPPORT_CHAT_ALLOWED_SECTIONS.has(
+                    (item as { sectionId: string }).sectionId.trim(),
+                  ),
+              )
+              .slice(0, 2)
+              .map((item) => ({
+                label: item.label.trim().slice(0, 48),
+                sectionId: item.sectionId.trim(),
+              }));
+          }
+        } catch {
+          replyText = rawOutput;
+        }
+      }
+
+      if (!replyText) {
+        res.status(502).json({
+          error: 'ไม่สามารถประมวลผลคำตอบได้ในขณะนี้ กรุณาลองส่งคำถามใหม่อีกครั้งนะคะ',
+        });
+        return;
+      }
+
+      res.json({
+        reply: replyText,
+        suggestedActions,
+      });
+    } catch (err) {
+      console.error('Support chat error:', err);
+      res.status(502).json({
+        error: 'เกิดข้อผิดพลาดในการเชื่อมต่อระบบตอบคำถาม กรุณาลองใหม่อีกครั้ง หรือทักไลน์แอด @jitdermtae ได้ค่ะ',
+      });
+    }
+  });
 
   // --- Vite Dev Middleware or Production Static Files ---
   if (!IS_PROD) {

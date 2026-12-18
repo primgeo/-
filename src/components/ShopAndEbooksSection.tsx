@@ -205,8 +205,9 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
                 const isBundle = item.id === 'ebook-bundle-4';
                 const resolvedCover = ebookCoverUrl || item.imageUrl;
                 const includedByVip =
-                  (membershipTierId === 'vip-yearly' && item.id === 'ebook-vol-1') ||
-                  (membershipTierId === 'vip-lifetime' && item.id !== 'ebook-bundle-4');
+                  (membershipTierId === 'vip-monthly' && item.id === 'ebook-vol-1') ||
+                  ((membershipTierId === 'vip-yearly' || membershipTierId === 'vip-lifetime') &&
+                    item.id !== 'ebook-bundle-4');
                 return (
                   <article
                     key={item.id}

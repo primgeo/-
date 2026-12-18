@@ -3,6 +3,7 @@ import { Check, Coins, Minus, PhoneCall, Plus, ShoppingBag, Trash2, Upload, X } 
 import { readFileAsDataUrl } from '../services/imageStore';
 import { CartItem, MemberProfile, MembershipTier } from '../types/jitdermtae';
 import { PaymentInfoCard } from './PaymentInfoCard';
+import { DIGITAL_NO_REFUND_TEXT } from './LegalTermsModal';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ interface CartDrawerProps {
   onUpdateQty: (productId: string, delta: number) => void;
   onRemoveItem: (productId: string) => void;
   onCheckout: (pointsUsed: number, finalAmount: number, orderCode: string) => void;
+  onOpenLegalTerms?: () => void;
 }
 
 export const CartDrawer: React.FC<CartDrawerProps> = ({
@@ -28,12 +30,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   onUpdateQty,
   onRemoveItem,
   onCheckout,
+  onOpenLegalTerms,
 }) => {
   const [usePointsDiscount, setUsePointsDiscount] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerContact, setCustomerContact] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
   const [slipDataUrl, setSlipDataUrl] = useState('');
+  const [acceptedOrderTerms, setAcceptedOrderTerms] = useState(false);
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [completedOrder, setCompletedOrder] = useState<{
@@ -48,15 +52,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const hasCardDeck = items.some((item) => item.product.category === 'card-deck');
   const subtotal = items.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
 
-  // VIP shop discount: Monthly 10%, Yearly 20%, Lifetime 30%
-  const vipRate =
-    membershipTierId === 'vip-lifetime'
-      ? 0.3
-      : membershipTierId === 'vip-yearly'
-        ? 0.2
-        : membershipTierId === 'vip-monthly'
-          ? 0.1
-          : 0;
+  // Uniform 10% member discount for Basic 99, VIP Monthly 999, and VIP Yearly 6,999
+  const vipRate = membershipTierId !== 'free' ? 0.1 : 0;
   const vipDiscount = Math.round(subtotal * vipRate);
   const afterVip = Math.max(0, subtotal - vipDiscount);
 
@@ -96,6 +93,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
     if (!resolvedName || !resolvedContact) {
       setFormError('กรุณากรอกชื่อ และช่องทางติดต่อ (LINE ID / อีเมล / เบอร์โทร)');
+      return;
+    }
+
+    if (!acceptedOrderTerms) {
+      setFormError('กรุณาติ๊กยอมรับเงื่อนไขการสั่งซื้อสินค้าดิจิทัลไม่คืนเงิน และนโยบาย PDPA ก่อนยืนยันค่ะ');
       return;
     }
 
@@ -146,6 +148,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       setCustomerContact('');
       setPaymentNote('');
       setSlipDataUrl('');
+      setAcceptedOrderTerms(false);
     } catch {
       setFormError('ไม่สามารถเชื่อมต่อระบบสั่งซื้อได้ กรุณาลองใหม่อีกครั้ง');
     } finally {
@@ -378,7 +381,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   </div>
                   {vipDiscount > 0 && (
                     <div className="flex justify-between text-[#6D28D9]">
-                      <span>ส่วนลดสมาชิก VIP ({Math.round(vipRate * 100)}%)</span>
+                      <span>ส่วนลดสมาชิก ({Math.round(vipRate * 100)}%)</span>
                       <span className="tabular-nums">-฿{vipDiscount.toLocaleString('th-TH')}</span>
                     </div>
                   )}
@@ -395,6 +398,29 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                     </span>
                   </div>
                 </div>
+
+                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[#DFD2F7] bg-white p-2.5 text-[11px] leading-relaxed text-[#3B2A5A]">
+                  <input
+                    type="checkbox"
+                    checked={acceptedOrderTerms}
+                    onChange={(e) => setAcceptedOrderTerms(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#4C1D95]"
+                  />
+                  <span>
+                    รับทราบและยอมรับ <strong>{DIGITAL_NO_REFUND_TEXT}</strong> รวมถึง{' '}
+                    {onOpenLegalTerms ? (
+                      <button
+                        type="button"
+                        onClick={onOpenLegalTerms}
+                        className="font-bold text-[#4C1D95] underline hover:text-[#6D28D9]"
+                      >
+                        ข้อตกลงการใช้งานและ PDPA
+                      </button>
+                    ) : (
+                      <strong>ข้อตกลงการใช้งานและ PDPA</strong>
+                    )}
+                  </span>
+                </label>
 
                 {formError && (
                   <p role="alert" className="text-xs font-medium text-[#B91C1C]">

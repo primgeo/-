@@ -528,6 +528,11 @@ export interface PayoutScheduleInfo {
 }
 
 export interface AdminDashboardStats {
+  payerInfo?: {
+    name: string;
+    type: 'individual' | 'company';
+    taxId: string;
+  };
   payoutSchedule: PayoutScheduleInfo;
   memberCounts: {
     total: number;
@@ -582,6 +587,29 @@ export interface AdminDashboardStats {
   commissions: ReferralCommissionRecord[];
   payouts: ReferralPayoutRecord[];
   accountingLedger: AccountingLedgerRow[];
+}
+
+export type AnnouncementCategory =
+  | 'highlight'
+  | 'auspicious'
+  | 'mindset'
+  | 'news'
+  | 'event';
+
+export interface TeacherAnnouncement {
+  id: string;
+  title: string;
+  summary: string;
+  content: string;
+  category: AnnouncementCategory;
+  authorName: string;
+  pinned: boolean;
+  published: boolean;
+  eventDate?: string;
+  ctaTarget?: string;
+  ctaLabel?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 

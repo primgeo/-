@@ -121,7 +121,7 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                 className="scroll-mt-32 mt-5 rounded-xl border border-[#FFE89E]/35 bg-white/12 p-4 text-sm leading-relaxed text-white space-y-2"
               >
                 <p className="font-bold text-[#FFE89E]">กติกาการใช้งาน &amp; อัตราการใช้แต้มสะสม:</p>
-                <p>• <strong>เข้าแอปครั้งแรก (ก่อนลงทะเบียน):</strong> ทดลองเขย่าเซียมซีเลขศาสตร์ได้ฟรี <strong>2 ครั้ง</strong> และเปิดไพ่จิตเดิมแท้ฟรี <strong>1 ใบ</strong> (ลงทะเบียนฟรีเพื่อรับแต้มต้อนรับ 300 แต้มและสิทธิ์สมาชิกฟรีครบทุกวัน)</p>
+                <p>• <strong>สมาชิกฟรี (ล็อกอินด้วยเบอร์โทรศัพท์):</strong> ใช้งานสิทธิ์ระดับสมาชิกฟรีได้ <strong>7 วันหลังลงทะเบียน</strong> รับแต้มต้อนรับ <strong>300 แต้ม</strong> เขย่าเซียมซีเลขศาสตร์ฟรี <strong>วันละ 3 ครั้ง (7 วัน)</strong> และเปิดไพ่ 1 ใบฟรีวันละ 1 ครั้ง (7 วัน)</p>
                 <p>• <strong>100 แต้ม = 1 บาท</strong> ใช้เป็นส่วนลดดูดวงส่วนตัวหรือสั่งซื้อสินค้า (ไม่สามารถแลกเป็นเงินสดได้)</p>
                 <p>• <strong>เขย่าเซียมซีเลขศาสตร์เพิ่ม</strong> (เมื่อสิทธิ์ฟรีหมด): ใช้ <strong>30 แต้ม / 1 ครั้ง</strong></p>
                 <p>• <strong>เปิดไพ่จิตเดิมแท้ 1 ใบเพิ่ม</strong> (เมื่อสิทธิ์ฟรีหมด): ใช้ <strong>50 แต้ม / 1 ครั้ง</strong></p>
@@ -140,9 +140,11 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                 <span className="font-medium tabular-nums text-white">
                   {freeSpinsLeft > 50
                     ? 'ไม่จำกัด'
-                    : freeSpinsLeft > 0
-                      ? `คงเหลือ ${freeSpinsLeft} ครั้ง`
-                      : 'ใช้ครบแล้ว (หมุนเพิ่ม 30 แต้ม)'}
+                    : isFreeTrialExpired
+                      ? 'ครบสิทธิ์ฟรี 7 วัน (สมัครสมาชิก/ใช้ 30 แต้ม)'
+                      : freeSpinsLeft > 0
+                        ? `คงเหลือ ${freeSpinsLeft} ครั้ง`
+                        : 'ใช้ครบแล้ว (เขย่าเพิ่ม 30 แต้ม)'}
                 </span>
               </div>
               <div className="flex items-center justify-between">
@@ -336,24 +338,25 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   </h3>
                 </div>
                 <p className="text-sm font-medium text-[#5A4D80]">
-                  เปรียบเทียบชัดเจนตั้งแต่ทดลองฟรีจนถึง VIP ตลอดชีพ
+                  เปรียบเทียบชัดเจนทั้ง 4 ระดับ ตั้งแต่สมาชิกฟรี (7 วัน) จนถึง VIP รายปี
                 </p>
               </div>
 
-              <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <div className="mt-5 grid gap-4 md:grid-cols-2">
                 {/* 1. สมาชิกฟรี */}
                 <div className="rounded-xl border-2 border-[#CBD5E1] bg-[#F8FAFC] p-4">
                   <div className="flex items-baseline justify-between gap-2">
                     <h4 className="font-display text-base font-extrabold text-[#1E293B]">
                       1. สมาชิกฟรี
                     </h4>
-                    <span className="font-display text-sm font-bold text-[#475569]">ฟรีตลอดไป</span>
+                    <span className="font-display text-sm font-bold text-[#475569]">ฟรี 7 วันหลังลงทะเบียน</span>
                   </div>
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#334155]">
+                    <li>• ล็อกอินง่ายๆ ด้วย<strong>เบอร์โทรศัพท์</strong> (ไม่ต้องกรอกข้อมูลเยอะ) ใช้งานระดับนี้ได้ <strong>7 วันหลังลงทะเบียน</strong></li>
                     <li>• ลงทะเบียนครั้งแรกรับทันที <strong>300 แต้ม</strong></li>
-                    <li>• เขย่าเซียมซีเลขศาสตร์ฟรี <strong>วันละ 3 ครั้ง</strong></li>
-                    <li>• เปิดไพ่จิตเดิมแท้ 1 ใบ <strong>ฟรีวันละ 1 ครั้ง (7 วัน)</strong></li>
-                    <li>• ทดลองวงแสงลมหายใจฟรี <strong>3 ครั้ง</strong> (ครบแล้วอัปเกรด VIP 299 บ./เดือน)</li>
+                    <li>• เขย่าเซียมซีเลขศาสตร์ฟรี <strong>วันละ 3 ครั้ง (7 วัน)</strong></li>
+                    <li>• เปิดไพ่จิตเดิมแท้ 1 ใบ <strong>ฟรีวันละ 1 ครั้ง (7 วัน)</strong> เลือกหมวดหลักได้ (คำถามเฉพาะเจาะจงสำหรับ VIP)</li>
+                    <li>• ทดลองวงแสงลมหายใจฟรี <strong>3 ครั้ง (ภายใน 7 วัน)</strong> จากนั้นอัปเกรด VIP 999 บ./เดือน</li>
                     <li>• อ่านคลังความรู้ 2027 ฟรี (ตาราง 9 รูปแบบ + บทนำ + บทที่ 1)</li>
                     <li>• ทำภารกิจสะสมแต้มและใช้แต้มแลกสิทธิ์/ส่วนลดได้</li>
                   </ul>
@@ -369,67 +372,47 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   </div>
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#0F3D5E]">
                     <li>• สมัครครั้งแรกรับทันที <strong>1,000 แต้ม</strong></li>
-                    <li>• <strong>ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท</strong> + แผน 30 วัน</li>
-                    <li>• <strong>เขย่าเซียมซีเลขศาสตร์ไม่จำกัดครั้ง</strong></li>
-                    <li>• เปิดไพ่ 1 ใบ <strong>ฟรีวันละ 1 ครั้งทุกวัน</strong></li>
-                    <li>• ทดลองเปิดไพ่ 3 ใบวันละ 3 ครั้ง (ฟรี 7 วัน) + <strong>เปิดวงแสงลมหายใจฟรี 7 ครั้ง</strong> (ครบแล้วอัปเกรด VIP 299 บ./เดือน)</li>
-                    <li>• สะสมแต้มจาก 4 ภารกิจ และใช้เป็นส่วนลดได้</li>
+                    <li>• <strong>ส่วนลด 10%</strong> สินค้า Ebook / ร้านค้า / ดูดวงส่วนตัว</li>
+                    <li>• เปิดรหัสแนะนำเพื่อนรับ <strong>ค่าแนะนำ 10%</strong> (โอนเต็ม 100% เมื่อครบ 500 บ.) + แต้มภารกิจ <strong>x2 เท่า</strong></li>
+                    <li>• <strong>ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท</strong> + แผน 30 วัน + <strong>เขย่าเซียมซีไม่จำกัด</strong></li>
+                    <li>• เปิดไพ่ 1 ใบ <strong>ฟรีวันละ 1 ครั้งทุกวัน</strong> เลือกหมวดหลักได้ (คำถามเฉพาะเจาะจงสำหรับ VIP)</li>
+                    <li>• ทดลองเปิดไพ่ 3 ใบวันละ 3 ครั้ง (ฟรี 7 วัน) + <strong>เปิดวงแสงลมหายใจฟรี 7 ครั้ง</strong></li>
                   </ul>
                 </div>
 
-                {/* 3. VIP รายเดือน 299 */}
+                {/* 3. VIP รายเดือน 999 */}
                 <div className="rounded-xl border-2 border-[#C4B5FD] bg-[#F5F3FF] p-4">
                   <div className="flex items-baseline justify-between gap-2">
                     <h4 className="font-display text-base font-extrabold text-[#4C1D95]">
                       3. VIP รายเดือน
                     </h4>
-                    <span className="font-display text-sm font-bold text-[#6D28D9] tabular-nums">299 บ./เดือน</span>
+                    <span className="font-display text-sm font-bold text-[#6D28D9] tabular-nums">999 บ./เดือน</span>
                   </div>
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#3B1D73]">
                     <li>• สมัครครั้งแรกรับทันที <strong>2,000 แต้ม</strong></li>
-                    <li>• <strong>ปลดล็อกครบทุกการดูดวงไม่จำกัด</strong> (เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ)</li>
-                    <li>• <strong>ปลดล็อกวงแสงลมหายใจ 99 ชุดข้อความ</strong> ไม่จำกัด + คลังความรู้ครบ 11 บท</li>
-                    <li>• รับแต้มภารกิจรายวัน <strong>x2 เท่า</strong></li>
-                    <li>• <strong>ส่วนลด 10%</strong> สินค้า Ebook / ร้านค้า / ดูดวงส่วนตัว</li>
-                    <li>• เปิดรหัสแนะนำเพื่อนรับ <strong>ค่าแนะนำ 10%</strong></li>
-                  </ul>
-                </div>
-
-                {/* 4. VIP รายปี 2,999 */}
-                <div className="rounded-xl border-2 border-[#F0ABFC] bg-[#FDF4FF] p-4">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h4 className="font-display text-base font-extrabold text-[#701A75]">
-                      4. VIP รายปี
-                    </h4>
-                    <span className="font-display text-sm font-bold text-[#A21CAF] tabular-nums">2,999 บ./ปี</span>
-                  </div>
-                  <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#581C66]">
-                    <li>• สมัครครั้งแรกรับทันที <strong>5,000 แต้ม</strong></li>
-                    <li>• ปลดล็อกทุกฟีเจอร์ดูดวง วงแสงลมหายใจ 99 ชุด และคลังความรู้ 11 บท ตลอดปี</li>
                     <li>• <strong>รับฟรี Ebook เล่ม 1</strong> หยุดนิ่ง…ฟังเสียงข้างใน</li>
-                    <li>• <strong>ส่วนลด 20%</strong> สินค้า Ebook / ร้านค้า / ดูดวงส่วนตัว</li>
-                    <li>• <strong>ดูดวงส่วนตัวไพ่จิตเดิมแท้ฟรี 1 ครั้ง</strong></li>
-                    <li>• รับแต้มภารกิจ <strong>x2 เท่า</strong> + รหัสแนะนำรับค่าแนะนำ <strong>10%</strong></li>
+                    <li>• <strong>รับสิทธิ์ดูดวงแบบที่ 1 “ยิปซีโค้ช” ฟรี 1 ครั้ง</strong> (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที)</li>
+                    <li>• <strong>ปลดล็อกครบทุกการดูดวงไม่จำกัด</strong> (เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ พร้อมคำถามเฉพาะเจาะจง)</li>
+                    <li>• <strong>ปลดล็อกวงแสงลมหายใจ 99 ชุดข้อความ</strong> ไม่จำกัด + คลังความรู้ครบ 11 บท</li>
+                    <li>• <strong>ส่วนลด 10%</strong> สินค้า Ebook / ร้านค้า / ดูดวงส่วนตัว + แต้มภารกิจรายวัน <strong>x2 เท่า</strong> + ค่าแนะนำ <strong>10%</strong></li>
                   </ul>
                 </div>
 
-                {/* 5. VIP ตลอดชีพ 9,999 */}
-                <div className="rounded-xl border-2 border-[#F59E0B] bg-gradient-to-br from-[#FFFBEB] to-[#FEF3C7] p-4 md:col-span-2">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                {/* 4. VIP รายปี 6,999 */}
+                <div className="rounded-xl border-2 border-[#F59E0B] bg-gradient-to-br from-[#FFFBEB] to-[#FEF3C7] p-4">
+                  <div className="flex items-baseline justify-between gap-2">
                     <h4 className="font-display text-base font-extrabold text-[#78350F]">
-                      5. VIP ตลอดชีพ (สิทธิ์สูงสุดครบทุกด้าน)
+                      4. VIP รายปี (คุ้มค่าที่สุดครบทุกด้าน)
                     </h4>
-                    <span className="font-display text-sm font-extrabold text-[#B45309] tabular-nums">
-                      9,999 บ. ชำระครั้งเดียว
-                    </span>
+                    <span className="font-display text-sm font-extrabold text-[#B45309] tabular-nums">6,999 บ./ปี</span>
                   </div>
-                  <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-sm leading-relaxed text-[#68300C] sm:grid-cols-2">
+                  <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#68300C]">
                     <li>• สมัครครั้งแรกรับทันที <strong>5,000 แต้ม</strong></li>
-                    <li>• ปลดล็อกทุกฟีเจอร์ดูดวง วงแสงลมหายใจ 99 ชุด คลังความรู้ 11 บท และเนื้อหาใหม่ <strong>ตลอดชีพ</strong></li>
                     <li>• <strong>รับฟรี Ebook ครบชุดทั้งเล่ม 1–4</strong> (24 วิธีแก้ปมในใจ)</li>
-                    <li>• <strong>ส่วนลดสูงสุด 30%</strong> สินค้าในร้านค้าและดูดวงส่วนตัว</li>
-                    <li>• <strong>ดูดวงส่วนตัวไพ่จิตเดิมแท้ฟรี 3 ครั้ง</strong> (บันทึกสิทธิ์ในระบบชัดเจน)</li>
-                    <li>• รับแต้มภารกิจ <strong>x2 เท่า</strong> + สิทธิ์แนะนำเพื่อนรับค่าแนะนำ <strong>10%</strong> ตลอดชีพ</li>
+                    <li>• <strong>รับสิทธิ์ดูดวงแบบที่ 1 “ยิปซีโค้ช” ฟรีเดือนละ 1 ครั้ง นาน 1 ปี</strong> (45–60 นาที · รวม 12 ครั้ง/ปี)</li>
+                    <li>• ปลดล็อกทุกฟีเจอร์ดูดวง (1/3 ใบเจาะจงคำถาม) วงแสงลมหายใจ 99 ชุด และคลังความรู้ 11 บท ตลอดปี</li>
+                    <li>• <strong>ส่วนลด 10%</strong> สินค้า Ebook / ร้านค้า / ดูดวงส่วนตัว + แต้มภารกิจ <strong>x2 เท่า</strong></li>
+                    <li>• เปิดรหัสแนะนำเพื่อนรับ <strong>ค่าแนะนำ 10%</strong> (โอนเต็ม 100% เมื่อครบ 500 บ.)</li>
                   </ul>
                 </div>
               </div>

@@ -38,6 +38,7 @@ interface PrivateBookingSectionProps {
     finalPrice: number,
     bookingRef: string,
   ) => void;
+  onOpenLegalTerms?: () => void;
 }
 
 const THAI_MONTH_FULL = [
@@ -86,6 +87,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
   refreshTrigger = 0,
   onRefreshMemberProfile,
   onBookingConfirmed,
+  onOpenLegalTerms,
 }) => {
   const initialDate = useMemo(() => getCurrentBangkokYearMonth(), []);
   const [viewYear, setViewYear] = useState(initialDate.year);
@@ -103,6 +105,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
   const [slipImageDataUrl, setSlipImageDataUrl] = useState('');
   const [usePoints, setUsePoints] = useState(false);
   const [useFreeQuota, setUseFreeQuota] = useState(false);
+  const [acceptedBookingTerms, setAcceptedBookingTerms] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [confirmedInfo, setConfirmedInfo] = useState<{
@@ -117,7 +120,11 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
   } | null>(null);
 
   const defaultFreeTotal =
-    membershipTierId === 'vip-lifetime' ? 3 : membershipTierId === 'vip-yearly' ? 1 : 0;
+    membershipTierId === 'vip-yearly' || membershipTierId === 'vip-lifetime'
+      ? 12
+      : membershipTierId === 'vip-monthly'
+        ? 1
+        : 0;
   const freeQuotaTotal = member?.freePrivateReadingTotal ?? defaultFreeTotal;
   const freeQuotaUsed = member?.freePrivateReadingUsed ?? 0;
   const freeQuotaRemaining =
@@ -222,22 +229,17 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
     setViewMonth(nextM);
   };
 
-  const vipRate =
-    membershipTierId === 'vip-lifetime'
-      ? 0.3
-      : membershipTierId === 'vip-yearly'
-        ? 0.2
-        : membershipTierId === 'vip-monthly'
-          ? 0.1
-          : 0;
+  // Uniform 10% member discount for Basic 99, VIP Monthly 999, and VIP Yearly 6,999
+  const vipRate = membershipTierId !== 'free' ? 0.1 : 0;
 
   const openModal = (pkg: PrivatePackage) => {
     setSelectedPkg(pkg);
     setFormError('');
     setConfirmedInfo(null);
     setUsePoints(false);
+    setAcceptedBookingTerms(false);
     setUseFreeQuota(
-      Boolean(member?.email && freeQuotaRemaining > 0 && pkg.id === 'private-jitdermtae-basic'),
+      Boolean(member && freeQuotaRemaining > 0 && pkg.id === 'private-gypsy-basic'),
     );
     setSlipImageDataUrl('');
     setPaymentNote('');
@@ -249,6 +251,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
     setFormError('');
     setUsePoints(false);
     setUseFreeQuota(false);
+    setAcceptedBookingTerms(false);
   };
 
   const handleSlipFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -270,7 +273,9 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
     }
   };
 
-  const canApplyFreeQuota = Boolean(member?.email && freeQuotaRemaining > 0);
+  const canApplyFreeQuota = Boolean(
+    member && freeQuotaRemaining > 0 && selectedPkg?.id === 'private-gypsy-basic',
+  );
   const effectiveUseFreeQuota = canApplyFreeQuota && useFreeQuota;
   const modalVipDiscount = selectedPkg
     ? effectiveUseFreeQuota
@@ -295,6 +300,11 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
       return;
     }
 
+    if (!acceptedBookingTerms) {
+      setFormError('กรุณาติ๊กยอมรับเงื่อนไขการเลื่อนนัดล่วงหน้า 24 ชม. ข้อจำกัดความรับผิดชอบ และนโยบาย PDPA ก่อนยืนยันค่ะ');
+      return;
+    }
+
     setSubmitting(true);
     setFormError('');
     const pointsUsed = !effectiveUseFreeQuota && usePoints ? maxRedeemablePoints : 0;
@@ -309,6 +319,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
           duration: selectedPkg.duration,
           customerName: name.trim(),
           customerContact: contactInfo.trim(),
+          memberId: member?.memberId,
           memberEmail: member?.email,
           useFreeQuota: effectiveUseFreeQuota,
           preferredDate,
@@ -611,8 +622,10 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
               </div>
               <div>
                 <p className="text-xs font-semibold text-[#9EE8F0]">
-                  สิทธิ์ดูดวงส่วนตัวไพ่จิตเดิมแท้ฟรี ·{' '}
-                  {membershipTierId === 'vip-lifetime' ? 'VIP ตลอดชีพ (ฟรี 3 ครั้ง)' : 'VIP รายปี (ฟรี 1 ครั้ง)'}
+                  สิทธิ์ดูดวงส่วนตัวแบบที่ 1 “ยิปซีโค้ช” ฟรี (45–60 นาที) ·{' '}
+                  {membershipTierId === 'vip-yearly' || membershipTierId === 'vip-lifetime'
+                    ? 'VIP รายปี (ฟรีเดือนละ 1 ครั้ง นาน 1 ปี)'
+                    : 'VIP รายเดือน (ฟรี 1 ครั้ง)'}
                 </p>
                 <p className="mt-1 font-display text-base font-bold text-white">
                   ใช้สิทธิ์ไปแล้ว{' '}
@@ -626,29 +639,38 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                 </p>
                 <p className="mt-1 text-xs text-white/80">
                   {freeQuotaRemaining > 0
-                    ? 'เลือกวัน-เวลาที่ว่างด้านล่าง แล้วกดจองแพ็กเกจ “ดูดวงพื้นฐานด้วยไพ่จิตเดิมแท้” เพื่อใช้สิทธิ์ฟรี 0 บาท ระบบจะบันทึกจำนวนสิทธิ์ที่เหลือให้อัตโนมัติค่ะ'
-                    : 'คุณใช้สิทธิ์ดูดวงส่วนตัวฟรีครบตามรอบสมาชิกแล้ว ยังสามารถจองเพิ่มด้วยส่วนลด VIP สูงสุดได้ตลอดค่ะ'}
+                    ? 'เลือกวัน-เวลาที่ว่างด้านล่าง แล้วกดจองแพ็กเกจแบบที่ 1 “ยิปซีโค้ช” (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที) เพื่อใช้สิทธิ์ฟรี 0 บาท ระบบจะบันทึกจำนวนสิทธิ์ที่เหลือให้อัตโนมัติค่ะ'
+                    : 'คุณใช้สิทธิ์ดูดวงส่วนตัวฟรีครบตามรอบสมาชิกแล้ว ยังสามารถจองเพิ่มด้วยส่วนลดสมาชิก 10% ได้ตลอดค่ะ'}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {Array.from({ length: freeQuotaTotal }).map((_, i) => {
-                const isUsed = i < freeQuotaUsed;
-                return (
-                  <div
-                    key={i}
-                    className={`flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
-                      isUsed
-                        ? 'border-white/20 bg-white/10 text-white/60 line-through'
-                        : 'border-[#FCE8A6]/60 bg-[#FCE8A6]/15 text-[#FCE8A6]'
-                    }`}
-                  >
-                    <Gift className="h-3.5 w-3.5" />
-                    <span>ครั้งที่ {i + 1}</span>
-                  </div>
-                );
-              })}
+            <div className="flex flex-wrap items-center gap-2">
+              {freeQuotaTotal <= 3 ? (
+                Array.from({ length: freeQuotaTotal }).map((_, i) => {
+                  const isUsed = i < freeQuotaUsed;
+                  return (
+                    <div
+                      key={i}
+                      className={`flex h-10 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold ${
+                        isUsed
+                          ? 'border-white/20 bg-white/10 text-white/60 line-through'
+                          : 'border-[#FCE8A6]/60 bg-[#FCE8A6]/15 text-[#FCE8A6]'
+                      }`}
+                    >
+                      <Gift className="h-3.5 w-3.5" />
+                      <span>ครั้งที่ {i + 1}</span>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="flex h-10 items-center gap-2 rounded-xl border border-[#FCE8A6]/60 bg-[#FCE8A6]/15 px-3.5 text-xs font-semibold text-[#FCE8A6]">
+                  <Gift className="h-4 w-4 shrink-0" />
+                  <span className="tabular-nums">
+                    เดือนละ 1 ครั้ง · เหลือ {freeQuotaRemaining}/{freeQuotaTotal} ครั้ง
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -726,14 +748,16 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   <span
                     className={`text-xs ${pkg.recommended ? 'text-white/75' : 'text-[#645382]'}`}
                   >
-                    ค่าครู / ต่อครั้ง
+                    {pkg.id === 'private-gypsy-basic' ? 'ค่าครูเริ่มต้น / ต่อครั้ง' : 'ค่าครู / ต่อครั้ง'}
                   </span>
                   <span
                     className={`font-display text-2xl font-bold tabular-nums ${
                       pkg.recommended ? 'text-[#F8DC88]' : 'text-[#241442]'
                     }`}
                   >
-                    ฿{pkg.price.toLocaleString('th-TH')}
+                    {pkg.id === 'private-gypsy-basic'
+                      ? `เริ่มต้น ฿${pkg.price.toLocaleString('th-TH')}`
+                      : `฿${pkg.price.toLocaleString('th-TH')}`}
                   </span>
                 </div>
 
@@ -913,10 +937,12 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                         <span>
                           <span className="inline-flex items-center gap-1">
                             <Gift className="h-3.5 w-3.5 text-[#248999]" />
-                            ใช้สิทธิ์ดูดวงส่วนตัวฟรีสำหรับสมาชิก VIP (คงเหลือ {freeQuotaRemaining}/{freeQuotaTotal} ครั้ง)
+                            ใช้สิทธิ์ดูดวงแบบที่ 1 “ยิปซีโค้ช” ฟรีสำหรับสมาชิก VIP (คงเหลือ {freeQuotaRemaining}/{freeQuotaTotal} ครั้ง)
                           </span>
                           <span className="mt-0.5 block font-normal text-[#2D6975]">
-                            ระบบจะบันทึกการใช้สิทธิ์ฟรีและคำนวณสิทธิ์คงเหลือให้อัตโนมัติ (ชำระ 0 บาท)
+                            {membershipTierId === 'vip-yearly' || membershipTierId === 'vip-lifetime'
+                              ? 'สิทธิ์ VIP รายปี ใช้ได้เดือนละ 1 ครั้ง นาน 1 ปี ระบบจะบันทึกสิทธิ์คงเหลือให้อัตโนมัติ (ชำระ 0 บาท)'
+                              : 'สิทธิ์ VIP รายเดือน ฟรี 1 ครั้ง ระบบจะบันทึกสิทธิ์คงเหลือให้อัตโนมัติ (ชำระ 0 บาท)'}
                           </span>
                         </span>
                       </span>
@@ -970,7 +996,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                       <>
                         {modalVipDiscount > 0 && (
                           <div className="flex justify-between text-[#6D28D9]">
-                            <span>ส่วนลดสมาชิก VIP ({Math.round(vipRate * 100)}%)</span>
+                            <span>ส่วนลดสมาชิก ({Math.round(vipRate * 100)}%)</span>
                             <span className="tabular-nums">
                               -฿{modalVipDiscount.toLocaleString('th-TH')}
                             </span>
@@ -1031,6 +1057,30 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                     </div>
                   </>
                 )}
+
+                {/* 24-hr Reschedule & PDPA / Disclaimer Consent */}
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#DFD2F7] bg-[#FAF8FF] p-3 text-[11px] leading-relaxed text-[#3B2A5A]">
+                  <input
+                    type="checkbox"
+                    checked={acceptedBookingTerms}
+                    onChange={(e) => setAcceptedBookingTerms(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#4C1D95]"
+                  />
+                  <span>
+                    ข้าพเจ้ารับทราบเงื่อนไขการจองคิว (หากต้องการเลื่อนนัดกรุณาแจ้งล่วงหน้าอย่างน้อย <strong>24 ชั่วโมง</strong> ทาง LINE OA @jitdermtae · ไม่คืนเงินค่าบริการเมื่อล็อกคิวแล้ว), รับทราบว่าคำทำนายและโค้ชชิ่งเป็นแนวทางปรัชญาและจิตวิทยาเพื่อพัฒนาตนเอง และยอมรับ{' '}
+                    {onOpenLegalTerms ? (
+                      <button
+                        type="button"
+                        onClick={onOpenLegalTerms}
+                        className="font-bold text-[#4C1D95] underline hover:text-[#6D28D9]"
+                      >
+                        ข้อตกลงการใช้งานและ PDPA
+                      </button>
+                    ) : (
+                      <strong>ข้อตกลงการใช้งานและ PDPA</strong>
+                    )}
+                  </span>
+                </label>
 
                 {formError && (
                   <p className="text-xs font-medium text-[#B91C1C]" role="alert">

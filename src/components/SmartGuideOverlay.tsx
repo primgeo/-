@@ -25,6 +25,8 @@ interface SmartGuideOverlayProps {
   activeZone?: AppZoneId;
   activeSection: string;
   isAnyModalOpen: boolean;
+  deferWelcome?: boolean;
+  skipWelcome?: boolean;
   points: number;
   membershipTierId: MembershipTier['id'];
   isVip: boolean;
@@ -255,6 +257,8 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
   activeZone = 'home',
   activeSection,
   isAnyModalOpen,
+  deferWelcome = false,
+  skipWelcome = false,
   points,
   membershipTierId,
   isVip,
@@ -314,8 +318,13 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
     }, 240);
   }, []);
 
-  // 1) Initial Welcome Spotlight — leads with the irresistible FREE Wheel Lucky Number offer, then shrinks neatly
+  const hasInitiatedWelcomeRef = useRef(false);
+  const wasDeferredRef = useRef(deferWelcome);
+
+  // 1) Initial 4-Zone Welcome Popup — waits cleanly if Daily Auspicious Popup #1 is active first, then opens as Popup #2
   useEffect(() => {
+    if (hasInitiatedWelcomeRef.current) return;
+
     let alreadySeen = false;
     try {
       alreadySeen = sessionStorage.getItem(WELCOME_SEEN_SESSION_KEY) === '1';
@@ -324,22 +333,35 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
     }
 
     if (alreadySeen) {
+      hasInitiatedWelcomeRef.current = true;
       setStage('docked');
       return;
     }
 
+    if (skipWelcome) {
+      hasInitiatedWelcomeRef.current = true;
+      markWelcomeSeen();
+      setStage('docked');
+      return;
+    }
+
+    if (deferWelcome) {
+      wasDeferredRef.current = true;
+      return;
+    }
+
+    const delayMs = wasDeferredRef.current ? 240 : WELCOME_SHOW_DELAY_MS;
     const openTimer = window.setTimeout(() => {
-      if (isAnyModalOpen || FOCUS_SECTIONS.has(activeSection)) {
+      hasInitiatedWelcomeRef.current = true;
+      if (isAnyModalOpenRef.current || FOCUS_SECTIONS.has(activeSection)) {
         setStage('docked');
         return;
       }
       setStage('welcome');
-    }, WELCOME_SHOW_DELAY_MS);
+    }, delayMs);
 
     return () => window.clearTimeout(openTimer);
-    // Run only once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [deferWelcome, skipWelcome, activeSection]);
 
   // Auto-shrink welcome popup after 9s so visitors never feel trapped
   useEffect(() => {
@@ -461,7 +483,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
       items.push({
         id: 'wheel-free',
         title: 'ดูดวงฟรี! รับเลขมงคลประจำวัน',
-        subtitle: 'ลองเขย่าเซียมซี 0–99,00 ฟรีวันละ 3 ครั้งได้เลยค่ะ',
+        subtitle: 'ล็อกอินด้วยเบอร์โทร เขย่าเซียมซี 0–99,00 ฟรีวันละ 3 ครั้ง (7 วัน) ค่ะ',
         ctaLabel: 'เขย่าเซียมซีฟรี',
         renderIcon: () => <FortuneWheelEmblem className="h-11 w-11 shrink-0" />,
         onAction: () => onNavigate('wheel'),
@@ -751,7 +773,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
       id: 'zone-divination',
       zoneLabel: 'โซนที่ 1',
       title: 'ดูดวง & พยากรณ์',
-      summary: 'เขย่าเซียมซีฟรี · ไพ่ 1–3 ใบ · ดูดวงส่วนตัว LINE Call เสียง',
+      summary: 'พลังมงคล & ปฏิทิน 100 ปี · เซียมซีฟรี · ไพ่ 1–3 ใบ · ดูดวงส่วนตัว',
       borderClass: 'border-[#C9B6F5]',
       headerGradient: 'from-[#5B21B6] via-[#4C1D95] to-[#3730A3]',
       icon: <Sparkles className="h-5 w-5" />,
@@ -769,7 +791,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
       id: 'zone-membership',
       zoneLabel: 'โซนที่ 3',
       title: 'สมาชิก กติกา & แต้มสะสม',
-      summary: 'กติกา 5 ระดับ · เช็คอินรับแต้ม · รีวิวจริง',
+      summary: 'กติกา 4 ระดับ · เช็คอินรับแต้ม · รีวิวจริง',
       borderClass: 'border-[#F3D199]',
       headerGradient: 'from-[#9A5B06] via-[#B45309] to-[#C2410C]',
       icon: <Crown className="h-5 w-5" />,
@@ -894,14 +916,14 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
                     เรื่องสำคัญสำหรับผู้เข้าใช้งานครั้งแรก
                   </p>
                   <p className="mt-0.5 font-display text-sm font-extrabold leading-snug text-[#451A03] sm:text-[15px]">
-                    ทดลองฟรีทันที: เขย่าเซียมซี 2 ครั้ง + เปิดไพ่จิตเดิมแท้ 1 ใบ
+                    สมาชิกฟรีล็อกอินง่ายๆ ด้วยเบอร์โทรศัพท์ (ใช้งานได้ 7 วันหลังลงทะเบียน)
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#78350F]">
-                    ลงทะเบียนฟรีรับแต้มต้อนรับทันที{' '}
+                    รับแต้มต้อนรับทันที{' '}
                     <strong className="tabular-nums text-[#451A03]">
                       {Math.max(300, points).toLocaleString('th-TH')} แต้ม
                     </strong>{' '}
-                    และทดลองใช้สิทธิ์สมาชิกฟรีครบ 7 วันค่ะ
+                    · เขย่าเซียมซีเลขศาสตร์ฟรีวันละ 3 ครั้ง (7 วัน) + เปิดไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน) ค่ะ
                   </p>
                 </div>
               </div>
@@ -1074,7 +1096,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
         <aside
           role="status"
           aria-live="polite"
-          className={`animate-nudge-rise fixed bottom-5 z-40 w-[calc(100vw-5rem)] max-w-[350px] rounded-2xl border border-[#D8D4F0] bg-white/96 p-3.5 shadow-xl backdrop-blur-md transition-all ${
+          className={`animate-nudge-rise fixed bottom-[76px] z-40 w-[calc(100vw-5rem)] max-w-[350px] rounded-2xl border border-[#D8D4F0] bg-white/96 p-3.5 shadow-xl backdrop-blur-md transition-all ${
             isRailExpanded ? 'right-4 sm:right-[184px]' : 'right-[64px] sm:right-[74px]'
           }`}
         >

@@ -169,7 +169,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
     }
     if (requiresGuestRegistration && onPromptRegister) {
       onPromptRegister(
-        'คุณทดลองเปิดไพ่จิตเดิมแท้ฟรี 1 ครั้งแรกแล้วค่ะ ลงทะเบียนสมาชิกฟรี 10 วินาทีเพื่อรับสิทธิ์เปิดไพ่ฟรีทุกวัน ครบ 7 วัน พร้อมเก็บแต้มสะสม 300 แต้มไม่ให้หายค่ะ',
+        'ล็อกอินสมาชิกฟรีด้วยเบอร์โทรศัพท์ (ไม่ต้องกรอกข้อมูลเยอะ) เพื่อรับสิทธิ์เปิดไพ่จิตเดิมแท้ 1 ใบฟรีวันละ 1 ครั้ง ตลอด 7 วัน พร้อมแต้มต้อนรับ 300 แต้มค่ะ',
       );
       return;
     }
@@ -200,7 +200,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
   const handleUnlockWithPoints = () => {
     if (requiresGuestRegistration && onPromptRegister) {
       onPromptRegister(
-        'ลงทะเบียนสมาชิกฟรี 10 วินาทีเพื่อเก็บแต้ม 300 แต้มไว้ในชื่อของคุณ และใช้ 50 แต้มเปิดไพ่เพิ่มได้ทันทีค่ะ',
+        'ล็อกอินสมาชิกฟรีด้วยเบอร์โทรศัพท์ เพื่อยืนยันบัญชีและรับแต้มต้อนรับ 300 แต้มค่ะ',
       );
       return;
     }
@@ -446,13 +446,17 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
         {/* Quota & Trial Status Banner */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#DCE5F4] bg-[#F5F8FD] px-4 py-3 text-xs text-[#3C3568]">
           <div>
-            {isVip ? (
+            {requiresGuestRegistration ? (
+              <span className="font-semibold text-[#3948B3]">
+                ล็อกอินสมาชิกฟรีด้วยเบอร์โทรศัพท์ · รับสิทธิ์เปิดไพ่ 1 ใบฟรีวันละ 1 ครั้ง (7 วันหลังลงทะเบียน) + 300 แต้ม
+              </span>
+            ) : isVip ? (
               <span className="font-semibold text-[#186A76]">
                 👑 สิทธิ์สมาชิก VIP: เปิดไพ่จิตเดิมแท้ 1 ใบไม่จำกัดครั้ง พร้อมเลือกหมวดและคำถามแบบเฉพาะเจาะจงได้ทันที
               </span>
             ) : blockedByTrialEnd ? (
               <span className="font-semibold text-[#92400E]">
-                สิทธิ์ทดลองเปิดไพ่ 1 ใบฟรีครบ 7 วันแล้ว · สมัครสมาชิกเพื่อเปิดต่อ หรือใช้ {EXTRA_CARD_POINTS_COST} แต้ม/ครั้ง
+                ครบสิทธิ์สมาชิกฟรี 7 วันหลังลงทะเบียนแล้ว · สมัครสมาชิกเพื่อเปิดต่อ หรือใช้ {EXTRA_CARD_POINTS_COST} แต้ม/ครั้ง
               </span>
             ) : unlockedExtraDraw ? (
               <span className="font-semibold text-[#186A76]">
@@ -466,7 +470,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
               </span>
             ) : (
               <span>
-                สมาชิกฟรี (ทดลอง 7 วัน — วันที่ <strong className="text-[#3948B3]">{freeTrialDaysUsed}/7</strong>): เปิดฟรีวันละ 1 ครั้ง (วันนี้คงเหลือ{' '}
+                สมาชิกฟรี (7 วันหลังลงทะเบียน — วันที่ <strong className="text-[#3948B3]">{freeTrialDaysUsed}/7</strong>): เปิดฟรีวันละ 1 ครั้ง (วันนี้คงเหลือ{' '}
                 <strong className="text-[#3948B3]">{freeCardsLeft} ครั้ง</strong> · หลังจากนั้นใช้{' '}
                 <strong>{EXTRA_CARD_POINTS_COST} แต้ม/ครั้ง</strong> หรือสมัครสมาชิกอื่น)
               </span>
@@ -504,7 +508,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
               ครบสิทธิ์ทดลองเปิดไพ่ 1 ใบฟรี 7 วันแล้วค่ะ
             </h3>
             <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-[#4B4376]">
-              ขอบคุณที่ร่วมฝึกสติกับไพ่จิตเดิมแท้ตลอด 7 วัน คุณสามารถสมัครสมาชิกพื้นฐาน (<strong>99 บาท/เดือน</strong>) หรือ VIP (<strong>299 บาท/เดือน</strong>) หรือใช้ <strong>{EXTRA_CARD_POINTS_COST} แต้ม/ครั้ง</strong> เพื่อเปิดไพ่ต่อได้ทันที (คงเหลือ{' '}
+              ขอบคุณที่ร่วมฝึกสติกับไพ่จิตเดิมแท้ตลอด 7 วัน คุณสามารถสมัครสมาชิกพื้นฐาน (<strong>99 บาท/เดือน</strong>) หรือ VIP (<strong>999 บาท/เดือน</strong>) หรือใช้ <strong>{EXTRA_CARD_POINTS_COST} แต้ม/ครั้ง</strong> เพื่อเปิดไพ่ต่อได้ทันที (คงเหลือ{' '}
               <strong className="tabular-nums text-[#3948B3]">{points.toLocaleString('th-TH')} แต้ม</strong>)
             </p>
             <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
@@ -569,7 +573,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                   className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold text-white"
                 >
                   <Crown className="h-4 w-4 text-[#FCE8A6]" />
-                  <span>อัปเกรด VIP 299 บ. (เปิดไม่จำกัด)</span>
+                  <span>อัปเกรด VIP 999 บ. (เปิดไม่จำกัด)</span>
                 </button>
               )}
             </div>
@@ -947,7 +951,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
               <p>
                 👑 การเลือกคำถามแบบเฉพาะเจาะจงรายหัวข้อ (ทั้งโหมดเปิดไพ่ 1 ใบ และ 3 ใบ) สงวนสิทธิ์เฉพาะ{' '}
                 <strong className="text-[#1F1947]">
-                  สมาชิก VIP ขึ้นไป (เริ่มต้น 299 บ./เดือน)
+                  สมาชิก VIP ขึ้นไป (เริ่มต้น 999 บ./เดือน)
                 </strong>{' '}
                 ค่ะ
               </p>
@@ -967,7 +971,7 @@ export const SingleCardSection: React.FC<SingleCardSectionProps> = ({
                   className="prism-gradient-btn inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold text-white"
                 >
                   <Crown className="h-4 w-4 text-[#FCE8A6]" />
-                  <span>อัปเกรดสมาชิก VIP (299 บ./เดือน)</span>
+                  <span>อัปเกรดสมาชิก VIP (999 บ./เดือน)</span>
                 </button>
               )}
 

@@ -46,6 +46,7 @@ interface AuthModalProps {
   ) => void;
   onRefreshMember: (email: string) => Promise<void>;
   onLogout: () => void;
+  onOpenLegalTerms?: () => void;
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -62,16 +63,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onMemberAuthenticated,
   onRefreshMember,
   onLogout,
+  onOpenLegalTerms,
 }) => {
-  const [mode, setMode] = useState<'login' | 'register'>('register');
   const [loginStage, setLoginStage] = useState<'identifier' | 'pin-verify' | 'pin-setup'>(
     'identifier',
   );
   const [pinMaskedName, setPinMaskedName] = useState('');
-  const [nameInput, setNameInput] = useState('');
-  const [emailInput, setEmailInput] = useState('');
-  const [contactInput, setContactInput] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
   const [refInput, setRefInput] = useState(capturedRefCode);
+  const [showRefField, setShowRefField] = useState(Boolean(capturedRefCode));
+  const [acceptedTerms18, setAcceptedTerms18] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [confirmPinInput, setConfirmPinInput] = useState('');
   const [showPin, setShowPin] = useState(false);
@@ -90,18 +91,21 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [accountPinSuccess, setAccountPinSuccess] = useState('');
   const [accountPinBusy, setAccountPinBusy] = useState(false);
 
-  // Payout bank & 50-Tawi tax details for VIP referrers
+  // Payout bank details for paid referrers (Basic 99 / VIP 999 / VIP 6,999)
   const [bankName, setBankName] = useState('');
   const [accountName, setAccountName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [taxId, setTaxId] = useState('');
   const [taxAddress, setTaxAddress] = useState('');
+  const [acceptedBankPdpa, setAcceptedBankPdpa] = useState(false);
+  const [bankError, setBankError] = useState('');
   const [bankSavedMsg, setBankSavedMsg] = useState('');
   const [copiedType, setCopiedType] = useState<'code' | 'link' | null>(null);
 
   useEffect(() => {
     if (capturedRefCode && !refInput) {
       setRefInput(capturedRefCode);
+      setShowRefField(true);
     }
   }, [capturedRefCode, refInput]);
 
@@ -117,8 +121,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   useEffect(() => {
     if (isOpen && !member && pendingPinPrompt) {
-      setMode('login');
-      setEmailInput(pendingPinPrompt.identifier);
+      setPhoneInput(pendingPinPrompt.identifier);
       setPinMaskedName(pendingPinPrompt.maskedName || '');
       setPinLocked(Boolean(pendingPinPrompt.pinLocked));
       setLoginStage(pendingPinPrompt.stage === 'setup' ? 'pin-setup' : 'pin-verify');
@@ -142,7 +145,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   };
 
   const handleRequestPinReset = async () => {
-    const cleanedLoginId = emailInput.trim();
+    const cleanedLoginId = phoneInput.trim();
     if (!cleanedLoginId) return;
     setResetRequestBusy(true);
     setError('');
@@ -179,48 +182,57 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    const cleanedContact = contactInput.trim();
-    const cleanedLoginId = emailInput.trim();
+    const cleanedLoginId = phoneInput.trim();
 
-    if (mode === 'register') {
-      if (!nameInput.trim() || !cleanedContact) {
-        setError('กรุณากรอกชื่อเล่น และเบอร์โทรศัพท์ หรือ LINE ID ให้ครบถ้วนค่ะ');
+    if (!cleanedLoginId) {
+      setError('กรุณากรอกเบอร์โทรศัพท์เพื่อเข้าสู่ระบบค่ะ');
+      return;
+    }
+
+    const isLoginEmail = cleanedLoginId.includes('@');
+    const digitsOnly = cleanedLoginId.replace(/\D/g, '');
+    // Validate phone number if user typed numbers (allow legacy email / @LINE ID for existing accounts)
+    if (!isLoginEmail && !cleanedLoginId.startsWith('@') && digitsOnly.length < 9) {
+      setError('กรุณากรอกเบอร์โทรศัพท์ให้ครบถ้วน (เช่น 081-234-5678) ค่ะ');
+      return;
+    }
+
+    if (loginStage === 'identifier' && !acceptedTerms18) {
+      setError('กรุณาติ๊กยืนยันอายุ 18 ปีขึ้นไป และยอมรับนโยบายคุ้มครองข้อมูลส่วนบุคคล (PDPA) ก่อนเข้าสู่ระบบค่ะ');
+      return;
+    }
+
+    if (loginStage === 'pin-verify' && !/^\d{6}$/.test(pinInput)) {
+      setError('กรุณากรอกรหัส PIN ตัวเลข 6 หลักให้ครบถ้วนค่ะ');
+      return;
+    }
+    if (loginStage === 'pin-setup') {
+      if (!/^\d{6}$/.test(pinInput)) {
+        setError('กรุณาตั้งรหัส PIN เป็นตัวเลข 6 หลักค่ะ');
         return;
       }
-    } else {
-      if (!cleanedLoginId) {
-        setError('กรุณากรอกเบอร์โทรศัพท์, LINE ID หรืออีเมลที่ใช้ลงทะเบียนค่ะ');
+      if (pinInput !== confirmPinInput) {
+        setError('รหัส PIN ทั้ง 2 ช่องไม่ตรงกัน กรุณากรอกใหม่อีกครั้งค่ะ');
         return;
-      }
-      if (loginStage === 'pin-verify' && !/^\d{6}$/.test(pinInput)) {
-        setError('กรุณากรอกรหัส PIN ตัวเลข 6 หลักให้ครบถ้วนค่ะ');
-        return;
-      }
-      if (loginStage === 'pin-setup') {
-        if (!/^\d{6}$/.test(pinInput)) {
-          setError('กรุณาตั้งรหัส PIN เป็นตัวเลข 6 หลักค่ะ');
-          return;
-        }
-        if (pinInput !== confirmPinInput) {
-          setError('รหัส PIN ทั้ง 2 ช่องไม่ตรงกัน กรุณากรอกใหม่อีกครั้งค่ะ');
-          return;
-        }
       }
     }
 
+    const normalizedIdentifier =
+      !isLoginEmail && !cleanedLoginId.startsWith('@') && digitsOnly.length >= 9
+        ? digitsOnly
+        : cleanedLoginId;
+
     setBusy(true);
     try {
-      const isLoginEmail = cleanedLoginId.includes('@');
-
       // Step 2B: First-time 6-digit PIN setup for Basic 99+ / VIP members
-      if (mode === 'login' && loginStage === 'pin-setup') {
+      if (loginStage === 'pin-setup') {
         const setupRes = await fetch('/api/members/pin/setup', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            identifier: cleanedLoginId,
-            email: isLoginEmail ? cleanedLoginId.toLowerCase() : undefined,
-            contactChannel: !isLoginEmail ? cleanedLoginId : undefined,
+            identifier: normalizedIdentifier,
+            email: isLoginEmail ? normalizedIdentifier.toLowerCase() : undefined,
+            contactChannel: !isLoginEmail ? normalizedIdentifier : undefined,
             pin: pinInput,
           }),
         });
@@ -234,32 +246,22 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           return;
         }
         onMemberAuthenticated(setupData.member, member === null, setupData.memberToken);
-        setNameInput('');
-        setEmailInput('');
-        setContactInput('');
+        setPhoneInput('');
         resetPinStep();
         onClose();
         return;
       }
 
-      const endpoint = mode === 'login' ? '/api/members/profile' : '/api/members/register';
-      const res = await fetch(endpoint, {
+      // Unified phone login: check existing account first; if not found, register Free member instantly!
+      const res = await fetch('/api/members/profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(
-          mode === 'login'
-            ? {
-                identifier: cleanedLoginId,
-                email: isLoginEmail ? cleanedLoginId.toLowerCase() : undefined,
-                contactChannel: !isLoginEmail ? cleanedLoginId : undefined,
-                pin: loginStage === 'pin-verify' ? pinInput : undefined,
-              }
-            : {
-                name: nameInput.trim(),
-                contactChannel: cleanedContact,
-                referredByCode: refInput.trim().toUpperCase(),
-              },
-        ),
+        body: JSON.stringify({
+          identifier: normalizedIdentifier,
+          email: isLoginEmail ? normalizedIdentifier.toLowerCase() : undefined,
+          contactChannel: !isLoginEmail ? normalizedIdentifier : undefined,
+          pin: loginStage === 'pin-verify' ? pinInput : undefined,
+        }),
       });
 
       let data = (await res.json()) as {
@@ -267,22 +269,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         memberToken?: string;
         requiresPin?: boolean;
         requiresPinSetup?: boolean;
-        requiresLogin?: boolean;
         pinLocked?: boolean;
         maskedName?: string;
         error?: string;
       };
 
-      // If trying to register with a phone/account that already has paid/PIN protection, pivot cleanly to Login
-      if (mode === 'register' && res.status === 409 && data.requiresLogin) {
-        setMode('login');
-        setEmailInput(cleanedContact);
-        setError(data.error || 'บัญชีนี้มีระบบรหัส PIN ปกป้องอยู่ กรุณาเข้าสู่ระบบด้วยรหัส PIN ค่ะ');
-        return;
-      }
-
       // Server asks for 6-digit PIN verification or first-time setup (Basic 99+ / VIP 299+ / opt-in PIN)
-      if (mode === 'login' && (data.requiresPin || data.requiresPinSetup)) {
+      if (data.requiresPin || data.requiresPinSetup) {
         setPinMaskedName(data.maskedName || '');
         setPinLocked(Boolean(data.pinLocked));
         setLoginStage(data.requiresPinSetup ? 'pin-setup' : 'pin-verify');
@@ -292,15 +285,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         return;
       }
 
-      // If login identifier not yet registered, smoothly register free account so new users aren't blocked
-      if (mode === 'login' && res.status === 404 && loginStage === 'identifier') {
+      // New phone number -> auto-register Free Member immediately with zero extra required fields!
+      if (res.status === 404 && loginStage === 'identifier') {
         const regRes = await fetch('/api/members/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            name: isLoginEmail ? cleanedLoginId.split('@')[0] : cleanedLoginId,
-            email: isLoginEmail ? cleanedLoginId.toLowerCase() : '',
-            contactChannel: isLoginEmail ? '-' : cleanedLoginId,
+            name: isLoginEmail ? normalizedIdentifier.split('@')[0] : normalizedIdentifier,
+            email: isLoginEmail ? normalizedIdentifier.toLowerCase() : '',
+            contactChannel: isLoginEmail ? '-' : normalizedIdentifier,
             referredByCode: refInput.trim().toUpperCase(),
           }),
         });
@@ -319,9 +312,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
 
       onMemberAuthenticated(data.member, member === null, data.memberToken);
-      setNameInput('');
-      setEmailInput('');
-      setContactInput('');
+      setPhoneInput('');
       resetPinStep();
       onClose();
     } catch {
@@ -393,6 +384,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     e.preventDefault();
     if (!member) return;
     setBankSavedMsg('');
+    setBankError('');
+    if (!acceptedBankPdpa) {
+      setBankError(
+        'กรุณาติ๊กยืนยันอายุ 20 ปีขึ้นไป และยินยอมให้จัดเก็บข้อมูลบัญชีธนาคาร/ภาษีตามนโยบาย PDPA ก่อนบันทึกค่ะ',
+      );
+      return;
+    }
     setBusy(true);
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -416,7 +414,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       const data = (await res.json()) as { member?: MemberProfile; memberToken?: string };
       if (res.ok && data.member) {
         onMemberAuthenticated(data.member, false, data.memberToken);
-        setBankSavedMsg('บันทึกบัญชีรับโอนและข้อมูลหัก ณ ที่จ่ายเรียบร้อยแล้ว');
+        setBankSavedMsg('บันทึกบัญชีธนาคารรับโอนค่าแนะนำ 10% เรียบร้อยแล้วค่ะ');
       }
     } finally {
       setBusy(false);
@@ -447,11 +445,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#DFD2F7] bg-white p-6 shadow-xl">
         <div className="flex items-center justify-between border-b border-[#EFEAF9] pb-4">
           <h2 className="font-display text-lg font-bold text-[#241442]">
-            {member
-              ? 'บัญชีสมาชิก & รหัสชวนเพื่อน'
-              : mode === 'login'
-                ? 'เข้าสู่ระบบสมาชิก'
-                : 'สมัครสมาชิกใหม่'}
+            {member ? 'บัญชีสมาชิก & รหัสชวนเพื่อน' : 'เข้าสู่ระบบ / สมัครสมาชิกฟรีด้วยเบอร์โทร'}
           </h2>
           <button
             type="button"
@@ -524,7 +518,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </div>
                 </div>
                 <p className="text-[11px] leading-relaxed text-[#78350F]">
-                  เพียงเข้าสู่ระบบด้วยบัญชีเดิมนี้และต่ออายุ <strong>VIP 299 บาท</strong> เมื่ออาจารย์อนุมัติ รหัสเดิม สิทธิ์ VIP และยอดสะสมเดิมจะกลับมาใช้งานต่อได้ทันทีค่ะ
+                  เพียงเข้าสู่ระบบด้วยบัญชีเดิมนี้และต่ออายุ <strong>สมาชิกพื้นฐาน 99 บ. หรือ VIP 999 บ.</strong> เมื่ออาจารย์อนุมัติ รหัสเดิม สิทธิ์สมาชิก และยอดสะสมเดิมจะกลับมาใช้งานต่อได้ทันทีค่ะ
                 </p>
                 {onRenewVip && (
                   <button
@@ -532,7 +526,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onClick={onRenewVip}
                     className="inline-flex h-9 w-full items-center justify-center rounded-lg bg-[#D97706] px-3 text-xs font-semibold text-white hover:bg-[#B45309]"
                   >
-                    ต่ออายุ VIP 299 เพื่อเปิดสิทธิ์และใช้รหัสเดิมต่อ
+                    ต่ออายุสมาชิก (99 / 999 / 6,999 บ.) เพื่อใช้รหัสเดิมต่อ
                   </button>
                 )}
               </div>
@@ -614,12 +608,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             )}
 
-            {/* Referral 10% Commission Box (VIP 299+ only) */}
+            {/* Referral 10% Commission Box (Basic 99+ / VIP 999 / VIP 6,999) */}
             <div className="rounded-xl border border-[#DFD2F7] bg-white p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 text-sm font-bold text-[#241442]">
                   <Gift className="h-4 w-4 text-[#6D28D9]" />
-                  <span>โปรแกรมแนะนำเพื่อนรับค่าแนะนำ 10% (VIP)</span>
+                  <span>โปรแกรมแนะนำเพื่อนรับค่าแนะนำ 10% (พื้นฐาน 99 / VIP)</span>
                 </div>
                 {member.vipRenewalStatus === 'paused' ? (
                   <span className="rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
@@ -631,27 +625,28 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </span>
                 ) : member.vipRenewalStatus === 'lifetime' ? (
                   <span className="rounded-md bg-[#F3EEFC] px-2 py-0.5 text-[11px] font-semibold text-[#4C1D95]">
-                    VIP ตลอดชีพ
+                    สมาชิก VIP
                   </span>
                 ) : null}
               </div>
 
-              {(member.tierId === 'vip-monthly' ||
+              {(member.tierId === 'basic' ||
+                member.tierId === 'vip-monthly' ||
                 member.tierId === 'vip-yearly' ||
                 member.tierId === 'vip-lifetime') &&
               member.referralCode ? (
                 <>
                   {member.vipRenewalStatus === 'paused' ? (
                     <p className="text-xs leading-relaxed text-[#92400E]">
-                      ขณะนี้สิทธิ์รับค่าแนะนำ <strong>10%</strong> กำลัง <strong>พักชั่วคราว</strong> เนื่องจากครบรอบอายุสมาชิก VIP แล้ว · ยอดเดิม{' '}
+                      ขณะนี้สิทธิ์รับค่าแนะนำ <strong>10%</strong> กำลัง <strong>พักชั่วคราว</strong> เนื่องจากครบรอบอายุสมาชิกแล้ว · ยอดเดิม{' '}
                       <strong className="tabular-nums">
                         ฿{member.unpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                       </strong>{' '}
-                      และรหัสเดิม <strong>{member.referralCode}</strong> ยังถูกเก็บไว้อย่างปลอดภัย เมื่อกลับมาต่ออายุ VIP 299 ด้วยบัญชีเดิมจะเปิดรับค่าแนะนำ 10% ต่อได้ทันทีค่ะ
+                      และรหัสเดิม <strong>{member.referralCode}</strong> ยังถูกเก็บไว้อย่างปลอดภัย เมื่อกลับมาต่ออายุสมาชิก (พื้นฐาน 99 / VIP 999 / รายปี 6,999 บ.) ด้วยบัญชีเดิมจะเปิดรับค่าแนะนำ 10% ต่อได้ทันทีค่ะ
                     </p>
                   ) : (
                     <p className="text-xs leading-relaxed text-[#59487A]">
-                      ใช้รหัสส่วนตัวด้านบนรับค่าแนะนำ <strong>10%</strong> · <strong>ตัดยอดทุกวันสิ้นเดือน</strong> และโอนจ่ายทุก <strong>วันที่ 10 ของเดือนถัดไป</strong> เมื่อยอดครบ <strong>500 บาท</strong> (หักภาษี ณ ที่จ่าย 3% · ยอดยังไม่ครบหรือยอดระหว่างเดือนทบไปรอบถัดไปอัตโนมัติ)
+                      ใช้รหัสส่วนตัวด้านบนรับค่าแนะนำ <strong>10%</strong> · <strong>ตัดยอดทุกวันสิ้นเดือน</strong> และโอนจ่ายทุก <strong>วันที่ 10 ของเดือนถัดไป</strong> เมื่อยอดครบ <strong>500 บาท</strong> (จ่ายในนามบุคคลธรรมดา วนีย์ณัท เจริญพันธ์ โอนเต็มจำนวน 100% ไม่มีหักภาษี ณ ที่จ่าย · ผู้รับเงินยื่นภาษีประจำปี ภ.ง.ด.90 เองตามกฎหมาย · ยอดไม่ครบ 500 บ. ทบรอบถัดไปอัตโนมัติ)
                     </p>
                   )}
 
@@ -679,13 +674,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                   {(member.closedCycleUnpaid ?? 0) > 0 && (
                     <div className="rounded-lg border border-[#E5DDF5] bg-[#FAF8FF] px-3 py-2 text-[11px] text-[#473866]">
-                      ประมาณการหัก ณ ที่จ่าย 3% ={' '}
-                      <strong className="tabular-nums text-[#B45309]">
-                        ฿{(member.estimatedWht3Percent ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
-                      </strong>{' '}
-                      · ยอดโอนสุทธิเข้าบัญชี (97%) ={' '}
+                      จ่ายในนามบุคคลธรรมดา (วนีย์ณัท เจริญพันธ์) · ไม่หักภาษี ณ ที่จ่าย · ยอดโอนสุทธิเข้าบัญชี (100%) ={' '}
                       <strong className="tabular-nums text-[#1E6B3C]">
-                        ฿{(member.estimatedNetTransfer ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                        ฿{(member.closedCycleUnpaid ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                       </strong>
                     </div>
                   )}
@@ -705,7 +696,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </div>
                     {member.eligibleForCyclePayout ? (
                       <p className="mt-1.5 text-xs font-semibold text-[#1E6B3C]">
-                        ยอดปิดรอบสิ้นเดือนถึง 500 บาทแล้ว! เตรียมรับโอนรอบวันที่ 10 นี้ค่ะ
+                        ยอดปิดรอบสิ้นเดือนถึง 500 บาทแล้ว! เตรียมรับโอนเต็มจำนวน 100% รอบวันที่ 10 นี้ค่ะ
                       </p>
                     ) : member.eligibleForPayout ? (
                       <p className="mt-1.5 text-xs font-medium text-[#5B21B6]">
@@ -714,14 +705,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     ) : null}
                   </div>
 
-                  {/* Payout Bank Account & Optional 50-Tawi Tax Info Form */}
+                  {/* Payout Bank Account Info Form */}
                   <form
                     onSubmit={handleSaveBankInfo}
                     className="space-y-2 border-t border-[#EFEAF9] pt-3"
                   >
                     <p className="flex items-center gap-1.5 text-xs font-semibold text-[#3B1F6B]">
                       <Building2 className="h-3.5 w-3.5" />
-                      <span>บัญชีรับโอน &amp; ข้อมูลสำหรับหนังสือรับรองหัก ณ ที่จ่าย (50 ทวิ)</span>
+                      <span>บัญชีธนาคารรับโอนค่าแนะนำ 10% (โอนเต็มจำนวน 100%)</span>
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <input
@@ -749,26 +740,45 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       />
                       <input
                         type="text"
-                        value={taxId}
-                        onChange={(e) => setTaxId(e.target.value)}
-                        placeholder="เลขบัตร ปชช. 13 หลัก (สำหรับ 50 ทวิ)"
+                        value={taxAddress}
+                        onChange={(e) => setTaxAddress(e.target.value)}
+                        placeholder="ที่อยู่ติดต่อสำหรับบันทึกหลังบ้าน (ไม่บังคับ)"
                         className="h-9 rounded-lg border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
                       />
                     </div>
-                    <div className="flex gap-2">
+                    <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-[#E5DDF5] bg-[#FAF8FF] p-2.5 text-[11px] leading-relaxed text-[#3B2A5A]">
                       <input
-                        type="text"
-                        value={taxAddress}
-                        onChange={(e) => setTaxAddress(e.target.value)}
-                        placeholder="ที่อยู่สำหรับออกใบหัก ณ ที่จ่าย 50 ทวิ (ไม่บังคับ)"
-                        className="h-9 flex-1 rounded-lg border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
+                        type="checkbox"
+                        checked={acceptedBankPdpa}
+                        onChange={(e) => {
+                          setAcceptedBankPdpa(e.target.checked);
+                          if (e.target.checked) setBankError('');
+                        }}
+                        className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#4C1D95]"
                       />
+                      <span>
+                        ยืนยันว่าข้าพเจ้ามีอายุ <strong>20 ปีบริบูรณ์ขึ้นไป</strong> และยินยอมให้จัดเก็บข้อมูลบัญชีธนาคาร/ข้อมูลติดต่อเพื่อโอนค่าแนะนำ 10% และจัดทำบัญชีหลังบ้านตาม{' '}
+                        <button
+                          type="button"
+                          onClick={onOpenLegalTerms}
+                          className="font-bold text-[#4C1D95] underline hover:text-[#241442]"
+                        >
+                          นโยบายความเป็นส่วนตัว (PDPA) &amp; ข้อตกลงการใช้งาน
+                        </button>
+                      </span>
+                    </label>
+                    {bankError && (
+                      <p role="alert" className="text-xs font-medium text-[#B91C1C]">
+                        {bankError}
+                      </p>
+                    )}
+                    <div className="flex justify-end">
                       <button
                         type="submit"
-                        disabled={busy}
-                        className="h-9 shrink-0 rounded-lg bg-[#4C1D95] px-3.5 text-xs font-semibold text-white hover:bg-[#3B1578]"
+                        disabled={busy || !acceptedBankPdpa}
+                        className="h-9 shrink-0 rounded-lg bg-[#4C1D95] px-4 text-xs font-semibold text-white hover:bg-[#3B1578] disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        บันทึกข้อมูล
+                        บันทึกข้อมูลบัญชีรับโอน
                       </button>
                     </div>
                     {bankSavedMsg && (
@@ -778,7 +788,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </>
               ) : (
                 <p className="text-xs leading-relaxed text-[#59487A]">
-                  สมัครและได้รับการยืนยัน <strong>สมาชิก VIP รายเดือน (299 บาท/เดือน) ขึ้นไป</strong> เพื่อปลดล็อกสิทธิ์รับค่าแนะนำ <strong>10%</strong> เพิ่มเติม ตัดยอดทุกสิ้นเดือน โอนจ่ายทุกวันที่ 10 ของเดือนถัดไปเมื่อครบ 500 บาท (หัก ณ ที่จ่าย 3% · ยอดระหว่างเดือนทบไปรอบถัดไปอัตโนมัติ)
+                  สมัครและได้รับการยืนยัน <strong>สมาชิกพื้นฐาน (99 บ./เดือน) หรือ VIP (999 บ./เดือน · 6,999 บ./ปี)</strong> เพื่อปลดล็อกสิทธิ์รับค่าแนะนำ <strong>10%</strong> + ส่วนลดสินค้า/ดูดวง <strong>10%</strong> + แต้มภารกิจ <strong>x2 เท่า</strong> (ตัดยอดสิ้นเดือน โอนเต็ม 100% ทุกวันที่ 10 เมื่อครบ 500 บ. ในนามบุคคลธรรมดา วนีย์ณัท เจริญพันธ์)
                 </p>
               )}
             </div>
@@ -933,101 +943,91 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-            {promptNotice && (
+            {promptNotice ? (
               <div className="rounded-xl border border-[#C6E8EC] bg-[#EFFAFB] p-3.5 text-xs leading-relaxed text-[#155E6B]">
                 <p className="font-bold text-[#114B55]">
-                  ลงทะเบียนสมาชิกฟรี 10 วินาที (ไม่ต้องรอ OTP · ไม่ต้องจำรหัสผ่าน)
+                  ล็อกอินง่ายๆ ด้วยเบอร์โทรศัพท์ (ไม่ต้องกรอกข้อมูลเยอะ · ไม่ต้องจำรหัสผ่าน)
                 </p>
                 <p className="mt-1">{promptNotice}</p>
               </div>
+            ) : (
+              <div className="rounded-xl border border-[#E6DCF7] bg-[#FAF7FF] p-3.5 text-xs leading-relaxed text-[#4C3D7A]">
+                <p className="font-bold text-[#3B1578]">
+                  สมาชิกฟรีล็อกอินด้วยเบอร์โทรศัพท์ · ใช้งานฟรีได้ 7 วันหลังลงทะเบียน
+                </p>
+                <p className="mt-1">
+                  รับแต้มต้อนรับทันที <strong>300 แต้ม</strong> · เขย่าเซียมซีฟรีวันละ 3 ครั้ง (7 วัน) + เปิดไพ่จิตเดิมแท้ 1 ใบฟรีวันละ 1 ครั้ง (7 วัน) ค่ะ
+                </p>
+              </div>
             )}
 
-            <div className="grid grid-cols-2 gap-1 rounded-xl bg-[#F3EEFC] p-1">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('register');
-                  resetPinStep();
-                }}
-                className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
-                  mode === 'register' ? 'bg-white text-[#241442] shadow-xs' : 'text-[#59487A]'
-                }`}
-              >
-                สมัครสมาชิกฟรี (ใหม่)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMode('login');
-                  setError('');
-                }}
-                className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
-                  mode === 'login' ? 'bg-white text-[#241442] shadow-xs' : 'text-[#59487A]'
-                }`}
-              >
-                เคยสมัครแล้ว · เข้าสู่ระบบ
-              </button>
-            </div>
-
-            {mode === 'register' ? (
-              <>
+            {loginStage === 'identifier' ? (
+              <div className="space-y-3">
                 <div>
-                  <label className="block text-xs font-medium text-[#3B1F6B]">
-                    ชื่อเล่น *
+                  <label className="block text-xs font-bold text-[#3B1F6B]">
+                    เบอร์โทรศัพท์ *
                   </label>
                   <input
-                    type="text"
-                    value={nameInput}
-                    onChange={(e) => setNameInput(e.target.value)}
-                    placeholder="เช่น พี่นิด / คุณอริสา"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                    type="tel"
+                    inputMode="tel"
+                    autoFocus
+                    value={phoneInput}
+                    onChange={(e) => setPhoneInput(e.target.value)}
+                    placeholder="เช่น 081-234-5678"
+                    className="mt-1.5 h-12 w-full rounded-xl border-2 border-[#D4C7F4] bg-[#FAF8FF] px-4 text-base font-semibold text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                   />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-[#3B1F6B]">
-                    เบอร์โทรศัพท์ หรือ LINE ID *
-                  </label>
-                  <input
-                    type="text"
-                    value={contactInput}
-                    onChange={(e) => setContactInput(e.target.value)}
-                    placeholder="เช่น 081-234-5678 หรือ LINE: @arisa"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
-                  />
-                  <p className="mt-1 text-[11px] text-[#645382]">
-                    สมาชิกฟรีเข้าใช้งานได้ทันที และเมื่ออัปเกรดเป็นสมาชิก 99 บาท / VIP จะมีระบบรหัส PIN 6 หลักช่วยปกป้องบัญชีให้ฟรีค่ะ
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-[#645382]">
+                    หากยังไม่เคยสมัคร ระบบจะเปิดบัญชีสมาชิกฟรีให้อัตโนมัติทันที · สมาชิก 99 บ. / VIP จะมีขั้นตอนกรอกรหัส PIN 6 หลักถัดไปค่ะ
                   </p>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-[#3B1F6B]">
-                    รหัสผู้แนะนำจากเพื่อน (ถ้ามี)
-                  </label>
+                {showRefField ? (
+                  <div>
+                    <label className="block text-xs font-medium text-[#3B1F6B]">
+                      รหัสผู้แนะนำจากเพื่อน (ไม่บังคับ)
+                    </label>
+                    <input
+                      type="text"
+                      value={refInput}
+                      onChange={(e) => setRefInput(e.target.value.toUpperCase())}
+                      placeholder="เช่น JDT0001"
+                      className="mt-1.5 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm uppercase text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowRefField(true)}
+                    className="text-xs font-semibold text-[#6D28D9] underline hover:text-[#4C1D95]"
+                  >
+                    + มีรหัสผู้แนะนำจากเพื่อน? (กดเพื่อกรอก)
+                  </button>
+                )}
+
+                {/* Age 18+ & PDPA / Disclaimer Consent Checkbox */}
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#DFD2F7] bg-[#FAF8FF] p-3 text-[11px] leading-relaxed text-[#3B2A5A]">
                   <input
-                    type="text"
-                    value={refInput}
-                    onChange={(e) => setRefInput(e.target.value.toUpperCase())}
-                    placeholder="เช่น JDT0001"
-                    className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm uppercase text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                    type="checkbox"
+                    checked={acceptedTerms18}
+                    onChange={(e) => setAcceptedTerms18(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-[#4C1D95]"
                   />
-                </div>
-              </>
-            ) : loginStage === 'identifier' ? (
-              <div>
-                <label className="block text-xs font-medium text-[#3B1F6B]">
-                  เบอร์โทรศัพท์, LINE ID หรือ อีเมล ที่เคยลงทะเบียน *
+                  <span>
+                    ข้าพเจ้ายืนยันว่ามีอายุ <strong>18 ปีขึ้นไป</strong> และยินยอมให้จัดเก็บข้อมูลตาม{' '}
+                    {onOpenLegalTerms ? (
+                      <button
+                        type="button"
+                        onClick={onOpenLegalTerms}
+                        className="font-bold text-[#4C1D95] underline hover:text-[#6D28D9]"
+                      >
+                        นโยบายความเป็นส่วนตัว (PDPA) และข้อตกลงการใช้งาน
+                      </button>
+                    ) : (
+                      <strong>นโยบายความเป็นส่วนตัว (PDPA) และข้อตกลงการใช้งาน</strong>
+                    )}{' '}
+                    พร้อมรับทราบว่าคำทำนายและข้อความโค้ชชิ่งเป็นแนวทางปรัชญาและจิตวิทยาเพื่อพัฒนาตนเอง (วิจารณญาณส่วนบุคคล)
+                  </span>
                 </label>
-                <input
-                  type="text"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  placeholder="เช่น 081-234-5678 หรือ @arisa"
-                  className="mt-1.5 h-11 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
-                />
-                <p className="mt-1.5 text-[11px] text-[#645382]">
-                  สมาชิกพื้นฐาน 99 บาท และ VIP ขึ้นไป จะมีหน้าจอยืนยันตัวตนด้วยรหัส PIN ส่วนตัว 6 หลักเพื่อป้องกันผู้อื่นแอบอ้างเข้าใช้งานแทนค่ะ
-                </p>
               </div>
             ) : loginStage === 'pin-verify' ? (
               <div className="space-y-3.5 rounded-xl border-2 border-[#D4C7F4] bg-[#FAF8FF] p-4">
@@ -1041,7 +1041,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         ยืนยันตัวตนด้วยรหัส PIN 6 หลัก
                       </p>
                       <p className="text-[11px] text-[#59487A]">
-                        บัญชี: <strong>{pinMaskedName || emailInput}</strong> ({emailInput})
+                        บัญชี: <strong>{pinMaskedName || phoneInput}</strong> ({phoneInput})
                       </p>
                     </div>
                   </div>
@@ -1143,7 +1143,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         ตั้งรหัส PIN ส่วนตัว 6 หลัก (ครั้งแรกครั้งเดียว)
                       </p>
                       <p className="text-[11px] text-[#1D5B65]">
-                        บัญชีสมาชิก: <strong>{pinMaskedName || emailInput}</strong>
+                        บัญชีสมาชิก: <strong>{pinMaskedName || phoneInput}</strong>
                       </p>
                     </div>
                   </div>
@@ -1210,21 +1210,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </p>
             )}
 
-            {!(mode === 'login' && loginStage === 'pin-verify' && pinLocked) && (
+            {!(loginStage === 'pin-verify' && pinLocked) && (
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-[#4C1D95] text-sm font-semibold text-white hover:bg-[#3B1578] disabled:opacity-60"
+                className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-[#4C1D95] text-sm font-bold text-white shadow-xs hover:bg-[#3B1578] disabled:opacity-60"
               >
                 {busy
                   ? 'กำลังดำเนินการ...'
-                  : mode === 'register'
-                    ? 'ลงทะเบียนฟรี · เก็บแต้มและใช้งานต่อทันที'
-                    : loginStage === 'pin-verify'
-                      ? 'ยืนยันรหัส PIN และเข้าสู่ระบบ'
-                      : loginStage === 'pin-setup'
-                        ? 'บันทึกรหัส PIN 6 หลัก และเข้าสู่ระบบ'
-                        : 'ถัดไป / เข้าสู่ระบบสมาชิก'}
+                  : loginStage === 'pin-verify'
+                    ? 'ยืนยันรหัส PIN และเข้าสู่ระบบ'
+                    : loginStage === 'pin-setup'
+                      ? 'บันทึกรหัส PIN 6 หลัก และเข้าสู่ระบบ'
+                      : 'เข้าสู่ระบบ / สมัครฟรีด้วยเบอร์โทร'}
               </button>
             )}
           </form>

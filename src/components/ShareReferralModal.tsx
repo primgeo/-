@@ -138,9 +138,9 @@ export const ShareReferralModal: React.FC<ShareReferralModalProps> = ({
                   <p className="text-[11px] font-medium text-[#524680]">
                     รหัสแนะนำส่วนตัวของคุณ{' '}
                     {isVip
-                      ? '(VIP รับค่าแนะนำ 10% + 100 แต้ม)'
+                      ? '(รับค่าแนะนำ 10% + 100 แต้ม)'
                       : isVipPaused
-                        ? '(VIP พักสิทธิ์ชั่วคราว · ยังรับ +100 แต้ม/เพื่อน)'
+                        ? '(พักสิทธิ์ชั่วคราว · ยังรับ +100 แต้ม/เพื่อน)'
                         : '(รับ +100 แต้ม/เพื่อน 1 คน)'}
                   </p>
                   <p className="font-display text-lg font-bold tracking-wider text-[#43329A]">
@@ -168,11 +168,11 @@ export const ShareReferralModal: React.FC<ShareReferralModalProps> = ({
               {isVipPaused && (
                 <div className="rounded-xl border border-[#F3D999] bg-[#FFFBEB] px-3.5 py-2.5 text-[11px] leading-relaxed text-[#78350F]">
                   <strong className="text-[#92400E]">สิทธิ์รับค่าแนะนำ 10% กำลังพักชั่วคราว</strong>{' '}
-                  เนื่องจากสมาชิก VIP ครบกำหนดรอบแล้ว · รหัสเดิม <strong>{referralCode}</strong> และยอดสะสมเดิม{' '}
+                  เนื่องจากสมาชิกครบกำหนดรอบแล้ว · รหัสเดิม <strong>{referralCode}</strong> และยอดสะสมเดิม{' '}
                   <strong className="tabular-nums">
                     ฿{savedUnpaidCommission.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
                   </strong>{' '}
-                  ยังเก็บไว้ครบ ต่ออายุ VIP 299 ด้วยบัญชีเดิมเพื่อเปิดรับค่าแนะนำ 10% ต่อได้ทันทีค่ะ
+                  ยังเก็บไว้ครบ ต่ออายุสมาชิกพื้นฐาน 99 / VIP 999 / รายปี 6,999 ด้วยบัญชีเดิมเพื่อเปิดรับค่าแนะนำ 10% ต่อได้ทันทีค่ะ
                 </div>
               )}
             </div>
@@ -183,7 +183,7 @@ export const ShareReferralModal: React.FC<ShareReferralModalProps> = ({
                   ยังไม่ได้ผูกโค้ดแนะนำส่วนตัวกับลิงก์นี้
                 </p>
                 <p className="mt-0.5 text-[11px] leading-relaxed text-[#574986]">
-                  เข้าสู่ระบบหรือสมัครฟรีเพื่อแนบรหัสแนะนำส่วนตัวลงในลิงก์ รับ +100 แต้มเมื่อเพื่อนสมัคร และสิทธิ์รับค่าแนะนำ 10% สำหรับสมาชิก VIP
+                  เข้าสู่ระบบหรือสมัครฟรีเพื่อแนบรหัสแนะนำส่วนตัวลงในลิงก์ รับ +100 แต้มเมื่อเพื่อนสมัคร และสิทธิ์รับค่าแนะนำ 10% สำหรับสมาชิกพื้นฐาน 99 / VIP
                 </p>
               </div>
               <button

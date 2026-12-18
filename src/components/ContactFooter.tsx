@@ -4,17 +4,20 @@ import { BRAND_ASSETS } from '../data/assets';
 import { sanitizeLinkUrl } from '../services/siteCustomizationStore';
 import { SiteCustomization } from '../types/jitdermtae';
 import { DynamicIcon } from './DynamicIcon';
+import { FORTUNE_DISCLAIMER_TEXT } from './LegalTermsModal';
 
 interface ContactFooterProps {
   siteConfig: SiteCustomization;
   logoUrl?: string;
   onNavigate: (sectionId: string) => void;
+  onOpenLegalTerms?: () => void;
 }
 
 export const ContactFooter: React.FC<ContactFooterProps> = ({
   siteConfig,
   logoUrl,
   onNavigate,
+  onOpenLegalTerms,
 }) => {
   const [senderName, setSenderName] = useState('');
   const [senderContact, setSenderContact] = useState('');
@@ -183,6 +186,22 @@ export const ContactFooter: React.FC<ContactFooterProps> = ({
         </div>
       </div>
 
+      {/* Legal Disclaimer Strip */}
+      <div className="border-b border-[#DDD5F2] bg-[#F7F4FE]/80">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-3 text-[11px] leading-relaxed text-[#59487A] sm:px-6">
+          <p>{FORTUNE_DISCLAIMER_TEXT}</p>
+          {onOpenLegalTerms && (
+            <button
+              type="button"
+              onClick={onOpenLegalTerms}
+              className="shrink-0 font-bold text-[#4C1D95] underline underline-offset-2 hover:text-[#6D28D9]"
+            >
+              ข้อตกลงการใช้งาน · PDPA · นโยบายคืนเงิน
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Quiet Footer Bar */}
       <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-4 py-7 text-xs text-[#645382] sm:px-6">
         <div className="flex items-center gap-2.5">
@@ -246,6 +265,15 @@ export const ContactFooter: React.FC<ContactFooterProps> = ({
           >
             ประวัติอาจารย์
           </button>
+          {onOpenLegalTerms && (
+            <button
+              type="button"
+              onClick={onOpenLegalTerms}
+              className="font-semibold text-[#4C1D95] hover:underline"
+            >
+              เงื่อนไข & PDPA
+            </button>
+          )}
           <span className="text-[#8E7EAD]">© 2026 {siteConfig.brandEn}</span>
         </div>
       </div>
