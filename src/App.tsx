@@ -2030,7 +2030,7 @@ export default function App() {
           !isPointsHistoryOpen
         }
         latestAnnouncement={announcements[0] ?? null}
-        autoAdvanceSeconds={isDailyPopupSequence ? 12 : 0}
+        autoAdvanceSeconds={isDailyPopupSequence ? 18 : 0}
         hasNextZonePopup={isDailyPopupSequence}
         onDismissForToday={dismissDailyPopupForToday}
         onOpenFullGuide={openFullDailyGuideFromPopup}
