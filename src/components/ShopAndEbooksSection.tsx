@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   Check,
   CheckCircle2,
   Clock,
+  Crown,
   Download,
+  ExternalLink,
   PhoneCall,
+  RefreshCw,
   Search,
   ShieldCheck,
   ShoppingBag,
@@ -14,8 +17,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { CARD_SHOP_PRODUCTS, EBOOK_PRODUCTS } from '../data/catalogData';
-import { MembershipTier, OrderLookupResult, ProductItem } from '../types/jitdermtae';
+import { MemberProfile, MembershipTier, OrderLookupResult, ProductItem } from '../types/jitdermtae';
 import { YouTubeReviewCard } from './YouTubeReviewCard';
+
+interface VipEbookItem {
+  productId: string;
+  title: string;
+  downloadUrl: string;
+}
 
 interface ShopAndEbooksSectionProps {
   onAddToCart: (product: ProductItem) => void;
@@ -25,6 +34,9 @@ interface ShopAndEbooksSectionProps {
   showCardShop?: boolean;
   recentOrderCodes?: string[];
   membershipTierId?: MembershipTier['id'];
+  member?: MemberProfile | null;
+  memberToken?: string | null;
+  onOpenAuth?: (reason?: string) => void;
 }
 
 interface EbookSampleExcerpt {
@@ -149,16 +161,73 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
   showCardShop = true,
   recentOrderCodes = [],
   membershipTierId = 'free',
+  member = null,
+  memberToken = null,
+  onOpenAuth,
 }) => {
   const [lookupCode, setLookupCode] = useState('');
   const [lookupResult, setLookupResult] = useState<OrderLookupResult | null>(null);
   const [lookupError, setLookupError] = useState('');
   const [lookupLoading, setLookupLoading] = useState(false);
   const [previewSampleId, setPreviewSampleId] = useState<string | null>(null);
+  const [vipEbooks, setVipEbooks] = useState<VipEbookItem[]>([]);
+  const [vipEbooksLoading, setVipEbooksLoading] = useState(false);
+  const [myOrders, setMyOrders] = useState<OrderLookupResult[]>([]);
+  const [myOrdersLoading, setMyOrdersLoading] = useState(false);
   const activeSample = previewSampleId ? EBOOK_SAMPLE_EXCERPTS[previewSampleId] ?? null : null;
   const activeSampleProduct = activeSample
     ? EBOOK_PRODUCTS.find((p) => p.id === activeSample.productId) ?? null
     : null;
+
+  const isVipMember =
+    membershipTierId === 'vip-monthly' ||
+    membershipTierId === 'vip-yearly' ||
+    membershipTierId === 'vip-lifetime';
+
+  const loadMemberEbookAccess = async (token: string) => {
+    setVipEbooksLoading(true);
+    setMyOrdersLoading(true);
+    try {
+      const headers = { Authorization: `Bearer ${token}` };
+      const [vipRes, ordersRes] = await Promise.all([
+        fetch('/api/member/vip-ebooks', { headers }),
+        fetch('/api/member/my-orders', { headers }),
+      ]);
+      if (vipRes.ok) {
+        const vipData = (await vipRes.json()) as { ebooks?: VipEbookItem[] };
+        setVipEbooks(vipData.ebooks ?? []);
+      } else {
+        setVipEbooks([]);
+      }
+      if (ordersRes.ok) {
+        const ordData = (await ordersRes.json()) as { orders?: OrderLookupResult[] };
+        setMyOrders(ordData.orders ?? []);
+      } else {
+        setMyOrders([]);
+      }
+    } catch {
+      // Non-blocking fallback
+    } finally {
+      setVipEbooksLoading(false);
+      setMyOrdersLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!showEbooks) return;
+    if (!memberToken) {
+      setVipEbooks([]);
+      setMyOrders([]);
+      return;
+    }
+    void loadMemberEbookAccess(memberToken);
+  }, [showEbooks, memberToken, membershipTierId, recentOrderCodes.length]);
+
+  const vipEbookUrlMap = new Map<string, string>(
+    vipEbooks
+      .filter((eb) => /^https?:\/\//i.test(eb.downloadUrl.trim()))
+      .map((eb) => [eb.productId, eb.downloadUrl.trim()]),
+  );
 
   const handleLookup = async (codeToCheck: string) => {
     const clean = codeToCheck.trim().toUpperCase();
@@ -199,6 +268,94 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
                 ถ่ายทอดแนวคิดปรัชญาและจิตวิทยาการดูแลใจอย่างเป็นขั้นตอน ครบทั้งเล่ม 1–4 และชุดรวมเล่มสมบูรณ์
               </p>
             </div>
+
+            {/* VIP Free Ebook Instant Reading Panel */}
+            {isVipMember && (
+              <div className="mt-7 rounded-2xl border-2 border-[#A7DFC6] bg-gradient-to-br from-[#F2FBF6] via-white to-[#F4F0FE] p-5 shadow-xs sm:p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1E6B3C] text-[#FFE89E]">
+                      <Crown className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-base font-extrabold text-[#164E2E] sm:text-lg">
+                        สิทธิ์อ่าน Ebook ฟรีสำหรับสมาชิก VIP ของคุณ
+                        {member?.name ? ` (คุณ${member.name})` : ''}
+                      </h3>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[#2F5E42] sm:text-sm">
+                        {membershipTierId === 'vip-monthly'
+                          ? 'สมาชิก VIP รายเดือน รับสิทธิ์เปิดอ่าน Ebook เล่ม 1 “หยุดนิ่ง…ฟังเสียงข้างใน” ฟรีทันทีค่ะ'
+                          : 'สมาชิก VIP รายปี รับสิทธิ์เปิดอ่าน Ebook ครบชุดทั้งเล่ม 1–4 (24 วิธีแก้ปมปัญหาในใจ) ฟรีทันทีค่ะ'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {memberToken ? (
+                    <button
+                      type="button"
+                      onClick={() => void loadMemberEbookAccess(memberToken)}
+                      disabled={vipEbooksLoading}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#A7DFC6] bg-white px-3 text-xs font-bold text-[#1E6B3C] hover:bg-[#E9F9EF] disabled:opacity-60"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${vipEbooksLoading ? 'animate-spin' : ''}`} />
+                      <span>อัปเดตลิงก์</span>
+                    </button>
+                  ) : (
+                    onOpenAuth && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenAuth('ยืนยันรหัส PIN สมาชิก VIP เพื่อเปิดลิงก์อ่าน Ebook ฟรีทันทีค่ะ')
+                        }
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1E6B3C] px-4 text-xs font-bold text-white hover:bg-[#16532E]"
+                      >
+                        <span>ยืนยันตัวตนเพื่อเปิดอ่านฟรี</span>
+                      </button>
+                    )
+                  )}
+                </div>
+
+                {memberToken && vipEbooks.length > 0 && (
+                  <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                    {vipEbooks.map((eb) => {
+                      const validUrl = /^https?:\/\//i.test(eb.downloadUrl.trim())
+                        ? eb.downloadUrl.trim()
+                        : '';
+                      return (
+                        <div
+                          key={eb.productId}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#CBEBD9] bg-white px-4 py-3"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-xs font-bold text-[#241442] sm:text-sm">
+                              {eb.title}
+                            </p>
+                            <p className="text-[11px] font-semibold text-[#1E6B3C]">
+                              ปลดล็อกฟรีในสิทธิ์ VIP แล้ว
+                            </p>
+                          </div>
+                          {validUrl ? (
+                            <a
+                              href={validUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#1E6B3C] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#16532E]"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" />
+                              <span>เปิดอ่าน Ebook</span>
+                            </a>
+                          ) : (
+                            <span className="text-[11px] text-[#645382]">
+                              รออาจารย์แนบลิงก์ หรือทัก LINE @jitdermtae
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div className="mt-9 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
               {EBOOK_PRODUCTS.map((item) => {
@@ -275,29 +432,43 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
                         <div>
                           <div className="flex items-baseline gap-2">
                             <span className="font-display text-xl font-bold tabular-nums text-[#241442]">
-                              ฿{item.price.toLocaleString('th-TH')}
+                              {includedByVip ? 'ฟรี (VIP)' : `฿${item.price.toLocaleString('th-TH')}`}
                             </span>
-                            {item.originalPrice && (
+                            {!includedByVip && item.originalPrice && (
                               <span className="text-xs tabular-nums text-[#8A7AA8] line-through">
                                 ฿{item.originalPrice.toLocaleString('th-TH')}
                               </span>
                             )}
                           </div>
-                          <span className="text-[11px] text-[#6E5C91]">ไฟล์ Ebook (PDF)</span>
+                          <span className="text-[11px] text-[#6E5C91]">
+                            {includedByVip ? 'รวมในสิทธิ์สมาชิก VIP แล้ว' : 'ไฟล์ Ebook (เปิดอ่านออนไลน์/PDF)'}
+                          </span>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onAddToCart(item)}
-                          className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
-                            isBundle
-                              ? 'prism-gradient-btn text-white shadow-xs'
-                              : 'border border-[#2E98A6] bg-[#E8F8FA] text-[#185B68] hover:bg-[#D5F2F6]'
-                          }`}
-                        >
-                          <ShoppingBag className="h-4 w-4" />
-                          <span>ใส่ตะกร้า</span>
-                        </button>
+                        {includedByVip && vipEbookUrlMap.get(item.id) ? (
+                          <a
+                            href={vipEbookUrlMap.get(item.id)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#1E6B3C] px-4 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#16532E] whitespace-nowrap shrink-0"
+                          >
+                            <ExternalLink className="h-4 w-4" />
+                            <span>เปิดอ่านฟรี</span>
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => onAddToCart(item)}
+                            className={`inline-flex h-10 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all whitespace-nowrap shrink-0 ${
+                              isBundle
+                                ? 'prism-gradient-btn text-white shadow-xs'
+                                : 'border border-[#2E98A6] bg-[#E8F8FA] text-[#185B68] hover:bg-[#D5F2F6]'
+                            }`}
+                          >
+                            <ShoppingBag className="h-4 w-4" />
+                            <span>ใส่ตะกร้า</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </article>
@@ -422,6 +593,89 @@ export const ShopAndEbooksSection: React.FC<ShopAndEbooksSectionProps> = ({
                       ))}
                     </div>
                   )}
+                </div>
+              )}
+
+              {/* Logged-in Member's Automatic Order History & Direct Downloads */}
+              {memberToken && (myOrdersLoading || myOrders.length > 0) && (
+                <div className="mt-5 border-t border-[#EAE2F8] pt-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="text-sm font-bold text-[#241442]">
+                      ประวัติคำสั่งซื้อ Ebook / ร้านค้าของฉัน ({myOrders.length} รายการ)
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={() => void loadMemberEbookAccess(memberToken)}
+                      disabled={myOrdersLoading}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-[#5B21B6] hover:underline disabled:opacity-60"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${myOrdersLoading ? 'animate-spin' : ''}`} />
+                      <span>รีเฟรชสถานะ</span>
+                    </button>
+                  </div>
+
+                  <div className="mt-3 space-y-2.5">
+                    {myOrders.map((ord) => (
+                      <div
+                        key={ord.orderCode}
+                        className="rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] p-3.5"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-bold text-[#241442] sm:text-sm">
+                              {ord.orderCode} · ยอดสุทธิ ฿{ord.finalTotal.toLocaleString('th-TH')}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[#59487A]">
+                              {ord.items.map((it) => `${it.title} ×${it.quantity}`).join(' · ')}
+                            </p>
+                          </div>
+                          {ord.status === 'pending' && (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#FEF3C7] px-2.5 py-1 text-[11px] font-semibold text-[#92400E]">
+                              <Clock className="h-3.5 w-3.5" /> รออาจารย์ตรวจสอบสลิป
+                            </span>
+                          )}
+                          {ord.status === 'approved' && (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#E9F9EF] px-2.5 py-1 text-[11px] font-semibold text-[#1E6B3C]">
+                              <CheckCircle2 className="h-3.5 w-3.5" /> อนุมัติแล้ว — พร้อมเปิดอ่าน
+                            </span>
+                          )}
+                          {ord.status === 'rejected' && (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-[#FEF2F2] px-2.5 py-1 text-[11px] font-semibold text-[#B91C1C]">
+                              <XCircle className="h-3.5 w-3.5" /> ไม่ได้รับการอนุมัติ
+                            </span>
+                          )}
+                        </div>
+
+                        {ord.status === 'approved' && ord.downloads.length > 0 && (
+                          <div className="mt-2.5 space-y-1.5 border-t border-[#E5DDF5] pt-2.5">
+                            {ord.downloads.map((dl) => (
+                              <div
+                                key={dl.productId}
+                                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5DDF5] bg-white px-3 py-2"
+                              >
+                                <span className="text-xs font-semibold text-[#241442]">{dl.title}</span>
+                                {/^https?:\/\//i.test(dl.downloadUrl.trim()) ? (
+                                  <a
+                                    href={dl.downloadUrl.trim()}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#F5C542] px-3 text-xs font-semibold text-[#241442] hover:bg-[#EAB62B]"
+                                  >
+                                    <Download className="h-3.5 w-3.5" />
+                                    <span>เปิดอ่าน / ดาวน์โหลด</span>
+                                  </a>
+                                ) : (
+                                  <span className="text-[11px] text-[#645382]">
+                                    เปิดสิทธิ์แล้ว (ทัก LINE @jitdermtae รับไฟล์ได้ทันที)
+                                  </span>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Check, Clock, Gift, Share2, Sparkles, Star, Upload, X } from 'lucide-react';
+import { Check, Clock, Gift, Lock, Share2, Sparkles, Star, Upload, X } from 'lucide-react';
 import { MEMBERSHIP_TIERS } from '../data/catalogData';
 import { readFileAsDataUrl } from '../services/imageStore';
 import { MemberProfile, MembershipTier, ReviewItem } from '../types/jitdermtae';
@@ -60,7 +60,9 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
   const [vipName, setVipName] = useState('');
   const [vipEmail, setVipEmail] = useState('');
   const [vipContact, setVipContact] = useState('');
-  const [vipRefCode, setVipRefCode] = useState(capturedRefCode);
+  const lockedRefCode = (member?.referredByCode || capturedRefCode || '').trim().toUpperCase();
+  const isRefLocked = Boolean(lockedRefCode);
+  const [vipRefCode, setVipRefCode] = useState(lockedRefCode);
   const [vipPayoutBankName, setVipPayoutBankName] = useState('');
   const [vipPayoutAccountName, setVipPayoutAccountName] = useState('');
   const [vipPayoutAccountNumber, setVipPayoutAccountNumber] = useState('');
@@ -86,16 +88,16 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
       setVipPayoutBankName((prev) => prev || member.payoutBankName || '');
       setVipPayoutAccountName((prev) => prev || member.payoutAccountName || '');
       setVipPayoutAccountNumber((prev) => prev || member.payoutAccountNumber || '');
-      if (member.referredByCode) setVipRefCode(member.referredByCode);
+      if (member.referredByCode) setVipRefCode(member.referredByCode.trim().toUpperCase());
       setAuthorName((prev) => prev || member.name);
     }
   }, [member]);
 
   useEffect(() => {
-    if (capturedRefCode && !vipRefCode) {
-      setVipRefCode(capturedRefCode);
+    if (lockedRefCode) {
+      setVipRefCode(lockedRefCode);
     }
-  }, [capturedRefCode, vipRefCode]);
+  }, [lockedRefCode]);
 
   const [authorName, setAuthorName] = useState('');
   const [roleOrContext, setRoleOrContext] = useState('');
@@ -191,7 +193,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
           memberName: vipName.trim(),
           memberEmail: isPaidReferralTier ? vipEmail.trim().toLowerCase() : '',
           memberContact: vipContact.trim(),
-          referredByCode: vipRefCode.trim().toUpperCase(),
+          referredByCode: (lockedRefCode || vipRefCode.trim()).toUpperCase(),
           payoutBankName: isPaidReferralTier ? vipPayoutBankName.trim() : '',
           payoutAccountName: isPaidReferralTier ? vipPayoutAccountName.trim() : '',
           payoutAccountNumber: isPaidReferralTier ? vipPayoutAccountNumber.trim() : '',
@@ -556,16 +558,40 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-[#3B1F6B]">
-                        รหัสผู้แนะนำจากเพื่อน (ถ้ามี)
+                      <label className="flex items-center justify-between gap-1 text-xs font-medium text-[#3B1F6B]">
+                        <span className="inline-flex items-center gap-1">
+                          {isRefLocked && <Lock className="h-3.5 w-3.5 text-[#6D28D9]" />}
+                          <span>
+                            {isRefLocked
+                              ? 'รหัสผู้แนะนำ (ผูกติดจากลิงก์แชร์)'
+                              : 'รหัสผู้แนะนำจากเพื่อน (ถ้ามี · เว้นว่างได้)'}
+                          </span>
+                        </span>
+                        {isRefLocked && (
+                          <span className="text-[10px] font-bold text-[#6D28D9]">ล็อกอัตโนมัติ</span>
+                        )}
                       </label>
                       <input
                         type="text"
-                        value={vipRefCode}
-                        onChange={(e) => setVipRefCode(e.target.value.toUpperCase())}
-                        placeholder="เช่น JDT0001"
-                        className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs uppercase text-[#241442]"
+                        value={isRefLocked ? lockedRefCode : vipRefCode}
+                        readOnly={isRefLocked}
+                        aria-readonly={isRefLocked || undefined}
+                        onChange={(e) => {
+                          if (isRefLocked) return;
+                          setVipRefCode(e.target.value.toUpperCase());
+                        }}
+                        placeholder={isRefLocked ? lockedRefCode : 'เช่น JDT0001 (กรอกเพิ่มได้)'}
+                        className={`mt-1 h-10 w-full rounded-xl border px-3 text-xs uppercase ${
+                          isRefLocked
+                            ? 'cursor-not-allowed border-[#C8B5F2] bg-[#F3EEFC] font-display font-bold tracking-wider text-[#3B1578]'
+                            : 'border-[#DDD2F4] bg-[#FAF8FF] text-[#241442]'
+                        }`}
                       />
+                      {isRefLocked && (
+                        <p className="mt-1 text-[10px] text-[#5B4B80]">
+                          ผูกติดอัตโนมัติจากลิงก์แนะนำ/บัญชีของคุณ ไม่สามารถลบหรือแก้ไขได้ค่ะ
+                        </p>
+                      )}
                     </div>
                   </div>
 

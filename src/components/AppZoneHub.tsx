@@ -8,6 +8,7 @@ import {
   BookOpen,
   CalendarDays,
   CalendarHeart,
+  ClipboardCheck,
   Clock,
   Compass,
   Crown,
@@ -41,6 +42,7 @@ export type AppSubTabId =
   | 'three-cards'
   | 'private-reading'
   | 'mind-programming'
+  | 'soul-assessment'
   | 'coaching-courses'
   | 'about-teacher'
   | 'missions'
@@ -140,7 +142,7 @@ export const APP_ZONES: ZoneDefinition[] = [
     numberLabel: 'โซนที่ 2',
     title: 'โค้ชชิ่ง & ปลดล็อกใจ',
     shortTitle: 'โค้ชชิ่ง',
-    tagline: 'วงแสงลมหายใจ 99 ชุด · คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง (รักตัวเอง / หลักสูตร 3 Day / Private Coach)',
+    tagline: 'วงแสงลมหายใจ 99 ชุด · เช็กใจ 30 วัน 600 คำถาม · คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง',
     defaultSubTab: 'mind-programming',
     headerGradient: 'from-[#86198F] via-[#B8329F] to-[#BE185D]',
     cardBorder: 'border-[#E1A3DC]',
@@ -156,6 +158,13 @@ export const APP_ZONES: ZoneDefinition[] = [
         shortLabel: 'วงแสงลมหายใจ',
         subtitle: 'ฝึกหายใจกรอบสี่เหลี่ยม 1–4 + เสียงอ่านโปรแกรมจิต',
         icon: Wand2,
+      },
+      {
+        id: 'soul-assessment',
+        label: 'เช็กใจ 30 วัน · 600 คำถาม',
+        shortLabel: 'เช็กใจ 600 ข้อ',
+        subtitle: 'วันละ 20 ข้อ วิเคราะห์ 4 ระดับสภาวะใจ + คำโปรแกรมจิตทันที',
+        icon: ClipboardCheck,
       },
       {
         id: 'coaching-courses',
@@ -279,6 +288,8 @@ export function resolveSectionTarget(sectionId: string): {
     case 'zone-coaching':
     case 'mind-programming':
       return { zone: 'coaching', subTab: 'mind-programming', anchorId: 'mind-programming' };
+    case 'soul-assessment':
+      return { zone: 'coaching', subTab: 'soul-assessment', anchorId: 'soul-assessment' };
     case 'coaching-courses':
     case 'course-self-love':
     case 'course-three-day':

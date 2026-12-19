@@ -29,8 +29,9 @@ interface PrivateBookingSectionProps {
   availablePoints: number;
   membershipTierId: MembershipTier['id'];
   member?: MemberProfile | null;
+  memberToken?: string | null;
   refreshTrigger?: number;
-  onRefreshMemberProfile?: (email: string) => void | Promise<void>;
+  onRefreshMemberProfile?: (identifier: string) => void | Promise<void>;
   onBookingConfirmed: (
     pkg: PrivatePackage,
     customerName: string,
@@ -84,6 +85,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
   availablePoints,
   membershipTierId,
   member = null,
+  memberToken = null,
   refreshTrigger = 0,
   onRefreshMemberProfile,
   onBookingConfirmed,
@@ -310,9 +312,13 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
     const pointsUsed = !effectiveUseFreeQuota && usePoints ? maxRedeemablePoints : 0;
 
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (memberToken) {
+        headers.Authorization = `Bearer ${memberToken}`;
+      }
       const res = await fetch('/api/bookings', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           packageId: selectedPkg.id,
           packageTitle: selectedPkg.title,
@@ -363,8 +369,9 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
         freeRemaining: data.freePrivateReadingRemaining,
       });
       onBookingConfirmed(selectedPkg, name.trim(), pointsUsed, finalPaid, data.bookingRef);
-      if (member?.email && onRefreshMemberProfile) {
-        void onRefreshMemberProfile(member.email);
+      const memberIdentifier = member?.email || member?.contactChannel || member?.memberId;
+      if (memberIdentifier && onRefreshMemberProfile) {
+        void onRefreshMemberProfile(memberIdentifier);
       }
       setTopic('');
       setPaymentNote('');

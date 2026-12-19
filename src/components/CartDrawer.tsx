@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Coins, Minus, PhoneCall, Plus, ShoppingBag, Trash2, Upload, X } from 'lucide-react';
+import { Check, Coins, Lock, Minus, PhoneCall, Plus, ShoppingBag, Trash2, Upload, X } from 'lucide-react';
 import { readFileAsDataUrl } from '../services/imageStore';
 import { CartItem, MemberProfile, MembershipTier } from '../types/jitdermtae';
 import { PaymentInfoCard } from './PaymentInfoCard';
@@ -11,6 +11,7 @@ interface CartDrawerProps {
   availablePoints: number;
   membershipTierId: MembershipTier['id'];
   member: MemberProfile | null;
+  memberToken?: string | null;
   capturedRefCode: string;
   onClose: () => void;
   onUpdateQty: (productId: string, delta: number) => void;
@@ -25,6 +26,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   availablePoints,
   membershipTierId,
   member,
+  memberToken = null,
   capturedRefCode,
   onClose,
   onUpdateQty,
@@ -35,6 +37,9 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
   const [usePointsDiscount, setUsePointsDiscount] = useState(false);
   const [customerName, setCustomerName] = useState('');
   const [customerContact, setCustomerContact] = useState('');
+  const lockedRefCode = (member?.referredByCode || capturedRefCode || '').trim().toUpperCase();
+  const isRefLocked = Boolean(lockedRefCode);
+  const [manualRefCode, setManualRefCode] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
   const [slipDataUrl, setSlipDataUrl] = useState('');
   const [acceptedOrderTerms, setAcceptedOrderTerms] = useState(false);
@@ -104,14 +109,18 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     setSubmitting(true);
     try {
       const pointsUsed = usePointsDiscount ? maxRedeemablePoints : 0;
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (memberToken) {
+        headers.Authorization = `Bearer ${memberToken}`;
+      }
       const res = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           customerName: resolvedName,
           customerContact: resolvedContact,
           customerEmail: member?.email || undefined,
-          referredByCode: member?.referredByCode || capturedRefCode || undefined,
+          referredByCode: (lockedRefCode || manualRefCode.trim()).toUpperCase() || undefined,
           paymentNote: paymentNote.trim(),
           slipImageDataUrl: slipDataUrl || undefined,
           items: items.map((it) => ({
@@ -349,6 +358,26 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       />
                     </label>
                   </div>
+
+                  {isRefLocked ? (
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-[#C8B5F2] bg-[#F3EEFC] px-3 py-2 text-[11px] text-[#3B1578]">
+                      <span className="inline-flex items-center gap-1.5 font-semibold">
+                        <Lock className="h-3.5 w-3.5 text-[#6D28D9]" />
+                        <span>รหัสผู้แนะนำ (ผูกจากลิงก์แชร์):</span>
+                      </span>
+                      <span className="font-display font-extrabold tracking-wider">
+                        {lockedRefCode}
+                      </span>
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      value={manualRefCode}
+                      onChange={(e) => setManualRefCode(e.target.value.toUpperCase())}
+                      placeholder="รหัสผู้แนะนำจากเพื่อน (ถ้ามี · เว้นว่างได้)"
+                      className="h-9 w-full rounded-lg border border-[#DDD2F4] bg-white px-3 text-xs uppercase text-[#241442] focus:border-[#5B21B6] focus:outline-none"
+                    />
+                  )}
                 </div>
 
                 {maxRedeemablePoints >= 100 && (

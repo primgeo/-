@@ -70,7 +70,13 @@ interface GentleNudgeItem {
 
 const WELCOME_SEEN_SESSION_KEY = 'jitdermtae_welcome_guide_seen_v3';
 const POST_READING_SEEN_SESSION_KEY = 'jitdermtae_post_reading_coaching_seen_v1';
-const FOCUS_SECTIONS = new Set(['wheel', 'single-card', 'three-cards', 'mind-programming']);
+const FOCUS_SECTIONS = new Set([
+  'wheel',
+  'single-card',
+  'three-cards',
+  'mind-programming',
+  'soul-assessment',
+]);
 const WELCOME_SHOW_DELAY_MS = 800;
 const WELCOME_AUTO_SHRINK_MS = 18000;
 const POST_READING_DELAY_MS = 22000;
@@ -782,7 +788,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
       id: 'zone-coaching',
       zoneLabel: 'โซนที่ 2',
       title: 'โค้ชชิ่ง & ปลดล็อกใจ',
-      summary: 'วงแสงลมหายใจ 99 ชุด · คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง (รักตัวเอง / หลักสูตร 3 Day / Private Coach)',
+      summary: 'วงแสงลมหายใจ 99 ชุด · เช็กใจ 30 วัน 600 คำถาม · คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง',
       borderClass: 'border-[#F0B6E2]',
       headerGradient: 'from-[#9333EA] via-[#BE185D] to-[#DB2777]',
       icon: <HeartHandshake className="h-5 w-5" />,

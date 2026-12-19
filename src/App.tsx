@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Check, Copy, Crown, Link2, Lock, Share2 } from 'lucide-react';
 import { AdminBackofficeModal } from './components/AdminBackofficeModal';
 import { AmbientTwinkleStars } from './components/AmbientTwinkleStars';
+import { AppLaunchSplash } from './components/AppLaunchSplash';
 import {
   AppSubTabId,
   AppZoneId,
@@ -45,6 +47,7 @@ import { ShopAndEbooksSection } from './components/ShopAndEbooksSection';
 import { SingleCardSection } from './components/SingleCardSection';
 import { SiteEditorModal } from './components/SiteEditorModal';
 import { SmartGuideOverlay } from './components/SmartGuideOverlay';
+import { SoulAssessmentSection } from './components/SoulAssessmentSection';
 import { SupportChatWidget } from './components/SupportChatWidget';
 import { TeacherProfileSection } from './components/TeacherProfileSection';
 import { ThreeCardSection } from './components/ThreeCardSection';
@@ -115,6 +118,7 @@ const SECTION_LABELS: Record<string, string> = {
   'single-card': 'ไพ่จิตเดิมแท้ 1 ใบ',
   'three-cards': 'ไพ่จิตเดิมแท้ 3 ใบ',
   'mind-programming': 'วงแสงลมหายใจ 99 ชุด',
+  'soul-assessment': 'เช็กใจ 30 วัน · 600 คำถาม',
   'points-rules': 'กติกาแต้มสะสม',
   missions: 'ภารกิจสะสมแต้ม',
   'knowledge-guide': 'คลังความรู้ 2027',
@@ -408,6 +412,7 @@ export default function App() {
   const [isAdminAuthenticated, setIsAdminAuthenticated] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [bookingRefreshKey, setBookingRefreshKey] = useState(0);
+  const [copiedBannerType, setCopiedBannerType] = useState<'code' | 'link' | null>(null);
   const [completedReadingCount, setCompletedReadingCount] = useState(0);
   const [publicStats, setPublicStats] = useState<PublicSiteStats | null>(null);
   const [announcements, setAnnouncements] = useState<TeacherAnnouncement[]>([]);
@@ -421,6 +426,10 @@ export default function App() {
       return 'ready-zones';
     }
   });
+  const [isSplashDone, setIsSplashDone] = useState(false);
+  const handleSplashComplete = useCallback(() => {
+    setIsSplashDone(true);
+  }, []);
   const [isDailyPopupOpen, setIsDailyPopupOpen] = useState(false);
   const [isDailyPopupSequence, setIsDailyPopupSequence] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -813,7 +822,12 @@ export default function App() {
       })
       .catch(() => undefined);
 
-    // Show morning auspicious welcome popup #1 once per Bangkok day, then advance to 4-zone popup #2
+    // Morning auspicious popup is triggered cleanly once the 1.2s brand splash finishes
+  }, []);
+
+  // Trigger Daily Auspicious Popup #1 cleanly right after the launch splash finishes
+  useEffect(() => {
+    if (!isSplashDone) return;
     let dailyPopupTimer: number | null = null;
     try {
       const seenDate = localStorage.getItem(DAILY_POPUP_SEEN_STORAGE_KEY);
@@ -821,7 +835,7 @@ export default function App() {
         dailyPopupTimer = window.setTimeout(() => {
           setIsDailyPopupSequence(true);
           setIsDailyPopupOpen(true);
-        }, 700);
+        }, 280);
       }
     } catch {
       // Ignore storage errors
@@ -832,7 +846,7 @@ export default function App() {
         window.clearTimeout(dailyPopupTimer);
       }
     };
-  }, []);
+  }, [isSplashDone]);
 
   // Poll member profile & refresh immediately on window focus so newly approved 99 THB / VIP memberships unlock seamlessly
   useEffect(() => {
@@ -1469,6 +1483,9 @@ export default function App() {
         cartCount={totalCartCount}
         userName={member?.name ?? null}
         membershipLabel={membershipDisplayLabel}
+        paidReferralCode={
+          hasPaidPerks && !isVipPaused && member?.referralCode ? member.referralCode : null
+        }
         activeSection={activeSection}
         activeZone={activeZone}
         canGoBack={canGoBack}
@@ -1476,11 +1493,117 @@ export default function App() {
         onGoBack={handleGoBackMenu}
         onNavigate={scrollToSection}
         onShareReferral={handleShareReferralLink}
+        onQuickCopyReferralCode={async (code) => {
+          const ok = await copyTextReliably(code);
+          if (ok) {
+            showToast(`คัดลอกรหัสแนะนำ ${code} เรียบร้อยแล้วค่ะ ส่งบอกเพื่อนได้เลย`);
+          }
+        }}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenAuth={() => setIsAuthOpen(true)}
         onOpenPointsHistory={() => setIsPointsHistoryOpen(true)}
         onOpenAdminBackoffice={() => setIsAdminOpen(true)}
       />
+
+      {/* Prominent Paid Member Referral Code Showcase Bar (Basic 99 / VIP Monthly 999 / VIP Yearly 6,999) */}
+      {hasPaidPerks && !isVipPaused && member?.referralCode && (
+        <div className="border-b-2 border-[#E6C15A] bg-gradient-to-r from-[#20124F] via-[#3B1B7D] to-[#124B5C] px-4 py-2.5 text-white shadow-xs sm:px-6">
+          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#FFE89E]/50 bg-white/12 text-[#FFE89E]">
+                <Crown className="h-4 w-4" />
+              </span>
+              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+                <span className="text-xs font-semibold text-[#E8DEFF] sm:text-sm">
+                  รหัสแนะนำส่วนตัวของคุณ ({membershipDisplayLabel} · ค่าแนะนำ 10%):
+                </span>
+                <span className="rounded-lg border border-[#FFE89E]/65 bg-white/15 px-3 py-0.5 font-display text-lg font-extrabold tracking-[0.16em] text-[#FFE89E] tabular-nums sm:text-xl">
+                  {member.referralCode}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await copyTextReliably(member.referralCode!);
+                  if (ok) {
+                    setCopiedBannerType('code');
+                    showToast(`คัดลอกรหัสแนะนำ ${member.referralCode} เรียบร้อยแล้วค่ะ`);
+                    window.setTimeout(() => setCopiedBannerType(null), 2200);
+                  }
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-xs font-bold text-[#241457] shadow-2xs transition-colors hover:bg-[#F5F0FF] whitespace-nowrap"
+              >
+                {copiedBannerType === 'code' ? (
+                  <Check className="h-3.5 w-3.5 text-[#1E6B3C]" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-[#5B21B6]" />
+                )}
+                <span>{copiedBannerType === 'code' ? 'คัดลอกรหัสแล้ว ✓' : 'คัดลอกรหัส'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const shareUrl = buildReferralShareUrl(member.referralCode!);
+                  const ok = await copyTextReliably(shareUrl);
+                  if (ok) {
+                    setCopiedBannerType('link');
+                    showToast(
+                      `คัดลอกลิงก์ชวนเพื่อนติดรหัส ${member.referralCode} แล้วค่ะ เมื่อเพื่อนเปิดลิงก์จะผูกติดรหัสอัตโนมัติ`,
+                    );
+                    window.setTimeout(() => setCopiedBannerType(null), 2200);
+                  }
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#F5C542] px-3 text-xs font-extrabold text-[#241442] shadow-2xs transition-colors hover:bg-[#EAB62B] whitespace-nowrap"
+              >
+                {copiedBannerType === 'link' ? (
+                  <Check className="h-3.5 w-3.5 text-[#1E6B3C]" />
+                ) : (
+                  <Link2 className="h-3.5 w-3.5" />
+                )}
+                <span>{copiedBannerType === 'link' ? 'คัดลอกลิงก์แล้ว ✓' : 'คัดลอกลิงก์ติดรหัส'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleShareReferralLink}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/30 bg-white/12 px-3 text-xs font-bold text-white transition-colors hover:bg-white/22 whitespace-nowrap"
+              >
+                <Share2 className="h-3.5 w-3.5 text-[#FFE89E]" />
+                <span>แชร์ให้เพื่อน</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Locked Referral Link Welcome Indicator (only when guest arrived via a friend's share link) */}
+      {!member && capturedRefCode && (
+        <div className="border-b border-[#D7C7F5] bg-[#F5F0FF] px-4 py-2 text-xs text-[#3B1578] sm:px-6">
+          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2">
+            <p className="inline-flex items-center gap-1.5 font-semibold">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-[#6D28D9]" />
+              <span>
+                คุณเข้าสู่แอปผ่านลิงก์แนะนำของรหัส{' '}
+                <strong className="font-display tracking-wider text-[#4C1D95]">
+                  {capturedRefCode}
+                </strong>{' '}
+                — ระบบผูกติดรหัสผู้แนะนำให้อัตโนมัติแล้วค่ะ
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => openAuthModal()}
+              className="rounded-lg bg-[#5B21B6] px-3 py-1 text-[11px] font-bold text-white hover:bg-[#4C1D95]"
+            >
+              ลงทะเบียนสมาชิกฟรี (รับ 300 แต้ม)
+            </button>
+          </div>
+        </div>
+      )}
 
       {isVipPaused && member && (
         <div className="border-b border-[#F3D999] bg-[#FFFBEB] px-4 py-3 text-xs text-[#78350F] sm:px-6">
@@ -1757,6 +1880,7 @@ export default function App() {
                 availablePoints={points}
                 membershipTierId={membershipTierId}
                 member={member}
+                memberToken={memberToken}
                 refreshTrigger={bookingRefreshKey}
                 onRefreshMemberProfile={refreshMemberProfile}
                 onBookingConfirmed={handleBookingConfirmed}
@@ -1777,6 +1901,17 @@ export default function App() {
                 logoUrl={siteImages.logo}
                 contactLineLabel={siteConfig.contactLineLabel}
                 onUpgradeClick={() => scrollToSection('membership')}
+                onNotify={(msg) => showToast(msg)}
+              />
+            )}
+
+            {activeZone === 'coaching' && activeSubTab === 'soul-assessment' && (
+              <SoulAssessmentSection
+                membershipTierId={membershipTierId}
+                isAdminUnlocked={isAdminAuthenticated}
+                memberKey={getMemberIdentifier(member) || 'guest'}
+                onUpgradeClick={() => scrollToSection('membership')}
+                onNavigateSection={scrollToSection}
                 onNotify={(msg) => showToast(msg)}
               />
             )}
@@ -1886,6 +2021,9 @@ export default function App() {
                 showCardShop={false}
                 recentOrderCodes={recentOrderCodes}
                 membershipTierId={membershipTierId}
+                member={member}
+                memberToken={memberToken}
+                onOpenAuth={(reason) => openAuthModal(reason)}
               />
             )}
 
@@ -1898,6 +2036,9 @@ export default function App() {
                 showCardShop={true}
                 recentOrderCodes={recentOrderCodes}
                 membershipTierId={membershipTierId}
+                member={member}
+                memberToken={memberToken}
+                onOpenAuth={(reason) => openAuthModal(reason)}
               />
             )}
             {/* Bottom Return-to-4-Zones Strip so users can switch zones without scrolling back up */}
@@ -1952,6 +2093,7 @@ export default function App() {
         availablePoints={points}
         membershipTierId={membershipTierId}
         member={member}
+        memberToken={memberToken}
         capturedRefCode={capturedRefCode}
         onClose={() => setIsCartOpen(false)}
         onUpdateQty={handleUpdateCartQty}
@@ -2054,8 +2196,15 @@ export default function App() {
         onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
       />
 
+      <AppLaunchSplash
+        logoUrl={siteImages.logo}
+        brandThai={siteConfig.brandThai}
+        onComplete={handleSplashComplete}
+      />
+
       <DailyAuspiciousPopupModal
         isOpen={
+          isSplashDone &&
           isDailyPopupOpen &&
           !isAuthOpen &&
           !isAdminOpen &&
@@ -2137,9 +2286,10 @@ export default function App() {
         logoUrl={siteImages.logo}
         activeZone={activeZone}
         activeSection={activeSection}
-        deferWelcome={welcomePopupPhase === 'waiting-daily' || isDailyPopupOpen}
+        deferWelcome={!isSplashDone || welcomePopupPhase === 'waiting-daily' || isDailyPopupOpen}
         skipWelcome={welcomePopupPhase === 'skipped-zones'}
         isAnyModalOpen={
+          !isSplashDone ||
           isDailyPopupOpen ||
           isCartOpen ||
           isAuthOpen ||

@@ -70,8 +70,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   );
   const [pinMaskedName, setPinMaskedName] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
-  const [refInput, setRefInput] = useState(capturedRefCode);
-  const [showRefField, setShowRefField] = useState(Boolean(capturedRefCode));
+  const lockedLinkRefCode = capturedRefCode.trim().toUpperCase();
+  const isRefLockedByLink = Boolean(lockedLinkRefCode);
+  const [refInput, setRefInput] = useState(lockedLinkRefCode);
+  const [showRefField, setShowRefField] = useState(isRefLockedByLink);
   const [acceptedTerms18, setAcceptedTerms18] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [confirmPinInput, setConfirmPinInput] = useState('');
@@ -103,11 +105,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [copiedType, setCopiedType] = useState<'code' | 'link' | null>(null);
 
   useEffect(() => {
-    if (capturedRefCode && !refInput) {
-      setRefInput(capturedRefCode);
+    if (lockedLinkRefCode) {
+      setRefInput(lockedLinkRefCode);
       setShowRefField(true);
     }
-  }, [capturedRefCode, refInput]);
+  }, [lockedLinkRefCode]);
 
   useEffect(() => {
     if (member) {
@@ -294,7 +296,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             name: isLoginEmail ? normalizedIdentifier.split('@')[0] : normalizedIdentifier,
             email: isLoginEmail ? normalizedIdentifier.toLowerCase() : '',
             contactChannel: isLoginEmail ? '-' : normalizedIdentifier,
-            referredByCode: refInput.trim().toUpperCase(),
+            referredByCode: (lockedLinkRefCode || refInput.trim()).toUpperCase(),
           }),
         });
         data = (await regRes.json()) as {
@@ -532,57 +534,106 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               </div>
             )}
 
-            {/* Personal Referral Code & +100 Points Invite Reward (All Members) */}
+            {/* Prominent Personal Referral Code Card (Extra-Highlighted for Active Paid Members) */}
             {member.referralCode && (
-              <div className="rounded-xl border border-[#DFD2F7] bg-white p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#241442]">
-                    <Share2 className="h-4 w-4 text-[#6D28D9]" />
-                    <span>ชวนเพื่อนติดตั้งแอป รับ +100 แต้ม (แม้สมัครฟรี)</span>
+              <div
+                className={`rounded-2xl border-2 p-4 space-y-3 ${
+                  member.tierId !== 'free' && member.vipRenewalStatus !== 'paused'
+                    ? 'border-[#E6C15A] bg-gradient-to-br from-[#241457] via-[#3E1F82] to-[#174A5A] text-white shadow-md'
+                    : 'border-[#DFD2F7] bg-white text-[#241442]'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-sm font-bold">
+                    <Share2
+                      className={`h-4 w-4 ${
+                        member.tierId !== 'free' && member.vipRenewalStatus !== 'paused'
+                          ? 'text-[#FFE89E]'
+                          : 'text-[#6D28D9]'
+                      }`}
+                    />
+                    <span>
+                      {member.tierId !== 'free' && member.vipRenewalStatus !== 'paused'
+                        ? 'บัตรรหัสสมาชิกผู้แนะนำของคุณ (รับค่าแนะนำ 10% + 100 แต้ม)'
+                        : 'ชวนเพื่อนติดตั้งแอป รับ +100 แต้ม (แม้สมัครฟรี)'}
+                    </span>
                   </div>
-                  <span className="rounded-md bg-[#E9F9EF] px-2 py-0.5 text-[11px] font-semibold tabular-nums text-[#1E6B3C]">
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                      member.tierId !== 'free' && member.vipRenewalStatus !== 'paused'
+                        ? 'bg-[#FFE89E]/20 text-[#FFE89E]'
+                        : 'bg-[#E9F9EF] text-[#1E6B3C]'
+                    }`}
+                  >
                     ได้แล้ว +{(member.referralBonusPoints ?? 0).toLocaleString('th-TH')} แต้ม
                   </span>
                 </div>
 
-                <p className="text-xs leading-relaxed text-[#59487A]">
-                  แชร์รหัสหรือลิงก์ของคุณให้เพื่อน เมื่อเพื่อนติดตั้งแอปและลงทะเบียน (แม้สมัครสมาชิกฟรี) ระบบจะส่ง <strong>+100 แต้มสะสมเข้าบัญชีของคุณอัตโนมัติภายใน 3–5 นาที</strong> (ชวนเพื่อนสำเร็จแล้ว{' '}
-                  <strong className="tabular-nums text-[#4C1D95]">
-                    {member.referralPointRewardsCount ?? 0} คน
-                  </strong>
-                  )
-                </p>
-
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#EAE2F8] bg-[#FAF8FF] px-3.5 py-2.5">
+                <div
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3.5 ${
+                    member.tierId !== 'free' && member.vipRenewalStatus !== 'paused'
+                      ? 'border border-[#FFE89E]/45 bg-white/12'
+                      : 'border border-[#EAE2F8] bg-[#FAF8FF]'
+                  }`}
+                >
                   <div>
-                    <p className="text-[11px] text-[#645382]">รหัสชวนเพื่อนส่วนตัวของคุณ</p>
-                    <p className="font-display text-lg font-bold tracking-wider text-[#4C1D95]">
+                    <p
+                      className={`text-[11px] font-semibold ${
+                        member.tierId !== 'free' && member.vipRenewalStatus !== 'paused'
+                          ? 'text-[#E7DCFF]'
+                          : 'text-[#645382]'
+                      }`}
+                    >
+                      รหัสแนะนำส่วนตัวของคุณ (บอกเพื่อนหรือส่งลิงก์ได้ทันที)
+                    </p>
+                    <p
+                      className={`mt-0.5 font-display font-extrabold tracking-[0.16em] tabular-nums ${
+                        member.tierId !== 'free' && member.vipRenewalStatus !== 'paused'
+                          ? 'text-2xl text-[#FFE89E] sm:text-3xl'
+                          : 'text-xl text-[#4C1D95]'
+                      }`}
+                    >
                       {member.referralCode}
                     </p>
                   </div>
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
                       onClick={() => handleCopy('code', member.referralCode!)}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#DDD2F4] bg-white px-2.5 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC]"
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors ${
+                        member.tierId !== 'free' && member.vipRenewalStatus !== 'paused'
+                          ? 'bg-white text-[#241457] hover:bg-[#F5F0FF]'
+                          : 'border border-[#DDD2F4] bg-white text-[#4C1D95] hover:bg-[#F3EEFC]'
+                      }`}
                     >
                       {copiedType === 'code' ? (
                         <Check className="h-3.5 w-3.5 text-[#1E6B3C]" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
-                      <span>{copiedType === 'code' ? 'คัดลอกแล้ว' : 'คัดลอกโค้ด'}</span>
+                      <span>{copiedType === 'code' ? 'คัดลอกแล้ว ✓' : 'คัดลอกรหัส'}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleCopy('link', shareUrl)}
-                      className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#F5C542] px-2.5 text-xs font-semibold text-[#241442] hover:bg-[#EAB62B]"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#F5C542] px-3 text-xs font-bold text-[#241442] hover:bg-[#EAB62B]"
                     >
                       <Share2 className="h-3.5 w-3.5" />
-                      <span>{copiedType === 'link' ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกลิงก์'}</span>
+                      <span>{copiedType === 'link' ? 'คัดลอกลิงก์แล้ว ✓' : 'คัดลอกลิงก์ติดรหัส'}</span>
                     </button>
                   </div>
                 </div>
+
+                <p
+                  className={`text-xs leading-relaxed ${
+                    member.tierId !== 'free' && member.vipRenewalStatus !== 'paused'
+                      ? 'text-[#EFE8FF]'
+                      : 'text-[#59487A]'
+                  }`}
+                >
+                  เมื่อเพื่อนเปิดแอปผ่านลิงก์ของคุณ ระบบจะ<strong>ผูกติดรหัส {member.referralCode} ให้อัตโนมัติ (ไม่สามารถลบออกได้)</strong> พร้อมรับ <strong>+100 แต้ม</strong> เมื่อเพื่อนลงทะเบียน (สำเร็จแล้ว{' '}
+                  <strong className="tabular-nums">{member.referralPointRewardsCount ?? 0} คน</strong>)
+                </p>
 
                 {shareUrl && (
                   <div className="flex items-center gap-1.5">
@@ -981,16 +1032,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </p>
                 </div>
 
-                {showRefField ? (
+                {isRefLockedByLink ? (
+                  <div className="rounded-xl border border-[#C8B5F2] bg-[#F5F0FF] p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="flex items-center gap-1.5 text-xs font-bold text-[#3B1F6B]">
+                        <Lock className="h-3.5 w-3.5 text-[#6D28D9]" />
+                        <span>รหัสผู้แนะนำ (ผูกติดจากลิงก์แชร์)</span>
+                      </label>
+                      <span className="text-[11px] font-semibold text-[#5B21B6]">
+                        ล็อกอัตโนมัติ
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      value={lockedLinkRefCode}
+                      readOnly
+                      aria-readonly="true"
+                      className="mt-1.5 h-10 w-full cursor-not-allowed rounded-lg border border-[#D4C5F5] bg-white/80 px-3.5 font-display text-sm font-extrabold tracking-wider uppercase text-[#3B1578] focus:outline-none"
+                    />
+                    <p className="mt-1 text-[11px] text-[#59487A]">
+                      คุณเปิดแอปผ่านลิงก์แนะนำของรหัส <strong>{lockedLinkRefCode}</strong> ระบบผูกสิทธิ์ให้อัตโนมัติและไม่สามารถลบหรือแก้ไขได้ค่ะ
+                    </p>
+                  </div>
+                ) : showRefField ? (
                   <div>
                     <label className="block text-xs font-medium text-[#3B1F6B]">
-                      รหัสผู้แนะนำจากเพื่อน (ไม่บังคับ)
+                      รหัสผู้แนะนำจากเพื่อน (ไม่บังคับ · เว้นว่างได้)
                     </label>
                     <input
                       type="text"
                       value={refInput}
                       onChange={(e) => setRefInput(e.target.value.toUpperCase())}
-                      placeholder="เช่น JDT0001"
+                      placeholder="กรอกรหัสผู้แนะนำ เช่น JDT0001 (ถ้ามี)"
                       className="mt-1.5 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm uppercase text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                     />
                   </div>
@@ -1000,7 +1073,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     onClick={() => setShowRefField(true)}
                     className="text-xs font-semibold text-[#6D28D9] underline hover:text-[#4C1D95]"
                   >
-                    + มีรหัสผู้แนะนำจากเพื่อน? (กดเพื่อกรอก)
+                    + มีรหัสผู้แนะนำจากเพื่อน? (กดเพื่อกรอกเพิ่มเติม)
                   </button>
                 )}
 

@@ -373,21 +373,6 @@ const BreathSquareFrameVisual: React.FC<{
           aria-hidden="true"
         >
           <defs>
-            {/* Soft & intense Gaussian glow filters so the moving light beam radiates vividly */}
-            <filter id="breathBeamOuterGlow" x="-45%" y="-45%" width="190%" height="190%">
-              <feGaussianBlur stdDeviation="8" result="blurOuter" />
-              <feMerge>
-                <feMergeNode in="blurOuter" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <filter id="breathBeamSoftGlow" x="-35%" y="-35%" width="170%" height="170%">
-              <feGaussianBlur stdDeviation="4" result="blurSoft" />
-              <feMerge>
-                <feMergeNode in="blurSoft" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
             <radialGradient id="breathOrbHaloGold" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="#FFFFFF" stopOpacity="1" />
               <stop offset="28%" stopColor="#FFE584" stopOpacity="0.95" />
@@ -434,11 +419,20 @@ const BreathSquareFrameVisual: React.FC<{
                 y1="274"
                 x2="66"
                 y2="178"
-                stroke="#FFD65A"
-                strokeWidth="7"
+                stroke="#F59E0B"
+                strokeWidth="12"
                 strokeLinecap="round"
-                opacity="0.65"
-                filter="url(#breathBeamSoftGlow)"
+                opacity="0.28"
+              />
+              <line
+                x1="66"
+                y1="274"
+                x2="66"
+                y2="178"
+                stroke="#FFD65A"
+                strokeWidth="6.5"
+                strokeLinecap="round"
+                opacity="0.72"
               />
               <line
                 x1="66"
@@ -463,11 +457,20 @@ const BreathSquareFrameVisual: React.FC<{
                   y1={side.y1}
                   x2={side.x2}
                   y2={side.y2}
-                  stroke={side.isInhale ? '#FFD65A' : '#7DF9FF'}
-                  strokeWidth={isCompletedFlash ? '11' : '6'}
+                  stroke={side.isInhale ? '#F59E0B' : '#06B6D4'}
+                  strokeWidth={isCompletedFlash ? '15' : '10'}
                   strokeLinecap="round"
-                  opacity={isCompletedFlash ? '0.62' : '0.42'}
-                  filter="url(#breathBeamSoftGlow)"
+                  opacity={isCompletedFlash ? '0.26' : '0.18'}
+                />
+                <line
+                  x1={side.x1}
+                  y1={side.y1}
+                  x2={side.x2}
+                  y2={side.y2}
+                  stroke={side.isInhale ? '#FFD65A' : '#7DF9FF'}
+                  strokeWidth={isCompletedFlash ? '8' : '5'}
+                  strokeLinecap="round"
+                  opacity={isCompletedFlash ? '0.72' : '0.5'}
                 />
                 <line
                   x1={side.x1}
@@ -477,26 +480,35 @@ const BreathSquareFrameVisual: React.FC<{
                   stroke={side.isInhale ? '#FFF4C4' : '#CCFBF1'}
                   strokeWidth="2.5"
                   strokeLinecap="round"
-                  opacity={isCompletedFlash ? '0.95' : '0.78'}
+                  opacity={isCompletedFlash ? '0.95' : '0.8'}
                 />
               </g>
             );
           })}
 
-          {/* Active Side Vivid Sweeping Radiant Light Beam */}
+          {/* Active Side Vivid Sweeping Radiant Light Beam (GPU-friendly layered translucent glow) */}
           {isBreathing && !isCompletedFlash && (
             <g>
-              {/* Wide radiant outer glow */}
+              {/* Wide radiant outer halo */}
               <line
                 x1={activeSide.x1}
                 y1={activeSide.y1}
                 x2={headX}
                 y2={headY}
                 stroke={activeBeamOuter}
-                strokeWidth="18"
+                strokeWidth="22"
+                strokeLinecap="round"
+                opacity="0.2"
+              />
+              <line
+                x1={activeSide.x1}
+                y1={activeSide.y1}
+                x2={headX}
+                y2={headY}
+                stroke={activeBeamOuter}
+                strokeWidth="13"
                 strokeLinecap="round"
                 opacity="0.38"
-                filter="url(#breathBeamOuterGlow)"
               />
               {/* Intense luminous beam ribbon */}
               <line
@@ -505,10 +517,9 @@ const BreathSquareFrameVisual: React.FC<{
                 x2={headX}
                 y2={headY}
                 stroke={activeBeamMid}
-                strokeWidth="8.5"
+                strokeWidth="7.5"
                 strokeLinecap="round"
                 opacity="0.95"
-                filter="url(#breathBeamSoftGlow)"
               />
               {/* Pure luminous white core */}
               <line
@@ -535,31 +546,40 @@ const BreathSquareFrameVisual: React.FC<{
                   (side.index < activeSideIndex ||
                     (side.index === activeSideIndex && sideProgress >= frac - 0.015)));
               return (
-                <circle
-                  key={`tick-${side.index}-${stepIdx}`}
-                  cx={nx}
-                  cy={ny}
-                  r={isCorner ? (isReached ? 5.2 : 3.8) : isReached ? 3.5 : 2.1}
-                  fill={
-                    isReached
-                      ? side.isInhale
-                        ? '#FFF5C0'
-                        : '#C8FAFF'
-                      : 'rgba(255, 232, 158, 0.32)'
-                  }
-                  filter={isReached ? 'url(#breathBeamSoftGlow)' : undefined}
-                />
+                <g key={`tick-${side.index}-${stepIdx}`}>
+                  {isReached && (
+                    <circle
+                      cx={nx}
+                      cy={ny}
+                      r={isCorner ? 9 : 6.5}
+                      fill={side.isInhale ? '#F59E0B' : '#06B6D4'}
+                      opacity="0.28"
+                    />
+                  )}
+                  <circle
+                    cx={nx}
+                    cy={ny}
+                    r={isCorner ? (isReached ? 5.2 : 3.8) : isReached ? 3.5 : 2.1}
+                    fill={
+                      isReached
+                        ? side.isInhale
+                          ? '#FFF5C0'
+                          : '#C8FAFF'
+                        : 'rgba(255, 232, 158, 0.32)'
+                    }
+                  />
+                </g>
               );
             }),
           )}
 
           {/* Starting Corner Starlight Anchor (Bottom-Left) */}
+          <circle cx="66" cy="274" r="11" fill="#F59E0B" opacity="0.24" />
           <circle
             cx="66"
             cy="274"
             r={isBreathing || isCompletedFlash ? 5.5 : 6.5}
             fill="#FFE89E"
-            filter="url(#breathBeamSoftGlow)"
           />
 
           {/* Glowing Comet Light Orb Head Traveling Slowly Along the Square Perimeter */}
@@ -573,13 +593,7 @@ const BreathSquareFrameVisual: React.FC<{
                 fill={activeSide.isInhale ? 'url(#breathOrbHaloGold)' : 'url(#breathOrbHaloAqua)'}
               />
               {/* Bright radiant orb ring */}
-              <circle
-                cx="0"
-                cy="0"
-                r="10.5"
-                fill={activeBeamMid}
-                filter="url(#breathBeamSoftGlow)"
-              />
+              <circle cx="0" cy="0" r="11" fill={activeBeamMid} opacity="0.88" />
               {/* Delicate 4-point star flare */}
               <path
                 d="M0 -16 L2.4 -2.4 L16 0 L2.4 2.4 L0 16 L-2.4 2.4 L-16 0 L-2.4 -2.4 Z"
@@ -894,10 +908,13 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
   const [confirmingReset, setConfirmingReset] = useState<boolean>(false);
 
   const breathRafRef = useRef<number | null>(null);
+  const breathIntervalRef = useRef<number | null>(null);
   const breathCompleteTimeoutRef = useRef<number | null>(null);
   const breathStartTsRef = useRef<number>(0);
+  const lastUiFrameTsRef = useRef<number>(0);
   const lastAnnouncedSideRef = useRef<number>(-1);
   const lastAnnouncedSecondRef = useRef<number>(-1);
+  const breathFinishedRef = useRef<boolean>(false);
   const rightStageRef = useRef<HTMLDivElement | null>(null);
 
   const drawnCard: MindProgrammingCard | null = useMemo(
@@ -923,6 +940,10 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
     if (breathRafRef.current !== null) {
       window.cancelAnimationFrame(breathRafRef.current);
       breathRafRef.current = null;
+    }
+    if (breathIntervalRef.current !== null) {
+      window.clearInterval(breathIntervalRef.current);
+      breathIntervalRef.current = null;
     }
     if (breathCompleteTimeoutRef.current !== null) {
       window.clearTimeout(breathCompleteTimeoutRef.current);
@@ -1034,56 +1055,93 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
       return;
     }
 
-    unlockAudioEngine();
+    try {
+      unlockAudioEngine();
+    } catch {
+      // Non-blocking if browser blocks audio context
+    }
     stopShakeTimers();
     setCandidateStickIds([]);
     setBreathElapsedMs(0);
     setIsBreathCompletedFlash(false);
     setPhase('step2-shaking');
 
-    breathStartTsRef.current = performance.now();
+    const startNow = performance.now();
+    breathStartTsRef.current = startNow;
+    lastUiFrameTsRef.current = startNow;
     lastAnnouncedSideRef.current = 0;
     lastAnnouncedSecondRef.current = 0;
-    playBreathInhaleChime();
-    playBreathSecondTick(1, true);
+    breathFinishedRef.current = false;
 
-    const tick = (now: number) => {
-      const elapsed = now - breathStartTsRef.current;
+    try {
+      playBreathInhaleChime();
+      playBreathSecondTick(1, true);
+    } catch {
+      // Never block breathing flow if sound synthesis throws
+    }
+
+    const stepProgress = (forceUiUpdate = false) => {
+      if (breathFinishedRef.current) return;
+      const nowTs = performance.now();
+      const elapsed = Math.max(0, nowTs - breathStartTsRef.current);
 
       if (elapsed >= BREATH_TOTAL_MS) {
+        breathFinishedRef.current = true;
+        stopShakeTimers();
         setBreathElapsedMs(BREATH_TOTAL_MS);
         setIsBreathCompletedFlash(true);
-        breathRafRef.current = null;
         breathCompleteTimeoutRef.current = window.setTimeout(() => {
           openThreeLightSlots();
-        }, 480);
+        }, 420);
         return;
       }
 
-      setBreathElapsedMs(elapsed);
+      if (forceUiUpdate || nowTs - lastUiFrameTsRef.current >= 40) {
+        lastUiFrameTsRef.current = nowTs;
+        setBreathElapsedMs(elapsed);
+      }
 
-      const sideIdx = Math.min(3, Math.floor(elapsed / BREATH_SIDE_MS));
-      const globalSec = Math.floor(elapsed / 1000);
+      const sideIdx = Math.max(0, Math.min(3, Math.floor(elapsed / BREATH_SIDE_MS)));
+      const globalSec = Math.max(0, Math.floor(elapsed / 1000));
       const countInSide = ((globalSec % 4) + 1) as 1 | 2 | 3 | 4;
-      const isInhale = BREATH_SQUARE_SIDES[sideIdx].isInhale;
+      const sideMeta = BREATH_SQUARE_SIDES[sideIdx] ?? BREATH_SQUARE_SIDES[0];
+      const isInhale = sideMeta.isInhale;
 
       if (sideIdx !== lastAnnouncedSideRef.current) {
         lastAnnouncedSideRef.current = sideIdx;
-        if (isInhale) {
-          playBreathInhaleChime();
-        } else {
-          playBreathExhaleChime();
+        try {
+          if (isInhale) {
+            playBreathInhaleChime();
+          } else {
+            playBreathExhaleChime();
+          }
+        } catch {
+          // Ignore audio errors
         }
       }
 
       if (globalSec !== lastAnnouncedSecondRef.current) {
         lastAnnouncedSecondRef.current = globalSec;
-        playBreathSecondTick(countInSide, isInhale);
+        try {
+          playBreathSecondTick(countInSide, isInhale);
+        } catch {
+          // Ignore audio errors
+        }
       }
-
-      breathRafRef.current = window.requestAnimationFrame(tick);
     };
 
+    const tick = () => {
+      if (breathFinishedRef.current) return;
+      stepProgress(false);
+      if (!breathFinishedRef.current) {
+        breathRafRef.current = window.requestAnimationFrame(tick);
+      }
+    };
+
+    // Failsafe interval heartbeat ensures breathing completes smoothly even if mobile rAF is throttled
+    breathIntervalRef.current = window.setInterval(() => {
+      stepProgress(true);
+    }, 200);
     breathRafRef.current = window.requestAnimationFrame(tick);
   };
 
@@ -1242,9 +1300,14 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
     }
   };
 
+  const safeElapsedMs = Math.max(0, Math.min(BREATH_TOTAL_MS, breathElapsedMs));
   const activeBreathSide =
-    BREATH_SQUARE_SIDES[Math.min(3, Math.floor(breathElapsedMs / BREATH_SIDE_MS))];
-  const activeBreathCount = Math.min(4, Math.floor((breathElapsedMs % BREATH_SIDE_MS) / 1000) + 1);
+    BREATH_SQUARE_SIDES[Math.max(0, Math.min(3, Math.floor(safeElapsedMs / BREATH_SIDE_MS)))] ??
+    BREATH_SQUARE_SIDES[0];
+  const activeBreathCount = Math.max(
+    1,
+    Math.min(4, Math.floor((safeElapsedMs % BREATH_SIDE_MS) / 1000) + 1),
+  );
 
   return (
     <section
@@ -1316,13 +1379,9 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
               <p className="font-bold text-[#8A3B00]">
                 โหมดอาจารย์เปิดใช้งาน — ปลดล็อกวงแสงลมหายใจครบทั้ง 99 ชุดข้อความไม่จำกัดค่ะ
               </p>
-            ) : membershipTierId === 'vip-lifetime' ? (
-              <p className="font-bold text-[#0E5661]">
-                สิทธิ์ VIP ตลอดชีพเปิดใช้งานสมบูรณ์ — ฝึกวงแสงลมหายใจและฟังเสียงอ่านครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ
-              </p>
             ) : isVipUnlocked ? (
               <p className="font-bold text-[#0E5661]">
-                สิทธิ์สมาชิก VIP เปิดใช้งานสมบูรณ์ — ฝึกวงแสงลมหายใจ 99 ชุดได้ไม่จำกัดทุกวันค่ะ
+                สิทธิ์สมาชิก VIP เปิดใช้งานสมบูรณ์ — ฝึกวงแสงลมหายใจและฟังเสียงอ่านครบทั้ง 99 ชุดได้ไม่จำกัดทุกวันค่ะ
               </p>
             ) : isBasicTier ? (
               <div className="space-y-1">
@@ -2001,7 +2060,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                               <RotateCcw className="h-4 w-4" />
                               <span>เริ่มนับ 1 ใหม่</span>
                             </button>
-                            {breathElapsedMs >= BREATH_SIDE_MS && !isBreathCompletedFlash && (
+                            {!isBreathCompletedFlash && (
                               <button
                                 type="button"
                                 onClick={openThreeLightSlots}

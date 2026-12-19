@@ -1,8 +1,10 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
+  Check,
   Coins,
+  Copy,
   Crown,
   HeartHandshake,
   Home,
@@ -24,6 +26,7 @@ interface NavbarProps {
   cartCount: number;
   userName: string | null;
   membershipLabel: string;
+  paidReferralCode?: string | null;
   activeZone?: AppZoneId;
   activeSection: string;
   canGoBack: boolean;
@@ -31,6 +34,7 @@ interface NavbarProps {
   onGoBack: () => void;
   onNavigate: (sectionId: string) => void;
   onShareReferral: () => void;
+  onQuickCopyReferralCode?: (code: string) => void;
   onOpenCart: () => void;
   onOpenAuth: () => void;
   onOpenPointsHistory: () => void;
@@ -89,6 +93,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   points,
   cartCount,
   userName,
+  paidReferralCode = null,
   activeZone = 'home',
   activeSection,
   canGoBack,
@@ -96,11 +101,13 @@ export const Navbar: React.FC<NavbarProps> = ({
   onGoBack,
   onNavigate,
   onShareReferral,
+  onQuickCopyReferralCode,
   onOpenCart,
   onOpenAuth,
   onOpenPointsHistory,
   onOpenAdminBackoffice,
 }) => {
+  const [copiedNavCode, setCopiedNavCode] = useState(false);
   // Secret 6-tap counter strictly on the English "JITDERMTAE" label
   const secretTapCountRef = useRef<number>(0);
   const secretTapTimerRef = useRef<number | null>(null);
@@ -248,9 +255,31 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Right: Quick Install + Points + Cart + Auth */}
+        {/* Right: Quick Install + Paid Referral Code Chip + Points + Cart + Auth */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <PWAInstallButton />
+
+          {paidReferralCode && (
+            <button
+              type="button"
+              onClick={() => {
+                onQuickCopyReferralCode?.(paidReferralCode);
+                setCopiedNavCode(true);
+                window.setTimeout(() => setCopiedNavCode(false), 2000);
+              }}
+              title="แตะเพื่อคัดลอกรหัสแนะนำส่วนตัวของคุณ (รับค่าแนะนำ 10%)"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border-2 border-[#E4BA47] bg-gradient-to-r from-[#26145A] to-[#4A1D96] px-2.5 text-xs font-extrabold tracking-wider text-[#FFE89E] shadow-xs transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0 sm:px-3"
+            >
+              <Crown className="h-3.5 w-3.5 shrink-0 text-[#FFE89E]" />
+              <span className="hidden md:inline text-[11px] font-semibold text-[#EADFFF]">รหัสคุณ:</span>
+              <span className="font-display tabular-nums">{paidReferralCode}</span>
+              {copiedNavCode ? (
+                <Check className="h-3.5 w-3.5 text-[#7CF0B0]" />
+              ) : (
+                <Copy className="h-3 w-3 text-[#FFE89E]/90" />
+              )}
+            </button>
+          )}
 
           {siteConfig.uiIcons.showPointsInHeader && (
             <button

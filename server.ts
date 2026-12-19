@@ -710,6 +710,70 @@ const MEMBERSHIP_PLAN_PRICES: Record<TierId, { name: string; price: number }> = 
   'vip-lifetime': { name: 'สมาชิก VIP ตลอดชีพ (เดิม)', price: 9999 },
 };
 
+// Server-authoritative Shop & Ebook catalog pricing (prevents client-side price tampering)
+const CATALOG_PRODUCT_PRICES: Record<
+  string,
+  { title: string; category: 'ebook' | 'card-deck'; price: number }
+> = {
+  'ebook-vol-1': {
+    title: 'Ebook เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน',
+    category: 'ebook',
+    price: 290,
+  },
+  'ebook-vol-2': {
+    title: 'Ebook เล่ม 2 เปลี่ยนมุมมอง…ปลดล็อกความคิด',
+    category: 'ebook',
+    price: 290,
+  },
+  'ebook-vol-3': {
+    title: 'Ebook เล่ม 3 โอบกอดทุกความรู้สึก…ด้วยความเมตตา',
+    category: 'ebook',
+    price: 290,
+  },
+  'ebook-vol-4': {
+    title: 'Ebook เล่ม 4 ก้าวไปข้างหน้า…สร้างชีวิตที่ปรารถนา',
+    category: 'ebook',
+    price: 290,
+  },
+  'ebook-bundle-4': {
+    title: 'Ebook รวมเล่ม 24 วิธีแก้ปมปัญหาในใจ',
+    category: 'ebook',
+    price: 890,
+  },
+  'deck-gypsy-78': {
+    title: 'ชุดไพ่ยิปซี 78 ใบ + Ebook + เรียนส่วนตัว',
+    category: 'card-deck',
+    price: 15000,
+  },
+  'deck-jitdermtae-99': {
+    title: 'ชุดไพ่จิตเดิมแท้ 99 ใบ + Ebook ครบชุด + เรียนส่วนตัว',
+    category: 'card-deck',
+    price: 25000,
+  },
+};
+
+// Server-authoritative Private Reading package pricing
+const PRIVATE_PACKAGE_PRICES: Record<
+  string,
+  { title: string; duration: string; price: number }
+> = {
+  'private-gypsy-basic': {
+    title: 'ยิปซีโค้ช',
+    duration: '45–60 นาที',
+    price: 999,
+  },
+  'private-jitdermtae-basic': {
+    title: 'จิตเดิมแท้',
+    duration: '60–90 นาที',
+    price: 1500,
+  },
+  'private-mindset-coaching': {
+    title: 'ดูดวงพื้นฐานด้วยไพ่ยิปซีร่วมกับไพ่จิตเดิมแท้',
+    duration: '90–120 นาที',
+    price: 3500,
+  },
+};
+
 const INVITE_SIGNUP_BONUS_POINTS = 100;
 
 const TIER_WELCOME_BONUS_POINTS: Record<TierId, number> = {
@@ -1420,6 +1484,43 @@ function verifyMemberTokenFromRequest(req: Request, member: StoredMember): boole
     return true;
   } catch {
     return false;
+  }
+}
+
+function getAuthenticatedMemberFromRequest(
+  req: Request,
+  store: ServerStoreData,
+): StoredMember | null {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const token = authHeader.slice(7).trim();
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [payload, signature] = parts;
+  const expectedSig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(payload)
+    .digest('base64url');
+  const sigBuf = Buffer.from(signature, 'utf8');
+  const expBuf = Buffer.from(expectedSig, 'utf8');
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const decoded = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      role?: string;
+      memberId?: string;
+      pv?: number;
+      exp?: number;
+    };
+    if (decoded.role !== 'member' || !decoded.memberId) return null;
+    if (typeof decoded.exp !== 'number' || Date.now() > decoded.exp) return null;
+    const member = store.members.find((m) => m.memberId === decoded.memberId);
+    if (!member) return null;
+    if ((decoded.pv ?? 0) !== (member.pinVersion ?? 0)) return null;
+    return member;
+  } catch {
+    return null;
   }
 }
 
@@ -2854,6 +2955,82 @@ async function startServer() {
     });
   });
 
+  // --- Authenticated Member VIP Free Ebook Access & Personal Ebook Orders ---
+  app.get('/api/member/vip-ebooks', (req, res) => {
+    const store = loadStore();
+    const member = getAuthenticatedMemberFromRequest(req, store);
+    if (!member) {
+      res.status(401).json({ error: 'กรุณาเข้าสู่ระบบสมาชิกเพื่อเปิดสิทธิ์อ่าน Ebook ฟรีค่ะ' });
+      return;
+    }
+
+    const retention = computeVipRetentionStatus(member, store);
+    const effectiveTierId = retention.effectiveTierId;
+    const includedIds: string[] = [];
+
+    if (effectiveTierId === 'vip-monthly') {
+      includedIds.push('ebook-vol-1');
+    } else if (effectiveTierId === 'vip-yearly' || effectiveTierId === 'vip-lifetime') {
+      includedIds.push('ebook-vol-1', 'ebook-vol-2', 'ebook-vol-3', 'ebook-vol-4');
+      if (store.ebookLinks['ebook-bundle-4']) {
+        includedIds.push('ebook-bundle-4');
+      }
+    }
+
+    const ebooks = includedIds.map((id) => ({
+      productId: id,
+      title: EBOOK_TITLES[id] || id,
+      downloadUrl: store.ebookLinks[id] || '',
+    }));
+
+    res.json({
+      memberId: member.memberId,
+      memberName: member.name,
+      effectiveTierId,
+      ebooks,
+    });
+  });
+
+  app.get('/api/member/my-orders', (req, res) => {
+    const store = loadStore();
+    const member = getAuthenticatedMemberFromRequest(req, store);
+    if (!member) {
+      res.status(401).json({ error: 'กรุณาเข้าสู่ระบบสมาชิกก่อนตรวจสอบคำสั่งซื้อค่ะ' });
+      return;
+    }
+
+    const memberEmailNorm = (member.email || '').trim().toLowerCase();
+    const memberContactNorm = normalizeContactIdentifier(member.contactChannel);
+    const matchingOrders = store.orders
+      .filter((o) => {
+        if (memberEmailNorm && o.customerEmail && o.customerEmail.toLowerCase() === memberEmailNorm) {
+          return true;
+        }
+        if (
+          memberContactNorm &&
+          normalizeContactIdentifier(o.customerContact) === memberContactNorm
+        ) {
+          return true;
+        }
+        return false;
+      })
+      .slice(0, 20)
+      .map((order) => ({
+        orderCode: order.orderCode,
+        customerName: order.customerName,
+        status: order.status,
+        adminNote: order.adminNote,
+        hasEbook: order.hasEbook,
+        items: order.items,
+        finalTotal: order.finalTotal,
+        createdAt: order.createdAt,
+        approvedAt: order.approvedAt,
+        downloads: resolveDownloadsForOrder(order, store.ebookLinks),
+      }));
+
+    res.json({ orders: matchingOrders });
+  });
+
   // --- Public Customer Order Submission & Exact-Code Lookup ---
   app.post('/api/orders', (req, res) => {
     const customerName = cleanText(req.body?.customerName, 120);
@@ -2872,31 +3049,38 @@ async function startServer() {
     const items: StoredOrderItem[] = [];
     for (const raw of rawItems.slice(0, 20)) {
       const productId = cleanText(raw?.productId, 60);
-      const title = cleanText(raw?.title, 180);
-      const category = raw?.category === 'card-deck' ? 'card-deck' : 'ebook';
-      const price = Number(raw?.price);
+      const catalogEntry = CATALOG_PRODUCT_PRICES[productId];
       const quantity = Math.floor(Number(raw?.quantity));
-      if (
-        !productId ||
-        !title ||
-        !Number.isFinite(price) ||
-        price < 0 ||
-        !Number.isFinite(quantity) ||
-        quantity < 1 ||
-        quantity > 99
-      ) {
-        res.status(400).json({ error: 'ข้อมูลรายการสินค้าไม่ถูกต้อง' });
+      if (!catalogEntry || !Number.isFinite(quantity) || quantity < 1 || quantity > 99) {
+        res.status(400).json({ error: 'ข้อมูลรายการสินค้าไม่ถูกต้อง กรุณารีเฟรชหน้าเว็บแล้วลองใหม่อีกครั้งค่ะ' });
         return;
       }
-      items.push({ productId, title, category, price, quantity });
+      items.push({
+        productId,
+        title: catalogEntry.title,
+        category: catalogEntry.category,
+        price: catalogEntry.price,
+        quantity,
+      });
     }
 
+    const store = loadStore();
+    const authMember = getAuthenticatedMemberFromRequest(req, store);
+    const matchedMember =
+      authMember ||
+      findMemberByIdentity(store, {
+        email: customerEmail || undefined,
+        contactChannel: customerContact,
+      });
+
+    const retention = matchedMember ? computeVipRetentionStatus(matchedMember, store) : null;
+    const isEligiblePaidMember = Boolean(retention && retention.effectiveTierId !== 'free');
+
     const subtotal = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
-    const vipDiscount = Math.max(
-      0,
-      Math.min(subtotal, Math.round(Number(req.body?.vipDiscount) || 0)),
-    );
-    const pointsUsed = Math.max(0, Math.floor(Number(req.body?.pointsUsed) || 0));
+    // Authoritative server-side 10% member discount (only for active Basic 99 / VIP Monthly / VIP Yearly)
+    const vipDiscount = isEligiblePaidMember ? Math.round(subtotal * 0.1) : 0;
+    const rawPointsUsed = Math.max(0, Math.floor(Number(req.body?.pointsUsed) || 0));
+    const pointsUsed = Math.min(rawPointsUsed, 50_000);
     const pointsDiscount = Math.max(
       0,
       Math.min(subtotal - vipDiscount, Math.floor(pointsUsed / 100)),
@@ -2912,16 +3096,11 @@ async function startServer() {
     const now = new Date().toISOString();
     const orderCode = `JDT-ORD-${crypto.randomInt(100000, 999999)}`;
 
-    const store = loadStore();
-    const matchedMember = customerEmail
-      ? store.members.find((m) => m.email === customerEmail)
-      : undefined;
-
     const newOrder: StoredOrder = {
       orderCode,
       customerName,
       customerContact,
-      customerEmail: customerEmail || undefined,
+      customerEmail: customerEmail || matchedMember?.email || undefined,
       referredByCode: matchedMember?.referredByCode || rawRefCode || null,
       paymentNote,
       slipImageDataUrl,
@@ -2945,6 +3124,9 @@ async function startServer() {
       orderCode: newOrder.orderCode,
       status: newOrder.status,
       hasEbook: newOrder.hasEbook,
+      subtotal: newOrder.subtotal,
+      vipDiscount: newOrder.vipDiscount,
+      pointsDiscount: newOrder.pointsDiscount,
       finalTotal: newOrder.finalTotal,
       createdAt: newOrder.createdAt,
     });
@@ -2993,8 +3175,7 @@ async function startServer() {
   // --- Public Private Reading Booking Submission (with live slot conflict check & slip upload) ---
   app.post('/api/bookings', (req, res) => {
     const packageId = cleanText(req.body?.packageId, 60);
-    const packageTitle = cleanText(req.body?.packageTitle, 160);
-    const duration = cleanText(req.body?.duration, 60);
+    const authoritativePkg = PRIVATE_PACKAGE_PRICES[packageId];
     const customerName = cleanText(req.body?.customerName, 120);
     const customerContact = cleanText(req.body?.customerContact, 160);
     const preferredDate = cleanText(req.body?.preferredDate, 30);
@@ -3002,32 +3183,24 @@ async function startServer() {
     const topic = cleanText(req.body?.topic, 500);
     const paymentNote = cleanText(req.body?.paymentNote, 300);
     const slipImageDataUrl = sanitizeImageDataUrl(req.body?.slipImageDataUrl);
-    const originalPrice = Math.max(0, Math.round(Number(req.body?.originalPrice) || 0));
-    let vipDiscount = Math.max(
-      0,
-      Math.min(originalPrice, Math.round(Number(req.body?.vipDiscount) || 0)),
-    );
-    let pointsUsed = Math.max(0, Math.floor(Number(req.body?.pointsUsed) || 0));
-    let pointsDiscount = Math.max(
-      0,
-      Math.min(originalPrice - vipDiscount, Math.floor(pointsUsed / 100)),
-    );
-    let finalPrice = Math.max(0, originalPrice - vipDiscount - pointsDiscount);
     const memberId = cleanText(req.body?.memberId, 60);
     const memberEmail = normalizeEmail(req.body?.memberEmail);
     const requestedFreeQuota = Boolean(req.body?.useFreeQuota);
 
     if (
-      !packageId ||
-      !packageTitle ||
+      !authoritativePkg ||
       !customerName ||
       !customerContact ||
       !/^\d{4}-\d{2}-\d{2}$/.test(preferredDate) ||
       !preferredSlot
     ) {
-      res.status(400).json({ error: 'กรุณากรอกข้อมูลการจอง เลือกวันที่ และช่วงเวลาให้ครบถ้วน' });
+      res.status(400).json({ error: 'กรุณาเลือกแพ็กเกจ กรอกข้อมูลการจอง เลือกวันที่ และช่วงเวลาให้ครบถ้วนค่ะ' });
       return;
     }
+
+    const packageTitle = authoritativePkg.title;
+    const duration = authoritativePkg.duration;
+    const originalPrice = authoritativePkg.price;
 
     const store = loadStore();
     const todayKey = getThailandTodayDateKey();
@@ -3036,8 +3209,34 @@ async function startServer() {
       return;
     }
 
+    const authMember = getAuthenticatedMemberFromRequest(req, store);
+    const normalizedContactPhone = normalizeContactIdentifier(customerContact);
+    const matchedMember =
+      authMember ||
+      (memberId ? store.members.find((m) => m.memberId === memberId) : undefined) ||
+      (memberEmail && memberEmail.includes('@')
+        ? store.members.find((m) => m.email.toLowerCase() === memberEmail.toLowerCase())
+        : undefined) ||
+      (normalizedContactPhone
+        ? store.members.find(
+            (m) => normalizeContactIdentifier(m.contactChannel) === normalizedContactPhone,
+          )
+        : undefined);
+
+    const retention = matchedMember ? computeVipRetentionStatus(matchedMember, store) : null;
+    const isEligiblePaidMember = Boolean(retention && retention.effectiveTierId !== 'free');
+
+    let vipDiscount = isEligiblePaidMember ? Math.round(originalPrice * 0.1) : 0;
+    const rawPointsUsed = Math.max(0, Math.floor(Number(req.body?.pointsUsed) || 0));
+    let pointsUsed = Math.min(rawPointsUsed, 50_000);
+    let pointsDiscount = Math.max(
+      0,
+      Math.min(originalPrice - vipDiscount, Math.floor(pointsUsed / 100)),
+    );
+    let finalPrice = Math.max(0, originalPrice - vipDiscount - pointsDiscount);
+
     let usedFreeQuota = false;
-    let resolvedMemberId = memberId || undefined;
+    let resolvedMemberId = matchedMember?.memberId || memberId || undefined;
     let updatedFreeQuota: { total: number; used: number; remaining: number } | undefined;
 
     if (requestedFreeQuota) {
@@ -3047,25 +3246,13 @@ async function startServer() {
         });
         return;
       }
-      const normalizedContactPhone = normalizeContactIdentifier(customerContact);
-      const matchedMember =
-        (memberId ? store.members.find((m) => m.memberId === memberId) : undefined) ||
-        (memberEmail && memberEmail.includes('@')
-          ? store.members.find((m) => m.email.toLowerCase() === memberEmail.toLowerCase())
-          : undefined) ||
-        (normalizedContactPhone
-          ? store.members.find(
-              (m) => normalizeContactIdentifier(m.contactChannel) === normalizedContactPhone,
-            )
-          : undefined);
-      if (!matchedMember) {
+      if (!matchedMember || !retention) {
         res.status(400).json({
           error: 'กรุณาเข้าสู่ระบบสมาชิก VIP ก่อนใช้สิทธิ์ดูดวงส่วนตัวฟรีค่ะ',
         });
         return;
       }
       resolvedMemberId = matchedMember.memberId;
-      const retention = computeVipRetentionStatus(matchedMember, store);
       const totalQuota = getFreePrivateQuotaForTier(retention.effectiveTierId);
       const memberFreeBookings = store.bookings.filter(
         (bk) =>
@@ -3192,6 +3379,39 @@ async function startServer() {
   app.get('/api/admin/dashboard-stats', requireAdmin, (_req, res) => {
     const store = loadStore();
     res.json(buildAdminDashboardStats(store));
+  });
+
+  app.get('/api/admin/notifications-summary', requireAdmin, (_req, res) => {
+    const store = loadStore();
+    const stats = buildAdminDashboardStats(store);
+    const pendingMembershipPayments = store.membershipPayments.filter(
+      (p) => p.status === 'pending',
+    ).length;
+    const pendingOrders = store.orders.filter((o) => o.status === 'pending').length;
+    const pendingBookings = store.bookings.filter((b) => b.status === 'pending').length;
+    const pendingReviews = store.reviews.filter((r) => r.status === 'pending').length;
+    const pinResetRequests = stats.members.filter((m) =>
+      Boolean(m.pinLocked || m.pinResetRequestedAt),
+    ).length;
+    const eligiblePayoutAlerts = stats.eligiblePayoutAlerts.length;
+    const totalPending =
+      pendingMembershipPayments +
+      pendingOrders +
+      pendingBookings +
+      pendingReviews +
+      pinResetRequests +
+      eligiblePayoutAlerts;
+
+    res.json({
+      pendingMembershipPayments,
+      pendingOrders,
+      pendingBookings,
+      pendingReviews,
+      pinResetRequests,
+      eligiblePayoutAlerts,
+      totalPending,
+      checkedAt: new Date().toISOString(),
+    });
   });
 
   app.patch('/api/admin/members/:memberId/notes', requireAdmin, (req, res) => {
@@ -3557,9 +3777,10 @@ async function startServer() {
     if (status === 'approved') {
       target.approvedAt = now;
       if (target.referredByCode) {
-        const buyerMember = target.customerEmail
-          ? store.members.find((m) => m.email === target.customerEmail)
-          : undefined;
+        const buyerMember = findMemberByIdentity(store, {
+          email: target.customerEmail || undefined,
+          contactChannel: target.customerContact,
+        });
         creditReferralCommissionIfEligible(store, {
           referredByCode: target.referredByCode,
           referredMemberId: buyerMember?.memberId || target.orderCode,

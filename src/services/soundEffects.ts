@@ -247,13 +247,14 @@ function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
 }
 
 /**
- * Silky 4.5-second velvet pink-noise buffer specifically crafted for natural guided breathing airflow.
+ * Silky 1.5-second loopable velvet pink-noise buffer crafted for natural guided breathing airflow
+ * without causing main-thread stalls on mobile devices.
  */
 function getBreathNoiseBuffer(ctx: AudioContext): AudioBuffer {
   if (cachedBreathNoiseBuffer && cachedBreathNoiseBuffer.sampleRate === ctx.sampleRate) {
     return cachedBreathNoiseBuffer;
   }
-  const length = Math.floor(ctx.sampleRate * 4.5);
+  const length = Math.floor(ctx.sampleRate * 1.5);
   const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   let b0 = 0;
@@ -270,6 +271,13 @@ function getBreathNoiseBuffer(ctx: AudioContext): AudioBuffer {
     b4 = 0.55000 * b4 + white * 0.5329522;
     const pink = (b0 + b1 + b2 + b3 + b4 + white * 0.12) * 0.24;
     data[i] = Math.max(-1, Math.min(1, pink));
+  }
+  // Smooth micro crossfade at edges so looping sounds seamless
+  const fadeSamples = Math.min(512, Math.floor(length * 0.05));
+  for (let i = 0; i < fadeSamples; i++) {
+    const w = i / fadeSamples;
+    data[i] *= w;
+    data[length - 1 - i] *= w;
   }
   cachedBreathNoiseBuffer = buffer;
   return buffer;
@@ -677,6 +685,7 @@ export function playBreathInhaleChime(): void {
     bp.connect(hp);
     hp.connect(breathGain);
     breathGain.connect(bus);
+    breathSrc.loop = true;
     breathSrc.start(now, 0, 3.92);
 
     // 2) Warm luminous singing-bowl harmonic foundation
@@ -737,7 +746,8 @@ export function playBreathExhaleChime(): void {
     bp.connect(hp);
     hp.connect(breathGain);
     breathGain.connect(bus);
-    breathSrc.start(now, 0.25, 3.92);
+    breathSrc.loop = true;
+    breathSrc.start(now, 0.1, 3.92);
 
     // 2) Gentle descending relaxation bell tones
     const notes = [

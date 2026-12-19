@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   BookOpen,
   Calendar,
   Check,
@@ -275,6 +276,8 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
     [syncDraftsFromStats],
   );
 
+  const lastNotifCountRef = useRef<number | null>(null);
+
   useEffect(() => {
     onAdminSessionChange?.(Boolean(adminToken));
   }, [adminToken, onAdminSessionChange]);
@@ -287,6 +290,31 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
       checkAdminStatus();
     }
   }, [isOpen, adminToken, checkAdminStatus, loadBackofficeData]);
+
+  // Live 30-second background polling while Backoffice is open so new slips, Ebook orders, and bookings alert automatically
+  useEffect(() => {
+    if (!isOpen || !adminToken) return;
+    const poll = async () => {
+      try {
+        const res = await fetch('/api/admin/notifications-summary', {
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+        if (!res.ok) return;
+        const summary = (await res.json()) as { totalPending?: number };
+        const nextTotal = summary.totalPending ?? 0;
+        if (lastNotifCountRef.current !== null && nextTotal !== lastNotifCountRef.current) {
+          void loadBackofficeData(adminToken);
+        }
+        lastNotifCountRef.current = nextTotal;
+      } catch {
+        // Non-blocking background poll
+      }
+    };
+    const intervalId = window.setInterval(() => {
+      void poll();
+    }, 30_000);
+    return () => window.clearInterval(intervalId);
+  }, [isOpen, adminToken, loadBackofficeData]);
 
   if (!isOpen) return null;
 
@@ -844,6 +872,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const pendingVipCount =
     stats?.membershipPayments.filter((p) => p.status === 'pending').length ?? 0;
   const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
+  const pendingBookingsCount = bookings.filter((b) => b.status === 'pending').length;
   const pendingReviewsCount = adminReviews.filter((r) => r.status === 'pending').length;
   const eligibleAlertsCount = stats?.eligiblePayoutAlerts.length ?? 0;
 
@@ -853,6 +882,13 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const pinAlertMembers = (stats?.members ?? []).filter((m) =>
     Boolean(m.pinLocked || m.pinResetRequestedAt),
   );
+  const totalLivePendingAlerts =
+    pendingVipCount +
+    pendingOrdersCount +
+    pendingBookingsCount +
+    pendingReviewsCount +
+    pinAlertMembers.length +
+    eligibleAlertsCount;
 
   const filteredOrders =
     orderFilter === 'all' ? orders : orders.filter((o) => o.status === orderFilter);
@@ -1105,6 +1141,71 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
               </button>
             </div>
           </div>
+
+          {/* Unified Real-Time Backoffice Notification Center Strip */}
+          {totalLivePendingAlerts > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-[#E5DDF5] bg-gradient-to-r from-[#FFF8E7] via-[#FDF4FF] to-[#EEF9FA] px-5 py-2.5 text-xs sm:px-6">
+              <span className="inline-flex items-center gap-1.5 font-extrabold text-[#3B1F6B]">
+                <Bell className="h-4 w-4 text-[#D97706]" />
+                <span>ศูนย์แจ้งเตือนหลังบ้าน ({totalLivePendingAlerts} รายการรอจัดการ):</span>
+              </span>
+
+              {pendingVipCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('overview')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#6D28D9] px-2.5 py-1 font-bold text-white hover:bg-[#5B21B6]"
+                >
+                  <span>สมัครสมาชิก ({pendingVipCount})</span>
+                </button>
+              )}
+              {pendingOrdersCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('orders')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F6E7D] px-2.5 py-1 font-bold text-white hover:bg-[#0B5763]"
+                >
+                  <span>คำสั่งซื้อ Ebook/ไพ่ ({pendingOrdersCount})</span>
+                </button>
+              )}
+              {pendingBookingsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('schedule')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#B45309] px-2.5 py-1 font-bold text-white hover:bg-[#92400E]"
+                >
+                  <span>คิวดูดวงใหม่ ({pendingBookingsCount})</span>
+                </button>
+              )}
+              {pendingReviewsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('reviews')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#9D174D] px-2.5 py-1 font-bold text-white hover:bg-[#831843]"
+                >
+                  <span>รีวิวรออนุมัติ ({pendingReviewsCount})</span>
+                </button>
+              )}
+              {pinAlertMembers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('members')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#DC2626] px-2.5 py-1 font-bold text-white hover:bg-[#B91C1C]"
+                >
+                  <span>ขอรีเซ็ต PIN ({pinAlertMembers.length})</span>
+                </button>
+              )}
+              {eligibleAlertsCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('referrals')}
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#1E6B3C] px-2.5 py-1 font-bold text-white hover:bg-[#16532E]"
+                >
+                  <span>ค่าแนะนำครบ 500 บ. ({eligibleAlertsCount})</span>
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Pending Paid Membership Notification Banner (Basic 99 THB & VIP) */}
           {pendingVipCount > 0 && (
