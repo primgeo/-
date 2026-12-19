@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Bell,
+  BookOpen,
   Calendar,
   CalendarDays,
   Check,
@@ -11,9 +12,15 @@ import {
   Clock,
   Compass,
   Copy,
+  Crown,
   Flame,
+  Flower2,
+  Gem,
+  Hash,
   Heart,
   Landmark,
+  Lock,
+  LogIn,
   Megaphone,
   Moon,
   Palette,
@@ -22,13 +29,23 @@ import {
   ShieldAlert,
   Sparkles,
   Square,
+  Star,
   Sun,
+  UserCheck,
 } from 'lucide-react';
+import {
+  COLOR_ASPECT_FILTERS,
+  ColorAspectId,
+  ColorMeaningDetail,
+  DAILY_COLOR_MEANINGS_BY_WEEKDAY,
+  getBirthWeekdayAuspiciousProfile,
+  getTodayBirthDayHarmony,
+  WEEKDAY_SIGNATURE_HEX,
+} from '../data/auspiciousColorProfiles';
 import {
   addDaysToDateKey,
   CALENDAR_MAX_YEAR_CE,
   CALENDAR_MIN_YEAR_CE,
-  ColorSwatch,
   DailyAuspiciousInfo,
   formatDateKey,
   getBangkokTodayDateKey,
@@ -41,7 +58,7 @@ import {
   UbakongSlot,
   WeekdayIndex,
 } from '../data/dailyAuspiciousEngine';
-import { AnnouncementCategory, TeacherAnnouncement } from '../types/jitdermtae';
+import { AnnouncementCategory, MembershipTier, TeacherAnnouncement } from '../types/jitdermtae';
 
 const BIRTH_WEEKDAY_STORAGE_KEY = 'jitdermtae_birth_weekday_v1';
 const CHECKLIST_STORAGE_PREFIX = 'jitdermtae_daily_checklist_v1_';
@@ -59,52 +76,94 @@ const ANNOUNCEMENT_CATEGORY_LABELS: Record<AnnouncementCategory, string> = {
 
 interface DailyAuspiciousSectionProps {
   announcements: TeacherAnnouncement[];
+  membershipTierId: MembershipTier['id'];
+  isUnlockedDaily: boolean;
+  requiresGuestRegistration: boolean;
+  freeTrialDaysUsed: number;
+  isFreeTrialExpired: boolean;
+  onPromptRegister: (reason?: string) => void;
   onNavigateSection: (sectionId: string) => void;
   initialSubView?: DailySubView;
 }
 
-const ColorSwatchList: React.FC<{
-  label: string;
-  swatches: ColorSwatch[];
-  isAvoid?: boolean;
-}> = ({ label, swatches, isAvoid = false }) => (
-  <div
-    className={`flex flex-col gap-2 rounded-xl border px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between ${
-      isAvoid
-        ? 'border-[#F3C6C6] bg-[#FFF7F7]'
-        : 'border-[#E6DDF7] bg-[#FCFAFF]'
-    }`}
-  >
-    <span
-      className={`text-sm font-bold ${
-        isAvoid ? 'text-[#991B1B]' : 'text-[#2E1F63]'
+const ColorMeaningCard: React.FC<{
+  item: ColorMeaningDetail;
+}> = ({ item }) => {
+  const isAvoid = item.aspectId === 'avoid';
+  return (
+    <div
+      className={`rounded-2xl border p-4 transition-colors ${
+        isAvoid
+          ? 'border-[#F3C6C6] bg-[#FFF7F7]'
+          : 'border-[#E6DDF7] bg-[#FCFAFF]'
       }`}
     >
-      {label}
-    </span>
-    <div className="flex flex-wrap items-center gap-3">
-      {swatches.map((swatch) => (
-        <div key={`${label}-${swatch.name}`} className="flex items-center gap-2">
-          <span
-            className="h-6 w-6 shrink-0 rounded-full shadow-xs"
-            style={{
-              backgroundColor: swatch.hex,
-              border: `1.5px solid ${swatch.borderHex ?? 'rgba(30,20,70,0.22)'}`,
-            }}
-            aria-hidden="true"
-          />
-          <span
-            className={`text-sm font-semibold ${
-              isAvoid ? 'text-[#7F1D1D]' : 'text-[#3A2E6E]'
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p
+            className={`font-display text-sm font-extrabold ${
+              isAvoid ? 'text-[#991B1B]' : 'text-[#2B1557]'
             }`}
           >
-            {swatch.name}
-          </span>
+            {item.aspectLabel}
+          </p>
+          {item.taksaName && (
+            <p
+              className={`text-[11px] font-bold ${
+                isAvoid ? 'text-[#B91C1C]' : 'text-[#6D28D9]'
+              }`}
+            >
+              หลักมหาทักษา: {item.taksaName}
+            </p>
+          )}
         </div>
-      ))}
+
+        <div className="flex flex-wrap items-center gap-3">
+          {item.swatches.map((swatch) => (
+            <div key={`${item.aspectId}-${swatch.name}`} className="flex items-center gap-2">
+              <span
+                className="h-6 w-6 shrink-0 rounded-full shadow-xs"
+                style={{
+                  backgroundColor: swatch.hex,
+                  border: `1.5px solid ${swatch.borderHex ?? 'rgba(30,20,70,0.22)'}`,
+                }}
+                aria-hidden="true"
+              />
+              <span
+                className={`text-sm font-extrabold ${
+                  isAvoid ? 'text-[#7F1D1D]' : 'text-[#2B1557]'
+                }`}
+              >
+                {swatch.name}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div
+        className={`mt-2.5 space-y-1 border-t pt-2.5 text-xs leading-relaxed ${
+          isAvoid
+            ? 'border-[#F6D5D5] text-[#7F1D1D]'
+            : 'border-[#EDE7FA] text-[#463A6E]'
+        }`}
+      >
+        <p>
+          <strong className={isAvoid ? 'text-[#991B1B]' : 'text-[#2B1557]'}>
+            {isAvoid ? 'เหตุผลที่ควรเลี่ยง: ' : 'เสริมเรื่อง: '}
+          </strong>
+          {item.boostSummary}
+        </p>
+        <p>
+          <strong className={isAvoid ? 'text-[#991B1B]' : 'text-[#4C1D95]'}>
+            วิธีใช้จริง:{' '}
+          </strong>
+          {item.stylingTip}
+        </p>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const CompassSvg: React.FC<{
   luckyDegrees: number;
@@ -235,6 +294,12 @@ function formatThaiIsoDate(iso?: string): string {
 
 export const DailyAuspiciousSection: React.FC<DailyAuspiciousSectionProps> = ({
   announcements,
+  membershipTierId,
+  isUnlockedDaily,
+  requiresGuestRegistration,
+  freeTrialDaysUsed,
+  isFreeTrialExpired,
+  onPromptRegister,
   onNavigateSection,
   initialSubView = 'today',
 }) => {
@@ -268,6 +333,8 @@ export const DailyAuspiciousSection: React.FC<DailyAuspiciousSectionProps> = ({
     false,
   ]);
   const [copiedPrayer, setCopiedPrayer] = useState(false);
+  const [copiedChant, setCopiedChant] = useState(false);
+  const [colorAspectFilter, setColorAspectFilter] = useState<'all' | ColorAspectId>('all');
 
   // Announcements board filters & expanded reader
   const [boardCategory, setBoardCategory] = useState<'all' | AnnouncementCategory>('all');
@@ -321,6 +388,37 @@ export const DailyAuspiciousSection: React.FC<DailyAuspiciousSectionProps> = ({
     () => getDailyAuspiciousInfo(selectedDateKey, birthWeekday),
     [selectedDateKey, birthWeekday],
   );
+
+  const birthProfile = useMemo(
+    () => (birthWeekday !== null ? getBirthWeekdayAuspiciousProfile(birthWeekday) : null),
+    [birthWeekday],
+  );
+
+  const todayBirthHarmony = useMemo(
+    () =>
+      birthWeekday !== null
+        ? getTodayBirthDayHarmony(dailyInfo.weekday, birthWeekday)
+        : null,
+    [dailyInfo.weekday, birthWeekday],
+  );
+
+  const activeColorMeanings = useMemo(() => {
+    const baseList = birthProfile
+      ? birthProfile.colorMeanings
+      : DAILY_COLOR_MEANINGS_BY_WEEKDAY[dailyInfo.weekday];
+    if (colorAspectFilter === 'all') return baseList;
+    return baseList.filter((item) => item.aspectId === colorAspectFilter);
+  }, [birthProfile, dailyInfo.weekday, colorAspectFilter]);
+
+  const handleCopyChant = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedChant(true);
+      window.setTimeout(() => setCopiedChant(false), 2000);
+    } catch {
+      setCopiedChant(false);
+    }
+  };
 
   const upcomingAlerts = useMemo(() => getUpcomingSacredAlerts(todayKey, 7), [todayKey]);
 
@@ -418,6 +516,116 @@ export const DailyAuspiciousSection: React.FC<DailyAuspiciousSectionProps> = ({
         ? 'text-[#991B1B]'
         : 'text-[#4C1D95]';
 
+  const isGatedLocked = !isUnlockedDaily && (requiresGuestRegistration || isFreeTrialExpired);
+  const clampedTrialDay = Math.min(7, Math.max(1, freeTrialDaysUsed));
+  const remainingTrialDays = Math.max(0, 7 - clampedTrialDay);
+
+  const heroAccessSubtitle = isUnlockedDaily
+    ? membershipTierId === 'vip-yearly'
+      ? 'สิทธิ์ VIP รายปี · ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัดตลอดปี'
+      : membershipTierId === 'vip-monthly'
+        ? 'สิทธิ์ VIP รายเดือน · ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัด'
+        : 'สิทธิ์สมาชิกพื้นฐาน 99 บ./เดือน ขึ้นไป · ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัด'
+    : requiresGuestRegistration
+      ? 'เริ่มต้นในสิทธิ์สมาชิกฟรี 7 วัน (ล็อกอินด้วยเบอร์โทรศัพท์) · ปลดล็อกใช้ได้ทุกวันตั้งแต่สมาชิกพื้นฐาน 99 บ./เดือน'
+      : isFreeTrialExpired
+        ? 'ครบกำหนดสิทธิ์สมาชิกฟรี 7 วันแล้ว · อัปเกรดตั้งแต่สมาชิกพื้นฐาน 99 บ./เดือน เพื่อปลดล็อกใช้ได้ทุกวัน'
+        : `สิทธิ์สมาชิกฟรี (วันที่ ${clampedTrialDay} / 7) · ปลดล็อกใช้ได้ทุกวันตั้งแต่สมาชิกพื้นฐาน 99 บ./เดือน`;
+
+  const renderAccessGateCard = () => {
+    if (requiresGuestRegistration) {
+      return (
+        <div className="mt-6 rounded-3xl border-2 border-[#D7C8F5] bg-white p-6 shadow-sm sm:p-8">
+          <div className="mx-auto max-w-2xl text-center">
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F2ECFF] text-[#5B21B6]">
+              <LogIn className="h-7 w-7" />
+            </span>
+            <p className="mt-4 text-xs font-extrabold text-[#6D28D9]">
+              เริ่มต้นใช้งานสิทธิ์สมาชิกฟรี 7 วัน
+            </p>
+            <h3 className="mt-1 font-display text-xl font-extrabold text-[#2B1557] sm:text-2xl">
+              เข้าสู่ระบบด้วยเบอร์โทรศัพท์ เพื่อเปิดดูพลังมงคลวันนี้ &amp; ปฏิทิน 100 ปีฟรี 7 วัน
+            </h3>
+            <p className="mt-2.5 text-sm leading-relaxed text-[#54477B]">
+              ลงทะเบียนสมาชิกฟรีง่ายๆ ด้วยเบอร์โทรศัพท์ ไม่ต้องกรอกวันเดือนปีเกิดก็เช็กสีมงคลละเอียด ทิศมงคล ยามอุบากอง สถานที่ขอพร และปฏิทิน 100 ปีได้ทันทีนาน 7 วัน พร้อมรับแต้มต้อนรับ 300 แต้มค่ะ
+            </p>
+            <div className="mt-5 flex flex-col justify-center gap-2.5 sm:flex-row">
+              <button
+                type="button"
+                onClick={() =>
+                  onPromptRegister(
+                    'เข้าสู่ระบบฟรีด้วยเบอร์โทรศัพท์ เพื่อเปิดสิทธิ์สมาชิกฟรี 7 วัน สำหรับพลังมงคลวันนี้ & ปฏิทิน 100 ปีค่ะ',
+                  )
+                }
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#5B21B6] to-[#3730A3] px-6 text-sm font-extrabold text-white shadow-xs transition-opacity hover:opacity-95"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>เข้าสู่ระบบฟรีด้วยเบอร์โทรศัพท์ (ฟรี 7 วัน)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigateSection('membership')}
+                className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#DFC78B] bg-[#FFFBEB] px-5 text-sm font-extrabold text-[#92400E] transition-colors hover:bg-[#FEF3C7]"
+              >
+                <Crown className="h-4 w-4" />
+                <span>ดูสิทธิ์สมาชิกพื้นฐาน 99 บ./เดือน</span>
+              </button>
+            </div>
+            <p className="mt-4 text-xs font-medium text-[#6B5D95]">
+              หรือเลือกแท็บ{' '}
+              <button
+                type="button"
+                onClick={() => setSubView('board')}
+                className="font-extrabold text-[#5B21B6] underline underline-offset-2"
+              >
+                เรื่องเด่น &amp; ประกาศจากอาจารย์
+              </button>{' '}
+              เพื่ออ่านข่าวสารและข้อคิดจากอาจารย์ได้ทันทีค่ะ
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    return (
+      <div className="mt-6 rounded-3xl border-2 border-[#E6C56A] bg-gradient-to-br from-[#FFFDF4] via-white to-[#FAF6FF] p-6 shadow-sm sm:p-8">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#FEF3C7] text-[#92400E]">
+            <Lock className="h-7 w-7" />
+          </span>
+          <p className="mt-4 text-xs font-extrabold text-[#92400E]">
+            ครบกำหนดทดลองใช้สมาชิกฟรี 7 วันแล้วค่ะ
+          </p>
+          <h3 className="mt-1 font-display text-xl font-extrabold text-[#2B1557] sm:text-2xl">
+            อัปเกรดสมาชิกเพื่อปลดล็อก “พลังมงคลวันนี้ &amp; ปฏิทิน 100 ปี” ใช้ได้ทุกวันไม่จำกัด
+          </h3>
+          <p className="mt-2.5 text-sm leading-relaxed text-[#4E4278]">
+            เริ่มต้นเพียง <strong className="text-[#92400E]">สมาชิกพื้นฐาน 99 บ./เดือน</strong> เปิดสิทธิ์ใช้งานพลังมงคลประจำวัน &amp; ปฏิทิน 100 ปีได้ทุกวันตลอดเดือน พร้อมสิทธิ์เขย่าเซียมซีไม่จำกัด เปิดไพ่ 1 ใบทุกวัน ส่วนลด 10% คลังความรู้ 2027 ครบ 11 บท และรหัสแนะนำเพื่อนรับค่าแนะนำ 10% ค่ะ
+          </p>
+          <div className="mt-5 flex flex-col justify-center gap-2.5 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => onNavigateSection('membership')}
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#B45309] to-[#92400E] px-6 text-sm font-extrabold text-white shadow-xs transition-opacity hover:opacity-95"
+            >
+              <Crown className="h-4 w-4" />
+              <span>อัปเกรดสมาชิกพื้นฐาน 99 บ./เดือน / VIP</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubView('board')}
+              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border border-[#D8CDF2] bg-white px-5 text-sm font-bold text-[#4C1D95] transition-colors hover:bg-[#F5F0FF]"
+            >
+              <Megaphone className="h-4 w-4" />
+              <span>อ่านเรื่องเด่น &amp; ประกาศจากอาจารย์</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <section
       id="daily-auspicious"
@@ -429,7 +637,7 @@ export const DailyAuspiciousSection: React.FC<DailyAuspiciousSectionProps> = ({
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="space-y-2.5">
               <p className="text-xs font-bold tracking-wide text-[#FFE89E]">
-                บริการฟรีประจำวันสำหรับทุกคน · อัปเดตอัตโนมัติทุกเช้า · ไม่ต้องกรอกวันเกิดก็ดูได้
+                {heroAccessSubtitle}
               </p>
               <h2 className="font-display text-2xl font-extrabold leading-tight text-white sm:text-3xl">
                 พลังมงคลประจำวัน & ปฏิทิน 100 ปี จิตเดิมแท้
@@ -547,8 +755,31 @@ export const DailyAuspiciousSection: React.FC<DailyAuspiciousSectionProps> = ({
         </div>
       </div>
 
+      {/* Free 7-Day Trial Status Strip (Active Free Members Only) */}
+      {!isUnlockedDaily && !requiresGuestRegistration && !isFreeTrialExpired && subView !== 'board' && (
+        <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-[#E6C56A] bg-[#FFFBEB] px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="text-xs leading-relaxed text-[#78350F] sm:text-sm">
+            <p className="font-extrabold text-[#92400E] tabular-nums">
+              สิทธิ์สมาชิกฟรี 7 วัน: กำลังใช้งานวันที่ {clampedTrialDay} จาก 7 วัน
+              {remainingTrialDays > 0 ? ` (เหลืออีก ${remainingTrialDays} วัน)` : ' (วันสุดท้ายของสิทธิ์ฟรี)'}
+            </p>
+            <p className="mt-0.5 text-xs text-[#7C4110]">
+              อัปเกรดตั้งแต่สมาชิกพื้นฐาน 99 บ./เดือน เพื่อปลดล็อกพลังมงคลวันนี้ &amp; ปฏิทิน 100 ปี ใช้ได้ทุกวันไม่จำกัดค่ะ
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigateSection('membership')}
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#92400E] px-4 text-xs font-extrabold text-white transition-colors hover:bg-[#78350F]"
+          >
+            <Crown className="h-4 w-4" />
+            <span>อัปเกรด 99 บ./เดือน</span>
+          </button>
+        </div>
+      )}
+
       {/* Automatic Sacred Day Alerts (1–7 Days Ahead) */}
-      {upcomingAlerts.length > 0 && (
+      {!isGatedLocked && upcomingAlerts.length > 0 && (
         <div className="mt-5 rounded-2xl border border-[#E7D8A8] bg-gradient-to-r from-[#FFFDF4] via-[#FFF9E6] to-[#FFFDF4] p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-[#78350F]">
@@ -590,80 +821,302 @@ export const DailyAuspiciousSection: React.FC<DailyAuspiciousSectionProps> = ({
       )}
 
       {/* ==================== VIEW 1: DAILY AUSPICIOUS 6-TOPIC GUIDE ==================== */}
-      {subView === 'today' && (
+      {subView === 'today' && isGatedLocked && renderAccessGateCard()}
+
+      {subView === 'today' && !isGatedLocked && (
         <div className="mt-6 space-y-6">
-          {/* Optional Birth Weekday Selector (Works without birthdate too!) */}
-          <div className="rounded-2xl border border-[#DDD5F3] bg-white p-4 sm:p-5">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div>
-                <p className="font-display text-sm font-extrabold text-[#2B1557]">
-                  โหมดสีมงคล: {birthWeekday === null ? `สีมงคลประจำ${dailyInfo.weekdayThai} (ใช้ได้ทุกคนโดยไม่ต้องกรอกวันเกิด)` : `สีมงคลเฉพาะคนเกิด${THAI_WEEKDAYS_FULL[birthWeekday]} (ตำรามหาทักษา)`}
-                </p>
-                <p className="mt-0.5 text-xs text-[#5E5286]">
-                  ไม่จำเป็นต้องกรอกวันเดือนปีเกิดก็ดูพลังมงคลประจำวันได้ครบทุกข้อ หรือเลือกวันเกิดด้านขวาเพื่อดูสีมงคลเฉพาะบุคคลเพิ่มเติมค่ะ
-                </p>
+          {/* Interactive Birth-Weekday Selector (Works without birthdate too!) */}
+          <div className="rounded-3xl border-2 border-[#D7C8F5] bg-white p-4 shadow-2xs sm:p-6">
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <UserCheck className="h-5 w-5 shrink-0 text-[#5B21B6]" />
+                  <h3 className="font-display text-base font-extrabold text-[#2B1557] sm:text-lg">
+                    เลือกวันเกิดของคุณ (เพื่อดูสีมงคลละเอียด &amp; สิ่งที่เป็นมงคลเฉพาะคนเกิดวันนั้น)
+                  </h3>
+                </div>
+                {birthWeekday !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setBirthWeekday(null)}
+                    className="self-start text-xs font-bold text-[#6D28D9] underline-offset-2 hover:underline sm:self-auto"
+                  >
+                    กลับไปดูเกณฑ์ทั่วไปตามวันนี้
+                  </button>
+                )}
               </div>
-              <div className="flex flex-wrap items-center gap-1.5">
+
+              <p className="text-xs leading-relaxed text-[#5E5286]">
+                {birthProfile
+                  ? `กำลังแสดงคู่มือสีมงคลและสิ่งที่เป็นมงคลเฉพาะสำหรับ ${birthProfile.dayLabel} ควบคู่กับพลังของ${dailyInfo.weekdayThai}ค่ะ`
+                  : `ไม่ต้องกรอกวันเดือนปีเกิดก็ดูสีมงคลประจำ${dailyInfo.weekdayThai}ได้ครบทุกด้าน หรือแตะเลือกวันเกิดด้านล่าง (เช่น วันอาทิตย์) เพื่อเปิดดูสิ่งที่เป็นมงคลเฉพาะคนเกิดวันนั้นได้ทันทีค่ะ`}
+              </p>
+
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
                 <button
                   type="button"
                   onClick={() => setBirthWeekday(null)}
-                  className={`min-h-[38px] rounded-xl border px-3 text-xs font-bold transition-colors ${
+                  className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-extrabold transition-all ${
                     birthWeekday === null
-                      ? 'border-[#4C1D95] bg-[#4C1D95] text-white'
-                      : 'border-[#DDD5F3] bg-[#FAF8FF] text-[#3B2A72] hover:bg-[#EFE9FE]'
+                      ? 'border-[#4C1D95] bg-[#4C1D95] text-white shadow-xs'
+                      : 'border-[#DDD5F3] bg-[#FAF8FF] text-[#3B2A72] hover:border-[#9E8CE0] hover:bg-[#EFE9FE]'
                   }`}
                 >
-                  ทุกคน (ตามวันนี้)
+                  <Sun className="h-3.5 w-3.5 shrink-0" />
+                  <span>ทุกคน (วันนี้)</span>
                 </button>
-                {([0, 1, 2, 3, 4, 5, 6] as WeekdayIndex[]).map((wd) => (
-                  <button
-                    key={wd}
-                    type="button"
-                    onClick={() => setBirthWeekday(wd)}
-                    className={`min-h-[38px] rounded-xl border px-2.5 text-xs font-bold transition-colors ${
-                      birthWeekday === wd
-                        ? 'border-[#92400E] bg-[#92400E] text-white'
-                        : 'border-[#DDD5F3] bg-[#FAF8FF] text-[#3B2A72] hover:bg-[#EFE9FE]'
-                    }`}
-                  >
-                    {THAI_WEEKDAYS_SHORT[wd]}
-                  </button>
-                ))}
+                {([0, 1, 2, 3, 4, 5, 6] as WeekdayIndex[]).map((wd) => {
+                  const isActive = birthWeekday === wd;
+                  return (
+                    <button
+                      key={wd}
+                      type="button"
+                      onClick={() => setBirthWeekday(wd)}
+                      className={`flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3 text-xs font-extrabold transition-all ${
+                        isActive
+                          ? 'border-[#92400E] bg-[#92400E] text-white shadow-xs'
+                          : 'border-[#DDD5F3] bg-[#FAF8FF] text-[#2B1557] hover:border-[#C27803] hover:bg-[#FFFBF0]'
+                      }`}
+                    >
+                      <span
+                        className="h-3.5 w-3.5 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: WEEKDAY_SIGNATURE_HEX[wd],
+                          border: isActive ? '1.5px solid #FFE89E' : '1px solid rgba(30,20,70,0.2)',
+                        }}
+                        aria-hidden="true"
+                      />
+                      <span>{THAI_WEEKDAYS_FULL[wd].replace('วัน', '')}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          {/* 2-Column Primary Bento Grid */}
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* 1) สีมงคลประจำวัน */}
-            <div className="rounded-3xl border border-[#DDD5F3] bg-white p-5 shadow-2xs sm:p-6 lg:col-span-7">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3EEFF] text-[#5B21B6]">
-                    <Palette className="h-5 w-5" />
-                  </span>
-                  <div>
-                    <h3 className="font-display text-lg font-extrabold text-[#2B1557]">
-                      1. สีมงคลประจำวัน
+          {/* PERSONALIZED AUSPICIOUS GUIDE FOR SELECTED BIRTH WEEKDAY */}
+          {birthProfile && todayBirthHarmony && (
+            <div className="overflow-hidden rounded-3xl border-2 border-[#E6C770] bg-gradient-to-br from-[#FFFDF5] via-white to-[#FAF6FF] shadow-xs">
+              <div className="border-b border-[#EFE1BA] bg-gradient-to-r from-[#FFF9E6] via-[#FFFDF5] to-[#F7F2FF] px-5 py-5 sm:px-7">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-extrabold text-[#92400E]">
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-black/15"
+                        style={{ backgroundColor: birthProfile.signatureHex }}
+                        aria-hidden="true"
+                      />
+                      <span>คู่มือสิ่งที่เป็นมงคลเฉพาะบุคคล</span>
+                      <span aria-hidden="true" className="text-[#C9A86A]">·</span>
+                      <span>{birthProfile.planetAndElement}</span>
+                    </div>
+                    <h3 className="font-display text-xl font-extrabold text-[#2B1557] sm:text-2xl">
+                      สิ่งที่เป็นมงคลสำหรับ{birthProfile.dayLabel}
                     </h3>
-                    <p className="text-xs font-medium text-[#5E5286]">
-                      {birthWeekday === null
-                        ? `เกณฑ์สีมงคลประจำ${dailyInfo.weekdayThai}`
-                        : `เกณฑ์สีมหาทักษาสำหรับผู้เกิด${THAI_WEEKDAYS_FULL[birthWeekday]}`}
+                    <p className="max-w-3xl text-sm leading-relaxed text-[#4B3E73]">
+                      {birthProfile.personalityAura}
                     </p>
                   </div>
                 </div>
+
+                {/* Today × Birth Weekday Harmony Callout */}
+                <div className="mt-4 rounded-2xl border border-[#DFC78B] bg-white p-4">
+                  <p className="font-display text-sm font-extrabold text-[#78350F]">
+                    {todayBirthHarmony.headline}
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-3">
+                    <span className="text-xs font-bold text-[#4C1D95]">สีเด่นแนะนำสำหรับวันนี้:</span>
+                    {todayBirthHarmony.recommendedFocusColors.map((sw) => (
+                      <span
+                        key={sw.name}
+                        className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#2B1557]"
+                      >
+                        <span
+                          className="h-4 w-4 rounded-full"
+                          style={{
+                            backgroundColor: sw.hex,
+                            border: `1px solid ${sw.borderHex ?? 'rgba(30,20,70,0.22)'}`,
+                          }}
+                          aria-hidden="true"
+                        />
+                        {sw.name}
+                      </span>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-[#463A6E]">
+                    {todayBirthHarmony.focusExplanation}
+                  </p>
+                  <p className="mt-1 text-xs font-semibold leading-relaxed text-[#991B1B]">
+                    ข้อควรระวังเรื่องสีวันนี้: {todayBirthHarmony.cautionExplanation}
+                  </p>
+                </div>
               </div>
 
-              <div className="mt-4 space-y-2.5">
-                <ColorSwatchList label="เสริมการงาน & ความมั่นคง" swatches={dailyInfo.colors.work} />
-                <ColorSwatchList label="เสริมการเงิน & โชคลาภ" swatches={dailyInfo.colors.wealth} />
-                <ColorSwatchList label="เสริมเมตตา & ความรัก" swatches={dailyInfo.colors.love} />
-                <ColorSwatchList
-                  label="สีกาลกิณี (ควรเลี่ยง)"
-                  swatches={dailyInfo.colors.avoid}
-                  isAvoid
-                />
+              {/* 6-Tile Personal Auspicious Essentials Grid */}
+              <div className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 sm:p-7 lg:grid-cols-3">
+                {/* 1. พระประจำวันเกิด & บทสวดย่อ */}
+                <div className="flex flex-col justify-between rounded-2xl border border-[#E7DBF7] bg-white p-4">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#5B21B6]">
+                      <BookOpen className="h-4 w-4" />
+                      <span>พระประจำวันเกิด &amp; คาถาบูชา</span>
+                    </p>
+                    <p className="mt-1.5 font-display text-sm font-extrabold text-[#2B1557]">
+                      {birthProfile.buddhaPosture}
+                    </p>
+                    <p className="mt-0.5 text-xs font-bold text-[#92400E]">
+                      {birthProfile.powerNumber}
+                    </p>
+                    <p className="mt-2 text-xs leading-relaxed text-[#4B3E73]">
+                      {birthProfile.shortChant}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyChant(birthProfile.shortChant)}
+                    className="mt-3 inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-xl border border-[#D8CDF2] bg-[#FAF8FF] px-3 text-xs font-bold text-[#4C1D95] hover:bg-[#EFE9FE]"
+                  >
+                    {copiedChant ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-[#15803D]" />
+                        <span>คัดลอกบทสวดแล้ว</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span>คัดลอกคาถาประจำวันเกิด</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {/* 2. เลขมงคล & ทิศมงคลประจำตัว */}
+                <div className="rounded-2xl border border-[#E7DBF7] bg-white p-4">
+                  <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#92400E]">
+                    <Hash className="h-4 w-4" />
+                    <span>เลขมงคล &amp; ทิศมงคลประจำตัว</span>
+                  </p>
+                  <p className="mt-2 font-display text-lg font-extrabold tracking-wide text-[#2B1557] tabular-nums">
+                    {birthProfile.luckyNumbers.join(' · ')}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#4B3E73]">
+                    <strong className="text-[#2B1557]">ทิศมงคลประจำวันเกิด: </strong>
+                    {birthProfile.luckyDirection}
+                  </p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#5E5286]">
+                    ใช้เป็นเลขมงคลประกอบเบอร์ รหัสผ่าน หรือการตั้งเป้าหมายสำคัญ และหันหน้าทางทิศนี้เวลาอธิษฐานค่ะ
+                  </p>
+                </div>
+
+                {/* 3. อัญมณี / หินมงคลเสริมดวง */}
+                <div className="rounded-2xl border border-[#E7DBF7] bg-white p-4">
+                  <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#9D174D]">
+                    <Gem className="h-4 w-4" />
+                    <span>อัญมณี &amp; หินมงคลเสริมดวง</span>
+                  </p>
+                  <p className="mt-2 font-display text-sm font-extrabold leading-snug text-[#2B1557]">
+                    {birthProfile.luckyGems}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#5E5286]">
+                    เลือกใส่เป็นแหวน กำไล ต่างหู หรือพกหินชิ้นเล็กในกระเป๋าเพื่อปรับสมดุลคลื่นพลังประจำวันเกิดค่ะ
+                  </p>
+                </div>
+
+                {/* 4. ดอกไม้ & ต้นไม้มงคล */}
+                <div className="rounded-2xl border border-[#E7DBF7] bg-white p-4">
+                  <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#047857]">
+                    <Flower2 className="h-4 w-4" />
+                    <span>ดอกไม้ &amp; ต้นไม้มงคล</span>
+                  </p>
+                  <p className="mt-2 font-display text-sm font-extrabold leading-snug text-[#2B1557]">
+                    {birthProfile.luckyFlowersAndPlants}
+                  </p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#5E5286]">
+                    เหมาะสำหรับนำไปถวายพระ จัดแจกันในบ้าน หรือปลูกเสริมสิริมงคลและความสดชื่นในที่อยู่อาศัยค่ะ
+                  </p>
+                </div>
+
+                {/* 5. การทำบุญเสริมชะตาเฉพาะวันเกิด */}
+                <div className="rounded-2xl border border-[#E7DBF7] bg-white p-4">
+                  <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#B45309]">
+                    <Star className="h-4 w-4" />
+                    <span>การทำบุญเสริมชะตาที่ตรงโฉลก</span>
+                  </p>
+                  <p className="mt-2 text-xs font-semibold leading-relaxed text-[#2B1557]">
+                    {birthProfile.signatureMerit}
+                  </p>
+                </div>
+
+                {/* 6. ของมงคลพกติดตัว & การจัดโต๊ะ */}
+                <div className="rounded-2xl border border-[#E7DBF7] bg-white p-4">
+                  <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#4C1D95]">
+                    <Sparkles className="h-4 w-4" />
+                    <span>ของมงคลพกติดตัว &amp; จัดโต๊ะทำงาน</span>
+                  </p>
+                  <p className="mt-2 text-xs font-semibold leading-relaxed text-[#2B1557]">
+                    {birthProfile.luckyItemAndDeskTip}
+                  </p>
+                </div>
+              </div>
+
+              {/* Daily Action Advice for Birth Weekday */}
+              <div className="border-t border-[#EFE1BA] bg-[#FFFDF5] px-5 py-3.5 text-xs leading-relaxed text-[#5C3D0E] sm:px-7">
+                <strong className="font-extrabold text-[#78350F]">
+                  คำแนะนำประจำ{dailyInfo.weekdayThai}สำหรับ{birthProfile.dayLabel}:{' '}
+                </strong>
+                {todayBirthHarmony.dailyActionAdvice}
+              </div>
+            </div>
+          )}
+
+          {/* 2-Column Primary Bento Grid */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* 1) สีมงคลประจำวัน & อธิบายว่าแต่ละสีเสริมเรื่องอะไร */}
+            <div className="rounded-3xl border border-[#DDD5F3] bg-white p-5 shadow-2xs sm:p-6 lg:col-span-7">
+              <div className="flex flex-col gap-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#F3EEFF] text-[#5B21B6]">
+                      <Palette className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-lg font-extrabold text-[#2B1557]">
+                        1. สีมงคล &amp; ความหมายว่าแต่ละสีเสริมเรื่องอะไร
+                      </h3>
+                      <p className="text-xs font-medium text-[#5E5286]">
+                        {birthProfile
+                          ? `ตารางสีมหาทักษาฉบับละเอียดสำหรับ ${birthProfile.dayLabel} (ครบทั้ง 6 ด้าน + สีกาลกิณี)`
+                          : `ตารางสีมงคลประจำ${dailyInfo.weekdayThai} สำหรับทุกคน (ครบทั้ง 6 ด้าน + สีควรเลี่ยง)`}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Goal Quick-Filter Buttons */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {COLOR_ASPECT_FILTERS.map((filter) => (
+                    <button
+                      key={filter.id}
+                      type="button"
+                      onClick={() => setColorAspectFilter(filter.id)}
+                      className={`min-h-[36px] rounded-xl border px-3 text-xs font-bold transition-colors ${
+                        colorAspectFilter === filter.id
+                          ? filter.id === 'avoid'
+                            ? 'border-[#991B1B] bg-[#991B1B] text-white'
+                            : 'border-[#4C1D95] bg-[#4C1D95] text-white'
+                          : 'border-[#E2D9F5] bg-[#FAF8FF] text-[#4B3D78] hover:bg-[#EFE9FE]'
+                      }`}
+                    >
+                      {filter.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-3">
+                {activeColorMeanings.map((item) => (
+                  <ColorMeaningCard key={item.aspectId} item={item} />
+                ))}
               </div>
             </div>
 
@@ -1048,7 +1501,9 @@ export const DailyAuspiciousSection: React.FC<DailyAuspiciousSectionProps> = ({
       )}
 
       {/* ==================== VIEW 2: 100-YEAR THAI LUNAR CALENDAR ==================== */}
-      {subView === 'calendar' && (
+      {subView === 'calendar' && isGatedLocked && renderAccessGateCard()}
+
+      {subView === 'calendar' && !isGatedLocked && (
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* Calendar Grid Column */}
           <div className="rounded-3xl border border-[#DDD5F3] bg-white p-4 shadow-2xs sm:p-6 lg:col-span-8">

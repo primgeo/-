@@ -5,6 +5,7 @@ import {
   CalendarDays,
   Clock,
   Compass,
+  Crown,
   Megaphone,
   Palette,
   Sparkles,
@@ -24,8 +25,12 @@ interface DailyAuspiciousPopupModalProps {
   latestAnnouncement: TeacherAnnouncement | null;
   autoAdvanceSeconds?: number;
   hasNextZonePopup?: boolean;
+  isFreeTrialExpired?: boolean;
+  isUnlockedDaily?: boolean;
+  freeTrialDaysUsed?: number;
   onDismissForToday: () => void;
   onOpenFullGuide: () => void;
+  onOpenMembership?: () => void;
 }
 
 export const DailyAuspiciousPopupModal: React.FC<DailyAuspiciousPopupModalProps> = ({
@@ -33,8 +38,12 @@ export const DailyAuspiciousPopupModal: React.FC<DailyAuspiciousPopupModalProps>
   latestAnnouncement,
   autoAdvanceSeconds = 0,
   hasNextZonePopup = false,
+  isFreeTrialExpired = false,
+  isUnlockedDaily = false,
+  freeTrialDaysUsed,
   onDismissForToday,
   onOpenFullGuide,
+  onOpenMembership,
 }) => {
   const todayKey = useMemo(() => getBangkokTodayDateKey(), []);
   const info = useMemo(() => getDailyAuspiciousInfo(todayKey), [todayKey]);
@@ -109,7 +118,15 @@ export const DailyAuspiciousPopupModal: React.FC<DailyAuspiciousPopupModalProps>
             <div>
               <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#FFE89E]">
                 <Sparkles className="h-3.5 w-3.5" />
-                <span>พลังมงคลประจำวันนี้ (ฟรีทุกเช้า)</span>
+                <span>
+                  {isUnlockedDaily
+                    ? 'พลังมงคลประจำวันนี้ (ปลดล็อกใช้ทุกวัน)'
+                    : isFreeTrialExpired
+                      ? 'พลังมงคลประจำวันนี้ (ครบสิทธิ์สมาชิกฟรี 7 วันแล้ว)'
+                      : freeTrialDaysUsed
+                        ? `พลังมงคลประจำวันนี้ (สิทธิ์สมาชิกฟรี วันที่ ${Math.min(7, freeTrialDaysUsed)}/7)`
+                        : 'พลังมงคลประจำวันนี้ (สมาชิกฟรี 7 วัน · พื้นฐาน 99+ ทุกวัน)'}
+                </span>
               </p>
               <h2
                 id="daily-auspicious-popup-title"
@@ -229,20 +246,43 @@ export const DailyAuspiciousPopupModal: React.FC<DailyAuspiciousPopupModalProps>
               </div>
             </div>
           )}
+          {/* Upgrade Prompt inside Popup when 7-day free trial expired */}
+          {!isUnlockedDaily && isFreeTrialExpired && (
+            <div className="rounded-2xl border border-[#E6C56A] bg-[#FFFBEB] px-4 py-3 text-xs leading-relaxed text-[#78350F]">
+              <p className="font-extrabold text-[#92400E]">
+                ครบกำหนดสิทธิ์สมาชิกฟรี 7 วันแล้วค่ะ
+              </p>
+              <p className="mt-0.5">
+                อัปเกรดตั้งแต่สมาชิกพื้นฐาน 99 บ./เดือน เพื่อปลดล็อกรายละเอียดเต็ม &amp; ปฏิทิน 100 ปีใช้ได้ทุกวันไม่จำกัดค่ะ
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Footer CTAs */}
         <div className="border-t border-[#EDE8FA] bg-[#FAF8FF] px-5 py-4 sm:px-6">
           <div className="flex flex-col gap-2 sm:flex-row">
-            <button
-              type="button"
-              onClick={onOpenFullGuide}
-              className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#5B21B6] to-[#3730A3] px-4 text-sm font-extrabold text-white shadow-xs transition-opacity hover:opacity-95"
-            >
-              <CalendarDays className="h-4 w-4" />
-              <span>อ่านรายละเอียดเต็ม & ปฏิทิน 100 ปี</span>
-              <ArrowRight className="h-4 w-4" />
-            </button>
+            {!isUnlockedDaily && isFreeTrialExpired && onOpenMembership ? (
+              <button
+                type="button"
+                onClick={onOpenMembership}
+                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#B45309] to-[#92400E] px-4 text-sm font-extrabold text-white shadow-xs transition-opacity hover:opacity-95"
+              >
+                <Crown className="h-4 w-4" />
+                <span>อัปเกรดพื้นฐาน 99 บ./เดือน ปลดล็อกทุกวัน</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenFullGuide}
+                className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#5B21B6] to-[#3730A3] px-4 text-sm font-extrabold text-white shadow-xs transition-opacity hover:opacity-95"
+              >
+                <CalendarDays className="h-4 w-4" />
+                <span>อ่านรายละเอียดเต็ม & ปฏิทิน 100 ปี</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onDismissForToday}

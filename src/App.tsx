@@ -668,6 +668,18 @@ export default function App() {
     scrollToSection('daily-auspicious');
   };
 
+  const openMembershipFromDailyPopup = () => {
+    try {
+      localStorage.setItem(DAILY_POPUP_SEEN_STORAGE_KEY, getBangkokTodayDateKey());
+    } catch {
+      // Ignore storage errors
+    }
+    setIsDailyPopupOpen(false);
+    setIsDailyPopupSequence(false);
+    setWelcomePopupPhase('skipped-zones');
+    scrollToSection('membership');
+  };
+
   const fetchAndSyncMemberProfile = async (
     identifier: string,
     options?: { openModalOnPinChallenge?: boolean },
@@ -1520,6 +1532,16 @@ export default function App() {
                 reviews: siteConfig.visibleSections.reviews,
               }}
               latestAnnouncement={announcements[0] ?? null}
+              isDailyAuspiciousLocked={isFreeTrialExpired}
+              dailyAuspiciousStatusLabel={
+                membershipTierId !== 'free' || isAdminAuthenticated
+                  ? 'พลังมงคลประจำวันนี้ (ปลดล็อกสิทธิ์ใช้งานได้ทุกวัน)'
+                  : isFreeTrialExpired
+                    ? 'พลังมงคลประจำวันนี้ (ครบสิทธิ์สมาชิกฟรี 7 วันแล้ว · อัปเกรด 99 บ./เดือน เพื่อใช้ต่อทุกวัน)'
+                    : member
+                      ? `พลังมงคลประจำวันนี้ (สิทธิ์สมาชิกฟรี วันที่ ${Math.min(7, freeTrialDaysUsed)} / 7 · พื้นฐาน 99+ ใช้ได้ทุกวัน)`
+                      : 'พลังมงคลประจำวันนี้ (สมาชิกฟรี 7 วัน · พื้นฐาน 99+ ปลดล็อกใช้ได้ทุกวัน)'
+              }
               onOpenDailyPopup={() => {
                 setIsDailyPopupSequence(false);
                 setIsDailyPopupOpen(true);
@@ -1605,6 +1627,12 @@ export default function App() {
             {activeZone === 'divination' && activeSubTab === 'daily-auspicious' && (
               <DailyAuspiciousSection
                 announcements={announcements}
+                membershipTierId={membershipTierId}
+                isUnlockedDaily={membershipTierId !== 'free' || isAdminAuthenticated}
+                requiresGuestRegistration={isUnregisteredGuest}
+                freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
+                isFreeTrialExpired={isFreeTrialExpired}
+                onPromptRegister={(reason) => openAuthModal(reason)}
                 onNavigateSection={scrollToSection}
               />
             )}
@@ -2032,8 +2060,12 @@ export default function App() {
         latestAnnouncement={announcements[0] ?? null}
         autoAdvanceSeconds={isDailyPopupSequence ? 18 : 0}
         hasNextZonePopup={isDailyPopupSequence}
+        isFreeTrialExpired={isFreeTrialExpired}
+        isUnlockedDaily={membershipTierId !== 'free' || isAdminAuthenticated}
+        freeTrialDaysUsed={member ? Math.min(7, freeTrialDaysUsed) : undefined}
         onDismissForToday={dismissDailyPopupForToday}
         onOpenFullGuide={openFullDailyGuideFromPopup}
+        onOpenMembership={openMembershipFromDailyPopup}
       />
 
       <LegalTermsModal

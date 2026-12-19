@@ -94,7 +94,7 @@ export const APP_ZONES: ZoneDefinition[] = [
         id: 'daily-auspicious',
         label: 'พลังมงคลวันนี้ & ปฏิทิน 100 ปี',
         shortLabel: 'มงคลวันนี้',
-        subtitle: 'ฟรีทุกวัน · สี ทิศ ฤกษ์ยาม ขอพร & เรื่องเด่น',
+        subtitle: 'สมาชิกฟรี 7 วัน · พื้นฐาน 99+ ใช้ได้ทุกวัน',
         icon: Sun,
       },
       {
@@ -309,6 +309,8 @@ interface HomeZoneSelectorHubProps {
     reviews: boolean;
   };
   latestAnnouncement?: TeacherAnnouncement | null;
+  isDailyAuspiciousLocked?: boolean;
+  dailyAuspiciousStatusLabel?: string;
   onOpenDailyPopup?: () => void;
   onSelectTarget: (sectionId: string) => void;
 }
@@ -316,6 +318,8 @@ interface HomeZoneSelectorHubProps {
 export const HomeZoneSelectorHub: React.FC<HomeZoneSelectorHubProps> = ({
   visibleSections,
   latestAnnouncement = null,
+  isDailyAuspiciousLocked = false,
+  dailyAuspiciousStatusLabel,
   onOpenDailyPopup,
   onSelectTarget,
 }) => {
@@ -357,7 +361,10 @@ export const HomeZoneSelectorHub: React.FC<HomeZoneSelectorHubProps> = ({
               <div className="space-y-1.5">
                 <p className="flex items-center gap-1.5 text-xs font-extrabold text-[#FFE89E]">
                   <Sun className="h-4 w-4" />
-                  <span>พลังมงคลประจำวันนี้ (ฟรีทุกเช้า · ไม่ต้องกรอกวันเกิดก็ดูได้)</span>
+                  <span>
+                    {dailyAuspiciousStatusLabel ||
+                      'พลังมงคลประจำวันนี้ (สมาชิกฟรี 7 วัน · พื้นฐาน 99+ ปลดล็อกใช้ทุกวัน)'}
+                  </span>
                 </p>
                 <h2 className="font-display text-lg font-extrabold leading-snug text-white sm:text-xl tabular-nums">
                   {todayInfo.fullThaiDate} · {todayInfo.lunar.label} ·{' '}
@@ -375,15 +382,27 @@ export const HomeZoneSelectorHub: React.FC<HomeZoneSelectorHubProps> = ({
                     <span>สรุปเช้า 10 วินาที</span>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => onSelectTarget('daily-auspicious')}
-                  className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#FFE89E] px-4 text-sm font-extrabold text-[#2B1557] shadow-xs transition-colors hover:bg-[#FDE084]"
-                >
-                  <CalendarDays className="h-4 w-4" />
-                  <span>ดูครบ 6 หัวข้อ & ปฏิทิน 100 ปี</span>
-                  <ArrowRight className="h-4 w-4" />
-                </button>
+                {isDailyAuspiciousLocked ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectTarget('membership')}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#FFE89E] px-4 text-sm font-extrabold text-[#2B1557] shadow-xs transition-colors hover:bg-[#FDE084]"
+                  >
+                    <Crown className="h-4 w-4" />
+                    <span>อัปเกรด 99 บ./เดือน ปลดล็อกทุกวัน</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onSelectTarget('daily-auspicious')}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#FFE89E] px-4 text-sm font-extrabold text-[#2B1557] shadow-xs transition-colors hover:bg-[#FDE084]"
+                  >
+                    <CalendarDays className="h-4 w-4" />
+                    <span>ดูครบ 6 หัวข้อ & ปฏิทิน 100 ปี</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -491,10 +510,10 @@ export const HomeZoneSelectorHub: React.FC<HomeZoneSelectorHubProps> = ({
             </span>
             <div>
               <p className="font-display text-base font-extrabold text-[#6E2E04]">
-                สมาชิกฟรีล็อกอินด้วยเบอร์โทรศัพท์: เขย่าเซียมซีฟรีวันละ 3 ครั้ง + เปิดไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน)
+                สมาชิกฟรีล็อกอินด้วยเบอร์โทรศัพท์: พลังมงคลวันนี้ &amp; ปฏิทิน 100 ปี · เซียมซีวันละ 3 ครั้ง · ไพ่ 1 ใบวันละ 1 ครั้ง (ฟรี 7 วัน)
               </p>
               <p className="mt-0.5 text-sm font-medium text-[#7C4110]">
-                ไม่ต้องกรอกข้อมูลยุ่งยาก รับแต้มต้อนรับ 300 แต้มทันที และดูสิทธิ์สมาชิกทั้ง 4 ระดับได้ในหน้ากติกาค่ะ
+                รับแต้มต้อนรับ 300 แต้มทันที และอัปเกรดตั้งแต่สมาชิกพื้นฐาน 99 บ./เดือน เพื่อปลดล็อกพลังมงคลวันนี้ &amp; ปฏิทิน 100 ปีใช้ได้ทุกวันค่ะ
               </p>
             </div>
           </div>
