@@ -22,6 +22,7 @@ import {
   DailyAuspiciousPopupModal,
 } from './components/DailyAuspiciousPopupModal';
 import { DailyAuspiciousSection } from './components/DailyAuspiciousSection';
+import { DestinyEncyclopediaSection } from './components/DestinyEncyclopediaSection';
 import { HeroPhilosophy } from './components/HeroPhilosophy';
 import { KnowledgeGuideSection } from './components/KnowledgeGuideSection';
 import { LegalTermsModal } from './components/LegalTermsModal';
@@ -109,6 +110,7 @@ const SECTION_LABELS: Record<string, string> = {
   'zone-membership': 'โซนสมาชิก & กติกา',
   'zone-knowledge': 'โซนความรู้ & ร้านค้า',
   'daily-auspicious': 'พลังมงคล & ปฏิทิน 100 ปี',
+  'destiny-encyclopedia': 'คลังดวง 7 วันเกิด & 12 ราศี',
   wheel: 'เขย่าเซียมซี',
   'single-card': 'ไพ่จิตเดิมแท้ 1 ใบ',
   'three-cards': 'ไพ่จิตเดิมแท้ 3 ใบ',
@@ -1632,6 +1634,14 @@ export default function App() {
                 requiresGuestRegistration={isUnregisteredGuest}
                 freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
                 isFreeTrialExpired={isFreeTrialExpired}
+                onPromptRegister={(reason) => openAuthModal(reason)}
+                onNavigateSection={scrollToSection}
+              />
+            )}
+
+            {activeZone === 'divination' && activeSubTab === 'destiny-encyclopedia' && (
+              <DestinyEncyclopediaSection
+                requiresGuestRegistration={isUnregisteredGuest}
                 onPromptRegister={(reason) => openAuthModal(reason)}
                 onNavigateSection={scrollToSection}
               />

@@ -29,6 +29,7 @@ const CATEGORY_OPTIONS: Array<{ value: AnnouncementCategory; label: string }> = 
 const CTA_TARGET_OPTIONS: Array<{ value: string; label: string }> = [
   { value: '', label: 'ไม่ใส่ปุ่มทางลัด' },
   { value: 'daily-auspicious', label: 'พลังมงคลประจำวัน & ปฏิทิน 100 ปี' },
+  { value: 'destiny-encyclopedia', label: 'คลังดวงเจาะลึก 7 วันเกิด & 12 ราศี' },
   { value: 'wheel', label: 'เขย่าเซียมซีเลขศาสตร์' },
   { value: 'single-card', label: 'ไพ่จิตเดิมแท้ 1 ใบ' },
   { value: 'three-cards', label: 'ไพ่จิตเดิมแท้ 3 ใบ' },

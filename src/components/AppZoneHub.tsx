@@ -35,6 +35,7 @@ export type AppZoneId = 'home' | 'divination' | 'coaching' | 'membership' | 'kno
 
 export type AppSubTabId =
   | 'daily-auspicious'
+  | 'destiny-encyclopedia'
   | 'wheel'
   | 'single-card'
   | 'three-cards'
@@ -80,7 +81,7 @@ export const APP_ZONES: ZoneDefinition[] = [
     numberLabel: 'โซนที่ 1',
     title: 'ดูดวง & พยากรณ์',
     shortTitle: 'ดูดวง',
-    tagline: 'พลังมงคลประจำวัน ปฏิทิน 100 ปี เซียมซีเลขศาสตร์ ไพ่จิตเดิมแท้ 1–3 ใบ และดูดวงส่วนตัว',
+    tagline: 'พลังมงคลประจำวัน คลังดวง 7 วันเกิด & 12 ราศี เซียมซีเลขศาสตร์ ไพ่จิตเดิมแท้ 1–3 ใบ และดูดวงส่วนตัว',
     defaultSubTab: 'wheel',
     headerGradient: 'from-[#4C1D95] via-[#6D28D9] to-[#3730A3]',
     cardBorder: 'border-[#B9A4EC]',
@@ -96,6 +97,13 @@ export const APP_ZONES: ZoneDefinition[] = [
         shortLabel: 'มงคลวันนี้',
         subtitle: 'สมาชิกฟรี 7 วัน · พื้นฐาน 99+ ใช้ได้ทุกวัน',
         icon: Sun,
+      },
+      {
+        id: 'destiny-encyclopedia',
+        label: 'คลังดวง 7 วันเกิด & 12 ราศี',
+        shortLabel: 'ดวง 7 วัน & 12 ราศี',
+        subtitle: 'สมาชิกฟรีอ่านครบ 12 ด้าน · งาน เงิน ลงทุน เนื้อคู่ บั้นปลาย',
+        icon: BookOpen,
       },
       {
         id: 'wheel',
@@ -253,6 +261,12 @@ export function resolveSectionTarget(sectionId: string): {
       return { zone: 'home', subTab: null, anchorId: 'home' };
     case 'daily-auspicious':
       return { zone: 'divination', subTab: 'daily-auspicious', anchorId: 'daily-auspicious' };
+    case 'destiny-encyclopedia':
+      return {
+        zone: 'divination',
+        subTab: 'destiny-encyclopedia',
+        anchorId: 'destiny-encyclopedia',
+      };
     case 'zone-divination':
     case 'wheel':
       return { zone: 'divination', subTab: 'wheel', anchorId: 'wheel' };
@@ -692,11 +706,13 @@ export const ZoneSubNavHeader: React.FC<ZoneSubNavHeaderProps> = ({
       <div className="mx-auto max-w-[1280px] px-4 py-3.5 sm:px-6">
         <div
           className={`grid grid-cols-1 gap-2.5 sm:grid-cols-2 ${
-            visibleSubs.length >= 5
-              ? 'lg:grid-cols-5'
-              : visibleSubs.length >= 4
-                ? 'lg:grid-cols-4'
-                : 'lg:grid-cols-3'
+            visibleSubs.length >= 6
+              ? 'lg:grid-cols-3'
+              : visibleSubs.length >= 5
+                ? 'lg:grid-cols-5'
+                : visibleSubs.length >= 4
+                  ? 'lg:grid-cols-4'
+                  : 'lg:grid-cols-3'
           }`}
         >
           {visibleSubs.map((sub) => {
