@@ -7,12 +7,13 @@ interface AppLaunchSplashProps {
   onComplete: () => void;
 }
 
-const SPLASH_SEEN_SESSION_KEY = 'jitdermtae_launch_splash_seen_v1';
+const SPLASH_SEEN_SESSION_KEY = 'jitdermtae_launch_splash_seen_v2';
+const SPLASH_HOLD_MS = 3000;
+const SPLASH_FADE_MS = 350;
 
 /**
- * Branded 1.2-second launch splash overlay on a deep cosmic royal-purple backdrop.
- * Uses a crisp luminous gold + pearl halo around the circular JITDERMTAE emblem
- * so the magenta-indigo-teal logo pops vividly on purple without blending into edges.
+ * Branded 3-second launch splash overlay on a deep cosmic royal-purple backdrop.
+ * Displays the JITDERMTAE circular emblem cleanly edge-to-edge with no white ring or border.
  */
 export const AppLaunchSplash: React.FC<AppLaunchSplashProps> = ({
   logoUrl,
@@ -38,7 +39,7 @@ export const AppLaunchSplash: React.FC<AppLaunchSplashProps> = ({
 
     const fadeTimer = window.setTimeout(() => {
       setPhase('fading');
-    }, 1050);
+    }, SPLASH_HOLD_MS);
 
     const finishTimer = window.setTimeout(() => {
       try {
@@ -48,16 +49,19 @@ export const AppLaunchSplash: React.FC<AppLaunchSplashProps> = ({
       }
       setPhase('done');
       onComplete();
-    }, 1380);
+    }, SPLASH_HOLD_MS + SPLASH_FADE_MS);
 
     return () => {
       window.clearTimeout(fadeTimer);
       window.clearTimeout(finishTimer);
     };
-  }, [phase, onComplete]);
+    // Schedule once on initial mount while splash is visible
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onComplete]);
 
   if (phase === 'done') return null;
 
+  const isDefaultEmblem = !logoUrl;
   const resolvedLogo = logoUrl || BRAND_ASSETS.logoEmblem;
 
   const handleSkip = () => {
@@ -79,23 +83,25 @@ export const AppLaunchSplash: React.FC<AppLaunchSplashProps> = ({
         phase === 'fading' ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >
-      {/* Subtle radial cosmic violet & golden aura behind the logo */}
+      {/* Soft radial purple-gold glow behind the floating circular emblem */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute h-[380px] w-[380px] rounded-full bg-[radial-gradient(circle,rgba(255,232,158,0.24)_0%,rgba(168,59,182,0.22)_42%,transparent_72%)] blur-2xl sm:h-[460px] sm:w-[460px]"
+        className="pointer-events-none absolute h-[380px] w-[380px] rounded-full bg-[radial-gradient(circle,rgba(196,72,199,0.28)_0%,rgba(98,61,168,0.22)_44%,transparent_72%)] blur-2xl sm:h-[460px] sm:w-[460px]"
       />
 
       <div className="relative z-10 flex flex-col items-center">
-        {/* Crisp Gold + Pearl Halo Ring so the purple-teal circular logo pops sharply against deep royal purple */}
-        <div className="relative flex h-44 w-44 items-center justify-center rounded-full border-[3px] border-[#FFE89E] bg-white p-1 shadow-[0_0_55px_rgba(255,232,158,0.45)] ring-8 ring-white/15 sm:h-52 sm:w-52">
-          <div className="h-full w-full overflow-hidden rounded-full bg-white">
-            <img
-              src={resolvedLogo}
-              alt={brandThai}
-              referrerPolicy="no-referrer"
-              className="h-full w-full scale-[1.72] object-cover object-center"
-            />
-          </div>
+        {/* Borderless circular emblem cropped tightly so zero white rim appears */}
+        <div className="h-48 w-48 overflow-hidden rounded-full shadow-[0_18px_50px_rgba(12,4,32,0.65)] sm:h-56 sm:w-56">
+          <img
+            src={resolvedLogo}
+            alt={brandThai}
+            referrerPolicy="no-referrer"
+            className={
+              isDefaultEmblem
+                ? 'h-full w-full translate-x-[4.5%] scale-[2.02] object-cover object-center'
+                : 'h-full w-full object-cover object-center'
+            }
+          />
         </div>
 
         <p className="mt-6 font-serif-en text-sm font-bold tracking-[0.26em] text-[#FFE89E] uppercase sm:text-base">
