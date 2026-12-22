@@ -2,15 +2,20 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
   Coins,
+  Copy,
   Crown,
+  ExternalLink,
   Gift,
   Lock,
+  MessageCircle,
   PhoneCall,
   RefreshCw,
+  Search,
   Upload,
   X,
 } from 'lucide-react';
@@ -19,6 +24,7 @@ import { readFileAsDataUrl } from '../services/imageStore';
 import {
   BookingAvailabilityDay,
   BookingAvailabilityResponse,
+  ClientBookingStatusItem,
   MemberProfile,
   MembershipTier,
   PrivatePackage,
@@ -166,6 +172,193 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
     }, 45_000);
     return () => window.clearInterval(id);
   }, [viewYearMonth, fetchAvailability]);
+
+  // --- Client Booking Status & Confirmed Private LINE Contact Unlock ---
+  const [myBookings, setMyBookings] = useState<ClientBookingStatusItem[]>([]);
+  const [loadingMyBookings, setLoadingMyBookings] = useState(false);
+  const [lookupOpen, setLookupOpen] = useState(false);
+  const [lookupRef, setLookupRef] = useState('');
+  const [lookupContact, setLookupContact] = useState('');
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+  const [lookupResult, setLookupResult] = useState<ClientBookingStatusItem | null>(null);
+  const [copiedLinkRef, setCopiedLinkRef] = useState<string | null>(null);
+
+  const fetchMyBookings = useCallback(async () => {
+    if (!memberToken) {
+      setMyBookings([]);
+      return;
+    }
+    setLoadingMyBookings(true);
+    try {
+      const res = await fetch('/api/bookings/my-bookings', {
+        headers: { Authorization: `Bearer ${memberToken}` },
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { bookings?: ClientBookingStatusItem[] };
+      if (Array.isArray(data.bookings)) {
+        setMyBookings(data.bookings);
+      }
+    } catch {
+      // Ignore transient errors
+    } finally {
+      setLoadingMyBookings(false);
+    }
+  }, [memberToken]);
+
+  useEffect(() => {
+    void fetchMyBookings();
+    if (!memberToken) return;
+    const id = window.setInterval(() => {
+      void fetchMyBookings();
+    }, 20_000);
+    return () => window.clearInterval(id);
+  }, [memberToken, refreshTrigger, fetchMyBookings]);
+
+  const handleLookupBookingStatus = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const refClean = lookupRef.trim().toUpperCase();
+    const contactClean = lookupContact.trim();
+    if (!refClean || !contactClean) {
+      setLookupError('กรุณากรอกรหัสการจอง และเบอร์โทรหรือ LINE ID ที่ใช้จองค่ะ');
+      return;
+    }
+    setLookupBusy(true);
+    setLookupError('');
+    setLookupResult(null);
+    try {
+      const res = await fetch('/api/bookings/lookup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bookingRef: refClean,
+          contactInfo: contactClean,
+        }),
+      });
+      const data = (await res.json()) as { booking?: ClientBookingStatusItem; error?: string };
+      if (!res.ok || !data.booking) {
+        setLookupError(data.error || 'ไม่พบข้อมูลคิวนี้ กรุณาตรวจสอบอีกครั้งค่ะ');
+        return;
+      }
+      setLookupResult(data.booking);
+    } catch {
+      setLookupError('ไม่สามารถตรวจสอบสถานะคิวได้ในขณะนี้ กรุณาลองใหม่อีกครั้งค่ะ');
+    } finally {
+      setLookupBusy(false);
+    }
+  };
+
+  const handleCopyPrivateLink = (refCode: string, link: string) => {
+    void navigator.clipboard?.writeText(link).catch(() => {});
+    setCopiedLinkRef(refCode);
+    window.setTimeout(() => {
+      setCopiedLinkRef((prev) => (prev === refCode ? null : prev));
+    }, 2500);
+  };
+
+  const renderClientBookingCard = (bk: ClientBookingStatusItem) => {
+    const isConfirmed = bk.status === 'confirmed';
+    const isPending = bk.status === 'pending';
+    const isCompleted = bk.status === 'completed';
+
+    return (
+      <div
+        key={bk.bookingRef}
+        className={`rounded-2xl border p-4 ${
+          isConfirmed
+            ? 'border-emerald-300 bg-gradient-to-br from-emerald-50/90 via-white to-[#FFFBEB]'
+            : isPending
+              ? 'border-[#F3D999] bg-[#FFFDF5]'
+              : 'border-[#E5DDF5] bg-white'
+        }`}
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-display text-xs font-bold text-[#4C1D95] tabular-nums">
+                {bk.bookingRef}
+              </span>
+              <span className="text-xs font-bold text-[#1F1947]">{bk.packageTitle}</span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                  isConfirmed
+                    ? 'bg-emerald-600 text-white'
+                    : isPending
+                      ? 'bg-amber-100 text-amber-800'
+                      : isCompleted
+                        ? 'bg-[#EDE9FE] text-[#5B21B6]'
+                        : 'bg-slate-200 text-slate-600'
+                }`}
+              >
+                {isConfirmed
+                  ? 'ยืนยันคิวแล้ว ✓'
+                  : isPending
+                    ? 'รออาจารย์ยืนยันคิว'
+                    : isCompleted
+                      ? 'ดูดวงเสร็จสิ้นแล้ว'
+                      : 'ยกเลิกแล้ว'}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-[#4B4376]">
+              วันนัด: <strong>{formatThaiDateReadable(bk.preferredDate)}</strong> · เวลา{' '}
+              <strong className="text-[#4C1D95]">{bk.preferredSlot}</strong> ({bk.duration})
+            </p>
+          </div>
+          <span className="font-display text-sm font-bold text-[#241442] tabular-nums">
+            {bk.usedFreeQuota ? 'ฟรี (สิทธิ์ VIP)' : `฿${bk.finalPrice.toLocaleString('th-TH')}`}
+          </span>
+        </div>
+
+        {isConfirmed && bk.privateContactLink ? (
+          <div className="mt-3 rounded-xl border border-emerald-300 bg-white p-4 shadow-2xs">
+            <div className="flex items-start gap-2.5">
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-bold text-emerald-800">
+                  อาจารย์ยืนยันคิวนัดของคุณเรียบร้อยแล้วค่ะ
+                </p>
+                <p className="mt-1.5 text-sm font-semibold leading-relaxed text-[#1F1947]">
+                  ช่องทางการติดต่อ กดที่ลิงก์ด้านล่าง แล้วทักท่านอาจารย์นะคะ เพื่อพูดคุยกับท่านอาจารย์ค่ะ👇
+                </p>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <a
+                    href={bk.privateContactLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#06C755] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#05B34C]"
+                  >
+                    <MessageCircle className="h-4 w-4 shrink-0" />
+                    <span>กดทักไลน์ส่วนตัวท่านอาจารย์</span>
+                    <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => handleCopyPrivateLink(bk.bookingRef, bk.privateContactLink!)}
+                    className="inline-flex h-11 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>
+                      {copiedLinkRef === bk.bookingRef ? 'คัดลอกลิงก์แล้ว ✓' : 'คัดลอกลิงก์ไลน์'}
+                    </span>
+                  </button>
+                </div>
+                <p className="mt-2 break-all text-xs font-medium text-[#3948B3]">
+                  {bk.privateContactLink}
+                </p>
+                <p className="mt-1 text-xs font-semibold text-[#554D80]">
+                  ขอบคุณค่ะ 🙏✨ (สามารถทักแจ้งรหัสจอง {bk.bookingRef} ตามวันและเวลานัดได้เลยค่ะ)
+                </p>
+              </div>
+            </div>
+          </div>
+        ) : isPending ? (
+          <p className="mt-2.5 rounded-xl border border-[#F3D999]/70 bg-white/80 px-3 py-2 text-xs text-[#92400E]">
+            เมื่ออาจารย์ตรวจสอบและกด <strong>“ยืนยันคิวแล้ว”</strong> ช่องทางการติดต่อและลิงก์ไลน์ส่วนตัวของท่านอาจารย์จะแสดงขึ้นที่นี่อัตโนมัติค่ะ
+          </p>
+        ) : null}
+      </div>
+    );
+  };
 
   const todayDateKey = availability?.todayDateKey || initialDate.todayKey;
 
@@ -378,8 +571,9 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
       setSlipImageDataUrl('');
       setUsePoints(false);
       setUseFreeQuota(false);
-      // Immediately refresh live availability so the booked slot turns into "มีผู้จองแล้ว"
+      // Immediately refresh live availability & member booking status list
       void fetchAvailability(viewYearMonth);
+      void fetchMyBookings();
     } catch {
       setFormError('ไม่สามารถเชื่อมต่อระบบจองคิวได้ กรุณาลองใหม่อีกครั้ง');
     } finally {
@@ -682,6 +876,94 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
           </div>
         )}
 
+        {/* Automatic Booking Status & Private LINE Contact Card */}
+        <div className="mt-7 rounded-2xl border border-[#C7B6EE] bg-gradient-to-br from-[#F7F3FF] via-white to-[#EEF9FB] p-5 shadow-xs sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#4C1D95] text-[#FDE68A] shadow-xs">
+                <MessageCircle className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-[#6D28D9]">
+                  ระบบแจ้งช่องทางติดต่ออัตโนมัติหลังยืนยันคิว
+                </p>
+                <h3 className="mt-0.5 text-base font-bold text-[#1F1947] sm:text-lg">
+                  สถานะคิวดูดวงส่วนตัว &amp; ลิงก์ทักไลน์ส่วนตัวอาจารย์
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#554D80]">
+                  เมื่ออาจารย์ยืนยันคิวของคุณแล้ว ระบบจะแสดงข้อความและปุ่มกดทักไลน์ส่วนตัวอาจารย์ขึ้นที่นี่โดยอัตโนมัติ (เฉพาะเจ้าของคิวที่ยืนยันแล้วเท่านั้น)
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {memberToken && (
+                <button
+                  type="button"
+                  onClick={() => void fetchMyBookings()}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#D4CCF2] bg-white px-3 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC]"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${loadingMyBookings ? 'animate-spin' : ''}`} />
+                  <span>อัปเดตสถานะคิว</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setLookupOpen((prev) => !prev);
+                  setLookupError('');
+                }}
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#4C1D95] px-3.5 text-xs font-bold text-white hover:bg-[#3B1578]"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span>{lookupOpen ? 'ซ่อนช่องเช็กด้วยรหัสจอง' : 'เช็กคิวด้วยรหัสการจอง'}</span>
+              </button>
+            </div>
+          </div>
+
+          {myBookings.length > 0 && (
+            <div className="mt-4 space-y-3">
+              <p className="text-xs font-bold text-[#382F70]">รายการคิวนัดหมายของคุณ:</p>
+              {myBookings.map(renderClientBookingCard)}
+            </div>
+          )}
+
+          {lookupOpen && (
+            <div className="mt-4 rounded-xl border border-[#DDD2F4] bg-white p-4">
+              <form onSubmit={handleLookupBookingStatus} className="grid gap-2.5 sm:grid-cols-3">
+                <input
+                  type="text"
+                  value={lookupRef}
+                  onChange={(e) => setLookupRef(e.target.value)}
+                  placeholder="รหัสการจอง เช่น JDT-BK-123456"
+                  className="h-11 rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-xs text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={lookupContact}
+                  onChange={(e) => setLookupContact(e.target.value)}
+                  placeholder="เบอร์โทร หรือ LINE ID ที่ใช้จอง"
+                  className="h-11 rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-xs text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={lookupBusy}
+                  className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl bg-[#4C1D95] px-4 text-xs font-bold text-white hover:bg-[#3B1578] disabled:opacity-50"
+                >
+                  <Search className="h-4 w-4" />
+                  <span>{lookupBusy ? 'กำลังตรวจสอบ...' : 'ตรวจสอบสถานะคิว'}</span>
+                </button>
+              </form>
+
+              {lookupError && (
+                <p className="mt-2.5 text-xs font-semibold text-rose-700">{lookupError}</p>
+              )}
+
+              {lookupResult && <div className="mt-3">{renderClientBookingCard(lookupResult)}</div>}
+            </div>
+          )}
+        </div>
+
         {/* Live Availability Preview Calendar right on the section */}
         <div className="mt-7">{renderLiveCalendarAndSlots(false)}</div>
 
@@ -869,8 +1151,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   </>
                 ) : (
                   <p className="mt-3 text-xs leading-relaxed text-[#59487A]">
-                    ระบบบันทึกการใช้สิทธิ์ดูดวงส่วนตัวฟรีของคุณเรียบร้อยแล้วค่ะ สามารถทักยืนยันเวลานัดเพิ่มเติมได้ที่ไลน์แอด{' '}
-                    <strong className="text-[#4C1D95]">@jitdermtae</strong>
+                    ระบบบันทึกการใช้สิทธิ์ดูดวงส่วนตัวฟรีของคุณเรียบร้อยแล้วค่ะ เมื่ออาจารย์กด <strong>“ยืนยันคิวแล้ว”</strong> ช่องทางและลิงก์ไลน์ส่วนตัวสำหรับทักท่านอาจารย์จะแสดงขึ้นอัตโนมัติในกล่องสถานะคิวหน้าดูดวงส่วนตัวค่ะ
                   </p>
                 )}
                 <button

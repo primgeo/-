@@ -76,15 +76,19 @@ export function buildMindProgrammingSpeechScript(
   ].join(' ... ');
 }
 
-export async function requestMindProgrammingTtsBlobUrl(text: string): Promise<string> {
+export async function requestMindProgrammingTtsBlobUrl(
+  text: string,
+  mode: 'default' | 'chant' = 'default',
+): Promise<string> {
   const normalized = text.replace(/\s+/g, ' ').trim();
-  const cached = audioUrlCache.get(normalized);
+  const cacheKey = `${mode}:${normalized}`;
+  const cached = audioUrlCache.get(cacheKey);
   if (cached) return cached;
 
   const res = await fetch('/api/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: normalized }),
+    body: JSON.stringify({ text: normalized, mode }),
   });
 
   if (!res.ok) {
@@ -103,7 +107,7 @@ export async function requestMindProgrammingTtsBlobUrl(text: string): Promise<st
   }
 
   const objectUrl = URL.createObjectURL(blob);
-  audioUrlCache.set(normalized, objectUrl);
+  audioUrlCache.set(cacheKey, objectUrl);
   return objectUrl;
 }
 

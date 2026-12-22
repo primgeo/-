@@ -53,15 +53,7 @@ import { AdminAnnouncementsTab } from './AdminAnnouncementsTab';
 import { AdminBookingScheduleTab } from './AdminBookingScheduleTab';
 import { AdminMindProgrammingTab } from './AdminMindProgrammingTab';
 
-interface AdminBackofficeModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onOpenSiteEditor: () => void;
-  onAdminSessionChange?: (isAuthenticated: boolean) => void;
-  onOpenKnowledgeGuide?: () => void;
-}
-
-type AdminTab =
+export type AdminTab =
   | 'overview'
   | 'mind-programming'
   | 'schedule'
@@ -73,6 +65,17 @@ type AdminTab =
   | 'accounting'
   | 'tools';
 type ToolsSubTab = 'ebook-links' | 'bookings' | 'site-editor';
+
+interface AdminBackofficeModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onOpenSiteEditor: () => void;
+  onAdminSessionChange?: (isAuthenticated: boolean) => void;
+  onOpenKnowledgeGuide?: () => void;
+  initialTab?: AdminTab;
+  initialScheduleSubView?: 'schedule' | 'bookings';
+  onPendingDataChanged?: () => void;
+}
 
 const TIER_LABELS: Record<MembershipTier['id'], string> = {
   free: 'สมาชิกฟรี',
@@ -95,6 +98,9 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   onOpenSiteEditor,
   onAdminSessionChange,
   onOpenKnowledgeGuide,
+  initialTab,
+  initialScheduleSubView,
+  onPendingDataChanged,
 }) => {
   // Token kept strictly in React memory (never localStorage or sessionStorage)
   const [adminToken, setAdminToken] = useState<string | null>(null);
@@ -109,7 +115,11 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const [authBusy, setAuthBusy] = useState(false);
 
   // Back-office data
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialTab ?? 'overview');
+  const [scheduleSubViewTarget, setScheduleSubViewTarget] = useState<'schedule' | 'bookings' | undefined>(
+    initialScheduleSubView,
+  );
+  const [scheduleSubViewSeq, setScheduleSubViewSeq] = useState(0);
   const [toolsSubTab, setToolsSubTab] = useState<ToolsSubTab>('ebook-links');
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
   const [orders, setOrders] = useState<EbookOrderRecord[]>([]);
@@ -170,6 +180,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
   const [loadingData, setLoadingData] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [copiedBookingMsgRef, setCopiedBookingMsgRef] = useState<string | null>(null);
 
   const checkAdminStatus = useCallback(async () => {
     setAuthMode('loading');
@@ -284,12 +295,19 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
 
   useEffect(() => {
     if (!isOpen) return;
+    if (initialTab) {
+      setActiveTab(initialTab);
+    }
+    if (initialScheduleSubView) {
+      setScheduleSubViewTarget(initialScheduleSubView);
+      setScheduleSubViewSeq((s) => s + 1);
+    }
     if (adminToken) {
       loadBackofficeData(adminToken);
     } else {
       checkAdminStatus();
     }
-  }, [isOpen, adminToken, checkAdminStatus, loadBackofficeData]);
+  }, [isOpen, adminToken, initialTab, initialScheduleSubView, checkAdminStatus, loadBackofficeData]);
 
   // Live 30-second background polling while Backoffice is open so new slips, Ebook orders, and bookings alert automatically
   useEffect(() => {
@@ -460,6 +478,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
         return;
       }
       syncDraftsFromStats(data.stats);
+      onPendingDataChanged?.();
       if (status === 'approved') {
         setStatusMsg(
           `อนุมัติรายการ ${paymentCode} เรียบร้อยแล้ว — เปิดสิทธิ์สมาชิก ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท และเพิ่มโบนัสแต้มให้อัตโนมัติทันที`,
@@ -498,6 +517,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
       setOrders((prev) => prev.map((o) => (o.orderCode === orderCode ? data.order! : o)));
       // Refresh dashboard stats so accounting ledger & referral 10% update immediately
       await loadBackofficeData(adminToken);
+      onPendingDataChanged?.();
       if (status === 'approved') {
         setStatusMsg(`อนุมัติคำสั่งซื้อ ${orderCode} และบันทึกลงบัญชีรายรับเรียบร้อยแล้ว`);
       } else if (status === 'rejected') {
@@ -567,6 +587,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
           : prev,
       );
       setConfirmResetPinMemberId(null);
+      onPendingDataChanged?.();
       setStatusMsg(
         `รีเซ็ตรหัส PIN ของ ${data.member.name} เรียบร้อยแล้ว — สมาชิกสามารถตั้งรหัส PIN 6 หลักใหม่ได้ทันทีเมื่อเข้าสู่ระบบค่ะ`,
       );
@@ -735,7 +756,16 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
       }
       setBookings((prev) => prev.map((b) => (b.bookingRef === bookingRef ? data.booking! : b)));
       await loadBackofficeData(adminToken);
-      setStatusMsg(`อัปเดตสถานะการจอง ${bookingRef} เรียบร้อยแล้ว`);
+      onPendingDataChanged?.();
+      setStatusMsg(
+        status === 'confirmed'
+          ? `✓ ยืนยันคิว ${bookingRef} เรียบร้อยแล้ว! ระบบหยุดแจ้งเตือนกระพริบและส่งลิงก์ไลน์ส่วนตัวให้ลูกค้าทันทีแล้วค่ะ`
+          : status === 'completed'
+            ? `✓ ปิดคิว ${bookingRef} เสร็จสมบูรณ์ และส่งข้อความขอบคุณให้ลูกค้าแล้วค่ะ`
+            : status === 'cancelled'
+              ? `ยกเลิกคิว ${bookingRef} และคืนช่วงเวลาว่างบนปฏิทินแล้วค่ะ`
+              : `อัปเดตสถานะการจอง ${bookingRef} เรียบร้อยแล้ว`,
+      );
     } catch {
       setErrorMsg('ไม่สามารถอัปเดตสถานะการจองได้');
     }
@@ -833,6 +863,7 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
         return;
       }
       setAdminReviews((prev) => prev.map((r) => (r.id === reviewId ? data.review! : r)));
+      onPendingDataChanged?.();
       if (status === 'approved') {
         const bonusNote =
           data.newlyRewardedPoints && data.newlyRewardedPoints > 0
@@ -890,8 +921,22 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
     pinAlertMembers.length +
     eligibleAlertsCount;
 
-  const filteredOrders =
-    orderFilter === 'all' ? orders : orders.filter((o) => o.status === orderFilter);
+  const filteredOrders = (
+    orderFilter === 'all' ? orders : orders.filter((o) => o.status === orderFilter)
+  )
+    .slice()
+    .sort((a, b) => {
+      const rank = (s: OrderStatus) => (s === 'pending' ? 0 : s === 'approved' ? 1 : 2);
+      const diff = rank(a.status) - rank(b.status);
+      return diff !== 0 ? diff : b.createdAt.localeCompare(a.createdAt);
+    });
+  const sortedMembershipPayments = (stats?.membershipPayments ?? [])
+    .slice()
+    .sort((a, b) => {
+      const rank = (s: OrderStatus) => (s === 'pending' ? 0 : s === 'approved' ? 1 : 2);
+      const diff = rank(a.status) - rank(b.status);
+      return diff !== 0 ? diff : b.createdAt.localeCompare(a.createdAt);
+    });
   const filteredMembers =
     !stats
       ? []
@@ -1142,68 +1187,94 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
             </div>
           </div>
 
-          {/* Unified Real-Time Backoffice Notification Center Strip */}
-          {totalLivePendingAlerts > 0 && (
-            <div className="flex flex-wrap items-center gap-2 border-b border-[#E5DDF5] bg-gradient-to-r from-[#FFF8E7] via-[#FDF4FF] to-[#EEF9FA] px-5 py-2.5 text-xs sm:px-6">
-              <span className="inline-flex items-center gap-1.5 font-extrabold text-[#3B1F6B]">
-                <Bell className="h-4 w-4 text-[#D97706]" />
-                <span>ศูนย์แจ้งเตือนหลังบ้าน ({totalLivePendingAlerts} รายการรอจัดการ):</span>
+          {/* Unified Real-Time Backoffice Notification Center Strip — Blinking Red when Pending, Calm Green when All Done */}
+          {totalLivePendingAlerts > 0 ? (
+            <div className="flex flex-wrap items-center gap-2 border-b-2 border-[#FCA5A5] bg-gradient-to-r from-[#FEF2F2] via-[#FFFBEB] to-[#FEF2F2] px-5 py-3 text-xs sm:px-6">
+              <span className="inline-flex items-center gap-2 font-extrabold text-[#991B1B]">
+                <span className="relative flex h-3 w-3 shrink-0">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444]" />
+                  <span className="relative inline-flex h-3 w-3 rounded-full bg-[#DC2626]" />
+                </span>
+                <span>รายการรออาจารย์อนุมัติ ({totalLivePendingAlerts} รายการ · กดแล้วจะหยุดกระพริบ):</span>
               </span>
 
-              {pendingVipCount > 0 && (
+              {pendingBookingsCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab('overview')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#6D28D9] px-2.5 py-1 font-bold text-white hover:bg-[#5B21B6]"
+                  onClick={() => {
+                    setActiveTab('schedule');
+                    setScheduleSubViewTarget('bookings');
+                    setScheduleSubViewSeq((s) => s + 1);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#DC2626] px-3 py-1.5 font-extrabold text-white shadow-sm hover:bg-[#B91C1C] animate-pulse cursor-pointer"
                 >
-                  <span>สมัครสมาชิก ({pendingVipCount})</span>
+                  <Calendar className="h-3.5 w-3.5" />
+                  <span>● กดอนุมัติคิวดูดวง ({pendingBookingsCount})</span>
                 </button>
               )}
               {pendingOrdersCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab('orders')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#0F6E7D] px-2.5 py-1 font-bold text-white hover:bg-[#0B5763]"
+                  onClick={() => {
+                    setOrderFilter('pending');
+                    setActiveTab('orders');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#D97706] px-3 py-1.5 font-extrabold text-white shadow-sm hover:bg-[#B45309] animate-pulse cursor-pointer"
                 >
-                  <span>คำสั่งซื้อ Ebook/ไพ่ ({pendingOrdersCount})</span>
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>● อนุมัติคำสั่งซื้อ ({pendingOrdersCount})</span>
                 </button>
               )}
-              {pendingBookingsCount > 0 && (
+              {pendingVipCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab('schedule')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#B45309] px-2.5 py-1 font-bold text-white hover:bg-[#92400E]"
+                  onClick={() => setActiveTab('overview')}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#6D28D9] px-3 py-1.5 font-extrabold text-white shadow-sm hover:bg-[#5B21B6] animate-pulse cursor-pointer"
                 >
-                  <span>คิวดูดวงใหม่ ({pendingBookingsCount})</span>
+                  <Crown className="h-3.5 w-3.5" />
+                  <span>● อนุมัติสมัครสมาชิก ({pendingVipCount})</span>
                 </button>
               )}
               {pendingReviewsCount > 0 && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab('reviews')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#9D174D] px-2.5 py-1 font-bold text-white hover:bg-[#831843]"
+                  onClick={() => {
+                    setReviewFilter('pending');
+                    setActiveTab('reviews');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#BE185D] px-3 py-1.5 font-extrabold text-white shadow-sm hover:bg-[#9D174D] animate-pulse cursor-pointer"
                 >
-                  <span>รีวิวรออนุมัติ ({pendingReviewsCount})</span>
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  <span>● อนุมัติรีวิว ({pendingReviewsCount})</span>
                 </button>
               )}
               {pinAlertMembers.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('members')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#DC2626] px-2.5 py-1 font-bold text-white hover:bg-[#B91C1C]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#DC2626] px-3 py-1.5 font-extrabold text-white shadow-sm hover:bg-[#B91C1C] animate-pulse cursor-pointer"
                 >
-                  <span>ขอรีเซ็ต PIN ({pinAlertMembers.length})</span>
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span>● ปลดล็อก PIN ({pinAlertMembers.length})</span>
                 </button>
               )}
               {eligibleAlertsCount > 0 && (
                 <button
                   type="button"
                   onClick={() => setActiveTab('referrals')}
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#1E6B3C] px-2.5 py-1 font-bold text-white hover:bg-[#16532E]"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E6B3C] px-3 py-1.5 font-extrabold text-white shadow-sm hover:bg-[#16532E] cursor-pointer"
                 >
+                  <Gift className="h-3.5 w-3.5" />
                   <span>ค่าแนะนำครบ 500 บ. ({eligibleAlertsCount})</span>
                 </button>
               )}
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#A7F3D0] bg-[#ECFDF5] px-5 py-2.5 text-xs text-[#065F46] sm:px-6">
+              <span className="inline-flex items-center gap-2 font-extrabold">
+                <CheckCircle2 className="h-4 w-4 text-[#059669]" />
+                <span>✓ อนุมัติและจัดการรายการค้างครบทั้งหมดแล้วค่ะ (ไม่มีคิวหรือคำสั่งซื้อค้าง)</span>
+              </span>
             </div>
           )}
 
@@ -1286,81 +1357,138 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
             </div>
           )}
 
-          {/* Main Tabs */}
+          {/* Main Tabs with Blinking Red Pending Task Icons */}
           <div className="flex gap-1.5 overflow-x-auto border-b border-[#EAE2F8] bg-[#FAF8FF] px-5 py-2.5 sm:px-6">
             {(
               [
                 {
+                  id: 'schedule',
+                  label:
+                    pendingBookingsCount > 0
+                      ? `อนุมัติคิวดูดวง`
+                      : `คิวดูดวง & เวลา (${bookings.length})`,
+                  icon: Calendar,
+                  pendingCount: pendingBookingsCount,
+                  tracksApproval: true,
+                },
+                {
+                  id: 'orders',
+                  label: 'คำสั่งซื้อ Ebook/ไพ่',
+                  icon: BookOpen,
+                  pendingCount: pendingOrdersCount,
+                  tracksApproval: true,
+                },
+                {
                   id: 'overview',
-                  label: `ภาพรวม & อนุมัติสมาชิก${pendingVipCount > 0 ? ` (ใหม่ ${pendingVipCount})` : ''}`,
+                  label: 'ภาพรวม & อนุมัติสมาชิก',
                   icon: Crown,
+                  pendingCount: pendingVipCount,
+                  tracksApproval: true,
+                },
+                {
+                  id: 'reviews',
+                  label: `รีวิวชุมชน`,
+                  icon: MessageSquare,
+                  pendingCount: pendingReviewsCount,
+                  tracksApproval: true,
+                },
+                {
+                  id: 'members',
+                  label: `สมาชิก & CRM (${stats?.memberCounts.total ?? 0})`,
+                  icon: Users,
+                  pendingCount: pinAlertMembers.length,
+                  tracksApproval: false,
+                },
+                {
+                  id: 'referrals',
+                  label: `ค่าแนะนำ 10%`,
+                  icon: Gift,
+                  pendingCount: eligibleAlertsCount,
+                  tracksApproval: false,
+                },
+                {
+                  id: 'announcements',
+                  label: 'เรื่องเด่น & ข้อความสมาชิก',
+                  icon: Megaphone,
+                  pendingCount: 0,
+                  tracksApproval: false,
                 },
                 {
                   id: 'mind-programming',
                   label: 'วงแสงลมหายใจ (99 ชุด)',
                   icon: Sparkles,
-                },
-                {
-                  id: 'schedule',
-                  label: `ตารางคิว & เปิด-ปิดเวลา (${bookings.filter((b) => b.status === 'pending').length > 0 ? `ใหม่ ${bookings.filter((b) => b.status === 'pending').length}` : bookings.length})`,
-                  icon: Calendar,
-                },
-                {
-                  id: 'orders',
-                  label: `คำสั่งซื้อ Ebook${pendingOrdersCount > 0 ? ` (${pendingOrdersCount})` : ''}`,
-                  icon: BookOpen,
-                },
-                {
-                  id: 'members',
-                  label: `สมาชิก & CRM (${stats?.memberCounts.total ?? 0}${pinAlertMembers.length > 0 ? ` · แจ้งเตือน PIN: ${pinAlertMembers.length}` : ''})`,
-                  icon: Users,
-                },
-                {
-                  id: 'referrals',
-                  label: `ค่าแนะนำ 10%${eligibleAlertsCount > 0 ? ` (ครบ 500 บ.: ${eligibleAlertsCount})` : ''}`,
-                  icon: Gift,
-                },
-                {
-                  id: 'reviews',
-                  label: `รีวิวชุมชน${pendingReviewsCount > 0 ? ` (รออนุมัติ ${pendingReviewsCount})` : ` (${adminReviews.length})`}`,
-                  icon: MessageSquare,
-                },
-                {
-                  id: 'announcements',
-                  label: 'เรื่องเด่น & ประกาศ',
-                  icon: Megaphone,
+                  pendingCount: 0,
+                  tracksApproval: false,
                 },
                 {
                   id: 'accounting',
                   label: 'บัญชีรายรับ-จ่าย & ภาษี',
                   icon: Receipt,
+                  pendingCount: 0,
+                  tracksApproval: false,
                 },
                 {
                   id: 'tools',
-                  label: `ลิงก์ Ebook · คิวดูดวง (${bookings.length}) · แก้ไขเว็บ`,
+                  label: `ลิงก์ Ebook · แก้ไขเว็บ`,
                   icon: SlidersHorizontal,
+                  pendingCount: 0,
+                  tracksApproval: false,
                 },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
+              const hasTask = tab.pendingCount > 0;
               return (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => {
                     setActiveTab(tab.id);
+                    if (tab.id === 'schedule' && pendingBookingsCount > 0) {
+                      setScheduleSubViewTarget('bookings');
+                      setScheduleSubViewSeq((s) => s + 1);
+                    }
                     setStatusMsg('');
                     setErrorMsg('');
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                    isActive
-                      ? 'bg-[#4C1D95] text-white'
-                      : 'border border-[#E5DDF5] bg-white text-[#473866] hover:bg-[#F3EEFC]'
+                  className={`relative inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold whitespace-nowrap shrink-0 transition-all cursor-pointer ${
+                    hasTask
+                      ? isActive
+                        ? 'border-2 border-[#FEF08A] bg-[#DC2626] text-white shadow-sm'
+                        : 'border-2 border-[#DC2626] bg-[#FEF2F2] text-[#991B1B] shadow-xs hover:bg-[#FEE2E2]'
+                      : isActive
+                        ? 'bg-[#4C1D95] text-white shadow-xs'
+                        : 'border border-[#E5DDF5] bg-white text-[#473866] hover:bg-[#F3EEFC]'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+                    {hasTask && (
+                      <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444]" />
+                        <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#DC2626] border border-white" />
+                      </span>
+                    )}
+                    <Icon className={`h-3.5 w-3.5 ${hasTask ? 'animate-pulse' : ''}`} />
+                  </span>
                   <span>{tab.label}</span>
+                  {hasTask ? (
+                    <span
+                      className={`inline-flex min-w-[20px] h-5 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold tabular-nums animate-pulse ${
+                        isActive
+                          ? 'bg-[#FEF08A] text-[#991B1B]'
+                          : 'bg-[#DC2626] text-white'
+                      }`}
+                    >
+                      {tab.pendingCount}
+                    </span>
+                  ) : tab.tracksApproval ? (
+                    <CheckCircle2
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        isActive ? 'text-[#6EE7B7]' : 'text-[#10B981]'
+                      }`}
+                    />
+                  ) : null}
                 </button>
               );
             })}
@@ -1510,10 +1638,16 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                     </div>
                   ) : (
                     <div className="space-y-3">
-                      {stats.membershipPayments.map((pay) => (
+                      {sortedMembershipPayments.map((pay) => (
                         <div
                           key={pay.paymentCode}
-                          className="rounded-2xl border border-[#E5DDF5] bg-[#FAF8FF] p-4 sm:p-5"
+                          className={`rounded-2xl border-2 p-4 sm:p-5 transition-all ${
+                            pay.status === 'pending'
+                              ? 'border-[#DC2626] bg-[#FFF8F6] shadow-sm'
+                              : pay.status === 'approved'
+                                ? 'border-[#10B981] bg-[#ECFDF5]'
+                                : 'border-[#E5DDF5] bg-[#FAF8FF]'
+                          }`}
                         >
                           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EAE2F8] pb-3">
                             <div>
@@ -1525,12 +1659,13 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                                   {pay.tierName}
                                 </span>
                                 {pay.status === 'pending' && (
-                                  <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
-                                    <Clock className="h-3 w-3" /> รอตรวจสอบยอดโอน
+                                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-2.5 py-0.5 text-[11px] font-extrabold text-white animate-pulse">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-[#FEF08A]" />
+                                    <span>รออาจารย์กดอนุมัติ</span>
                                   </span>
                                 )}
                                 {pay.status === 'approved' && (
-                                  <span className="inline-flex items-center gap-1 rounded-md bg-[#E9F9EF] px-2 py-0.5 text-[11px] font-semibold text-[#1E6B3C]">
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-[#059669] px-2.5 py-0.5 text-[11px] font-extrabold text-white">
                                     <CheckCircle2 className="h-3 w-3" />{' '}
                                     {pay.tierId === 'basic'
                                       ? 'อนุมัติแล้ว · ปลดล็อก 11 บท ✓'
@@ -1688,7 +1823,13 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                     {filteredOrders.map((ord) => (
                       <div
                         key={ord.orderCode}
-                        className="rounded-2xl border border-[#E5DDF5] bg-[#FAF8FF] p-5"
+                        className={`rounded-2xl border-2 p-5 transition-all ${
+                          ord.status === 'pending'
+                            ? 'border-[#DC2626] bg-[#FFF8F6] shadow-sm'
+                            : ord.status === 'approved'
+                              ? 'border-[#10B981] bg-[#ECFDF5]'
+                              : 'border-[#E5DDF5] bg-[#FAF8FF]'
+                        }`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EAE2F8] pb-3.5">
                           <div>
@@ -1697,13 +1838,14 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                                 {ord.orderCode}
                               </span>
                               {ord.status === 'pending' && (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
-                                  <Clock className="h-3 w-3" /> รออาจารย์อนุมัติ
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-2.5 py-0.5 text-[11px] font-extrabold text-white animate-pulse">
+                                  <span className="h-1.5 w-1.5 rounded-full bg-[#FEF08A]" />
+                                  <span>รออาจารย์กดอนุมัติ</span>
                                 </span>
                               )}
                               {ord.status === 'approved' && (
-                                <span className="inline-flex items-center gap-1 rounded-md bg-[#E9F9EF] px-2 py-0.5 text-[11px] font-semibold text-[#1E6B3C]">
-                                  <CheckCircle2 className="h-3 w-3" /> อนุมัติแล้ว
+                                <span className="inline-flex items-center gap-1 rounded-full bg-[#059669] px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                                  <CheckCircle2 className="h-3 w-3" /> อนุมัติแล้ว ✓
                                 </span>
                               )}
                               {ord.status === 'rejected' && (
@@ -2660,6 +2802,36 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                               </div>
                             </div>
 
+                            {bk.status === 'confirmed' && bk.privateContactMessage && (
+                              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5">
+                                <p className="text-xs font-semibold text-emerald-800">
+                                  ปลดล็อกลิงก์ไลน์ส่วนตัวในแอปให้ลูกดวงอัตโนมัติแล้ว ✓
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    void navigator.clipboard
+                                      ?.writeText(bk.privateContactMessage!)
+                                      .catch(() => {});
+                                    setCopiedBookingMsgRef(bk.bookingRef);
+                                    window.setTimeout(() => {
+                                      setCopiedBookingMsgRef((prev) =>
+                                        prev === bk.bookingRef ? null : prev,
+                                      );
+                                    }, 2500);
+                                  }}
+                                  className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#06C755] px-3 text-xs font-bold text-white hover:bg-[#05B34C]"
+                                >
+                                  <Link2 className="h-3.5 w-3.5" />
+                                  <span>
+                                    {copiedBookingMsgRef === bk.bookingRef
+                                      ? 'คัดลอกข้อความแล้ว ✓'
+                                      : 'คัดลอกข้อความ + ลิงก์ไลน์ส่วนตัว'}
+                                  </span>
+                                </button>
+                              </div>
+                            )}
+
                             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#EAE2F8] pt-3">
                               <span className="text-xs text-[#645382]">สถานะคิว (ยืนยันแล้วนับเข้าบัญชีรายรับ):</span>
                               {(
@@ -2737,6 +2909,8 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
                 todayDateKey={scheduleTodayKey}
                 bookings={bookings}
                 saving={scheduleSaving}
+                initialSubView={scheduleSubViewTarget}
+                subViewRequestSeq={scheduleSubViewSeq}
                 onSaveSchedule={handleSaveBookingSchedule}
                 onUpdateBookingStatus={handleUpdateBookingStatus}
                 onPreviewSlip={(title, dataUrl) => setPreviewSlip({ title, dataUrl })}

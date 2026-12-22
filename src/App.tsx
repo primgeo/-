@@ -4,8 +4,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Copy, Crown, Link2, Lock, Share2 } from 'lucide-react';
-import { AdminBackofficeModal } from './components/AdminBackofficeModal';
+import { Bell, Check, Copy, Crown, Link2, Lock, Share2 } from 'lucide-react';
+import { AdminBackofficeModal, AdminTab } from './components/AdminBackofficeModal';
 import { AmbientTwinkleStars } from './components/AmbientTwinkleStars';
 import { AppLaunchSplash } from './components/AppLaunchSplash';
 import {
@@ -29,6 +29,7 @@ import { HeroPhilosophy } from './components/HeroPhilosophy';
 import { KnowledgeGuideSection } from './components/KnowledgeGuideSection';
 import { LegalTermsModal } from './components/LegalTermsModal';
 import { LiveUsageStatsStrip, PublicSiteStats } from './components/LiveUsageStatsStrip';
+import { MemberInboxModal, MemberInboxPopupBanner } from './components/MemberInboxModal';
 import { MembershipAndReviewsSection } from './components/MembershipAndReviewsSection';
 import { MindProgrammingSection } from './components/MindProgrammingSection';
 import { Navbar } from './components/Navbar';
@@ -50,6 +51,12 @@ import { SmartGuideOverlay } from './components/SmartGuideOverlay';
 import { SoulAssessmentSection } from './components/SoulAssessmentSection';
 import { SupportChatWidget } from './components/SupportChatWidget';
 import { TeacherProfileSection } from './components/TeacherProfileSection';
+import {
+  EMPTY_TEACHER_PENDING_ALERTS,
+  TeacherBackofficeTargetTab,
+  TeacherOwnerInboxBox,
+  TeacherPendingAlertsData,
+} from './components/TeacherOwnerInboxBox';
 import { ThreeCardSection } from './components/ThreeCardSection';
 import {
   buildReferralShareUrl,
@@ -92,6 +99,7 @@ import {
 import {
   CartItem,
   DataSourceConfig,
+  MemberInboxMessage,
   MemberProfile,
   MembershipTier,
   MissionItem,
@@ -335,6 +343,188 @@ export default function App() {
   const [member, setMember] = useState<MemberProfile | null>(null);
   const [memberToken, setMemberToken] = useState<string | null>(null);
   const memberTokenRef = useRef<string | null>(null);
+
+  // Member Inbox & Auto-Popup Notifications (Confirmed bookings, order approvals, admin messages)
+  const [inboxMessages, setInboxMessages] = useState<MemberInboxMessage[]>([]);
+  const [inboxUnreadCount, setInboxUnreadCount] = useState<number>(0);
+  const [inboxLoading, setInboxLoading] = useState<boolean>(false);
+  const [isInboxOpen, setIsInboxOpen] = useState<boolean>(false);
+  const [dismissedPopupIds, setDismissedPopupIds] = useState<string[]>([]);
+
+  const fetchMemberInbox = useCallback(async () => {
+    const token = memberTokenRef.current;
+    if (!token) {
+      setInboxMessages([]);
+      setInboxUnreadCount(0);
+      return;
+    }
+    setInboxLoading(true);
+    try {
+      const res = await fetch('/api/member/inbox', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        messages?: MemberInboxMessage[];
+        unreadCount?: number;
+      };
+      const list = Array.isArray(data.messages) ? data.messages : [];
+      setInboxMessages(list);
+      setInboxUnreadCount(
+        typeof data.unreadCount === 'number'
+          ? data.unreadCount
+          : list.filter((m) => !m.isRead).length,
+      );
+    } catch {
+      // Ignore transient network errors
+    } finally {
+      setInboxLoading(false);
+    }
+  }, []);
+
+  const handleMarkInboxRead = useCallback(async (messageId: string) => {
+    const token = memberTokenRef.current;
+    if (!token) return;
+    setInboxMessages((prev) =>
+      prev.map((m) => (m.id === messageId ? { ...m, isRead: true } : m)),
+    );
+    setInboxUnreadCount((prev) => Math.max(0, prev - 1));
+    try {
+      const res = await fetch('/api/member/inbox/read', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ messageIds: [messageId] }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { unreadCount?: number };
+        if (typeof data.unreadCount === 'number') {
+          setInboxUnreadCount(data.unreadCount);
+        }
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const handleMarkAllInboxRead = useCallback(async () => {
+    const token = memberTokenRef.current;
+    if (!token) return;
+    setInboxMessages((prev) => prev.map((m) => ({ ...m, isRead: true })));
+    setInboxUnreadCount(0);
+    try {
+      await fetch('/api/member/inbox/read', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ markAll: true }),
+      });
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  // Teacher-Only Live Pending Approvals State (strictly returned only for 0858363555)
+  const [teacherPendingAlerts, setTeacherPendingAlerts] = useState<TeacherPendingAlertsData>(
+    EMPTY_TEACHER_PENDING_ALERTS,
+  );
+  const [adminLaunchTarget, setAdminLaunchTarget] = useState<{
+    tab?: AdminTab;
+    scheduleSubView?: 'schedule' | 'bookings';
+  }>({});
+
+  const openAdminBackofficeAt = useCallback(
+    (tab?: TeacherBackofficeTargetTab, scheduleSubView?: 'schedule' | 'bookings') => {
+      setAdminLaunchTarget({ tab, scheduleSubView });
+      setIsAdminOpen(true);
+    },
+    [],
+  );
+
+  const fetchTeacherPendingAlerts = useCallback(async () => {
+    const token = memberTokenRef.current;
+    if (!token) {
+      setTeacherPendingAlerts(EMPTY_TEACHER_PENDING_ALERTS);
+      return;
+    }
+    try {
+      const res = await fetch('/api/teacher/pending-alerts', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as Partial<TeacherPendingAlertsData>;
+      setTeacherPendingAlerts({
+        isTeacher: Boolean(data.isTeacher),
+        pendingBookingsCount: Number(data.pendingBookingsCount) || 0,
+        pendingOrdersCount: Number(data.pendingOrdersCount) || 0,
+        pendingMembershipsCount: Number(data.pendingMembershipsCount) || 0,
+        pendingReviewsCount: Number(data.pendingReviewsCount) || 0,
+        pinAlertCount: Number(data.pinAlertCount) || 0,
+        totalPendingCount: Number(data.totalPendingCount) || 0,
+        latestPendingBooking: data.latestPendingBooking ?? null,
+        pendingBookings: Array.isArray(data.pendingBookings) ? data.pendingBookings : [],
+        pendingOrders: Array.isArray(data.pendingOrders) ? data.pendingOrders : [],
+        pendingMemberships: Array.isArray(data.pendingMemberships) ? data.pendingMemberships : [],
+        pendingReviews: Array.isArray(data.pendingReviews) ? data.pendingReviews : [],
+        pinAlertMembers: Array.isArray(data.pinAlertMembers) ? data.pinAlertMembers : [],
+      });
+    } catch {
+      // Ignore transient network errors
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!memberToken) {
+      setInboxMessages([]);
+      setInboxUnreadCount(0);
+      setTeacherPendingAlerts(EMPTY_TEACHER_PENDING_ALERTS);
+      return;
+    }
+    void fetchMemberInbox();
+    void fetchTeacherPendingAlerts();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void fetchMemberInbox();
+        void fetchTeacherPendingAlerts();
+      }
+    }, 15_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchMemberInbox();
+        void fetchTeacherPendingAlerts();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [memberToken, fetchMemberInbox, fetchTeacherPendingAlerts]);
+
+  const handleInboxNavigate = useCallback(
+    (target: string) => {
+      if (target === 'open-admin-backoffice') {
+        openAdminBackofficeAt('schedule', 'bookings');
+        return;
+      }
+      scrollToSection(target);
+    },
+    [openAdminBackofficeAt],
+  );
+
+  const activePopupNotification = useMemo(() => {
+    if (isInboxOpen || !memberToken) return null;
+    return (
+      inboxMessages.find(
+        (m) => !m.isRead && (m.highlight || Boolean(m.actionUrl)) && !dismissedPopupIds.includes(m.id),
+      ) ?? null
+    );
+  }, [inboxMessages, dismissedPopupIds, isInboxOpen, memberToken]);
+
   const [pendingPinPrompt, setPendingPinPrompt] = useState<{
     identifier: string;
     stage: 'verify' | 'setup';
@@ -1241,6 +1431,7 @@ export default function App() {
     showToast(
       `ยืนยันคำขอจอง “${pkg.title}” สำหรับคุณ${customerName} (฿${finalPrice.toLocaleString('th-TH')}) แล้ว`,
     );
+    void fetchMemberInbox();
   };
 
   const handleSelectMembership = (tier: MembershipTier) => {
@@ -1499,11 +1690,82 @@ export default function App() {
             showToast(`คัดลอกรหัสแนะนำ ${code} เรียบร้อยแล้วค่ะ ส่งบอกเพื่อนได้เลย`);
           }
         }}
+        inboxUnreadCount={inboxUnreadCount}
+        isTeacherOwner={teacherPendingAlerts.isTeacher}
+        teacherPendingCount={
+          teacherPendingAlerts.isTeacher ? teacherPendingAlerts.totalPendingCount : 0
+        }
+        onOpenInbox={() => {
+          setIsInboxOpen(true);
+          if (memberTokenRef.current) {
+            void fetchMemberInbox();
+          }
+        }}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenAuth={() => setIsAuthOpen(true)}
         onOpenPointsHistory={() => setIsPointsHistoryOpen(true)}
-        onOpenAdminBackoffice={() => setIsAdminOpen(true)}
+        onOpenAdminBackoffice={() => {
+          if (teacherPendingAlerts.pendingBookingsCount > 0) {
+            openAdminBackofficeAt('schedule', 'bookings');
+          } else if (teacherPendingAlerts.pendingOrdersCount > 0) {
+            openAdminBackofficeAt('orders');
+          } else if (teacherPendingAlerts.pendingMembershipsCount > 0) {
+            openAdminBackofficeAt('overview');
+          } else if (teacherPendingAlerts.pendingReviewsCount > 0) {
+            openAdminBackofficeAt('reviews');
+          } else {
+            openAdminBackofficeAt('schedule', 'bookings');
+          }
+        }}
       />
+
+      {/* Teacher-Only Executive Inbox & Pending Approvals Box (Strictly for 0858363555 — Hidden for all other members) */}
+      <TeacherOwnerInboxBox
+        alerts={teacherPendingAlerts}
+        onRefresh={() => {
+          void fetchTeacherPendingAlerts();
+          void fetchMemberInbox();
+        }}
+        onOpenBackofficeTab={openAdminBackofficeAt}
+      />
+
+      {/* Always-Visible Unread Notification Alert Strip (Bookings, Orders, Teacher Messages) */}
+      {memberToken && inboxUnreadCount > 0 && inboxMessages[0] && (
+        <div className="border-b-2 border-[#059669] bg-gradient-to-r from-[#065F46] via-[#0F766E] to-[#0E7490] px-4 py-2.5 text-white shadow-xs sm:px-6">
+          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                setIsInboxOpen(true);
+                void fetchMemberInbox();
+              }}
+              className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FDE047] text-[#1F1947]">
+                <Bell className="h-4 w-4 animate-bounce" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-extrabold text-[#FEF08A]">
+                  แจ้งเตือนใหม่ ({inboxUnreadCount} ข้อความยังไม่อ่าน) · แตะเพื่อเปิดดู
+                </p>
+                <p className="truncate text-xs sm:text-sm font-bold text-white">
+                  {inboxMessages.find((m) => !m.isRead)?.title ?? inboxMessages[0].title}
+                </p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setIsInboxOpen(true);
+                void fetchMemberInbox();
+              }}
+              className="shrink-0 rounded-xl bg-[#FDE047] hover:bg-[#FACC15] px-3.5 py-2 text-xs font-extrabold text-[#1F1947] shadow-xs cursor-pointer"
+            >
+              เปิดอ่านทันที
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Prominent Paid Member Referral Code Showcase Bar (Basic 99 / VIP Monthly 999 / VIP Yearly 6,999) */}
       {hasPaidPerks && !isVipPaused && member?.referralCode && (
@@ -2234,8 +2496,45 @@ export default function App() {
         contactLineLabel={siteConfig.contactLineLabel}
       />
 
+      <MemberInboxPopupBanner
+        message={activePopupNotification}
+        onDismiss={(id) =>
+          setDismissedPopupIds((prev) => (prev.includes(id) ? prev : [...prev, id]))
+        }
+        onOpenInbox={() => {
+          setIsInboxOpen(true);
+          void fetchMemberInbox();
+        }}
+        onMarkRead={(id) => void handleMarkInboxRead(id)}
+        onNavigate={handleInboxNavigate}
+      />
+
+      <MemberInboxModal
+        isOpen={isInboxOpen}
+        onClose={() => setIsInboxOpen(false)}
+        isLoggedIn={Boolean(memberToken)}
+        memberName={member?.name ?? null}
+        messages={inboxMessages}
+        unreadCount={inboxUnreadCount}
+        loading={inboxLoading}
+        onRefresh={() => {
+          void fetchMemberInbox();
+          void fetchTeacherPendingAlerts();
+        }}
+        onMarkRead={(id) => void handleMarkInboxRead(id)}
+        onMarkAllRead={() => void handleMarkAllInboxRead()}
+        onNavigate={handleInboxNavigate}
+        onOpenAuth={() => setIsAuthOpen(true)}
+      />
+
       <AdminBackofficeModal
         isOpen={isAdminOpen}
+        initialTab={adminLaunchTarget.tab}
+        initialScheduleSubView={adminLaunchTarget.scheduleSubView}
+        onPendingDataChanged={() => {
+          void fetchTeacherPendingAlerts();
+          void fetchMemberInbox();
+        }}
         onClose={() => {
           setIsAdminOpen(false);
           setBookingRefreshKey((k) => k + 1);
@@ -2243,6 +2542,8 @@ export default function App() {
           if (mId) {
             void refreshMemberProfile(mId);
           }
+          void fetchMemberInbox();
+          void fetchTeacherPendingAlerts();
           void fetchPublicAndMyReviews(member?.email || undefined);
           fetchAnnouncements();
           fetchPublicStats();

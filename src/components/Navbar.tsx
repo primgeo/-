@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Bell,
   BookOpen,
   Check,
   Coins,
@@ -35,6 +36,10 @@ interface NavbarProps {
   onNavigate: (sectionId: string) => void;
   onShareReferral: () => void;
   onQuickCopyReferralCode?: (code: string) => void;
+  inboxUnreadCount?: number;
+  isTeacherOwner?: boolean;
+  teacherPendingCount?: number;
+  onOpenInbox?: () => void;
   onOpenCart: () => void;
   onOpenAuth: () => void;
   onOpenPointsHistory: () => void;
@@ -102,6 +107,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onNavigate,
   onShareReferral,
   onQuickCopyReferralCode,
+  inboxUnreadCount = 0,
+  isTeacherOwner = false,
+  teacherPendingCount = 0,
+  onOpenInbox,
   onOpenCart,
   onOpenAuth,
   onOpenPointsHistory,
@@ -305,6 +314,69 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="hidden sm:inline">ตะกร้า</span>
               {cartCount > 0 && (
                 <span className="tabular-nums text-[#A83BB6]">({cartCount})</span>
+              )}
+            </button>
+          )}
+
+          {(isTeacherOwner || teacherPendingCount > 0) && (
+            <button
+              type="button"
+              onClick={onOpenAdminBackoffice}
+              aria-label={
+                teacherPendingCount > 0
+                  ? `งานอาจารย์: มีรายการรออนุมัติ ${teacherPendingCount} รายการ แตะเข้าหลังบ้าน`
+                  : 'งานอาจารย์: อนุมัติครบแล้ว แตะเข้าหลังบ้าน'
+              }
+              title={
+                teacherPendingCount > 0
+                  ? 'เฉพาะอาจารย์: มีรายการรออนุมัติจากสมาชิก แตะเข้าหลังบ้านทันที'
+                  : 'เฉพาะอาจารย์: เคลียร์งานอนุมัติครบแล้ว แตะเปิดหลังบ้าน'
+              }
+              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border-2 px-2.5 text-xs font-extrabold shadow-sm transition-transform hover:scale-[1.03] whitespace-nowrap shrink-0 sm:px-3 cursor-pointer ${
+                teacherPendingCount > 0
+                  ? 'border-[#FDE047] bg-[#DC2626] text-white hover:bg-[#B91C1C]'
+                  : 'border-[#F5C542] bg-[#3B1F6B] text-[#FEF08A] hover:bg-[#4C1D95]'
+              }`}
+            >
+              {teacherPendingCount > 0 ? (
+                <>
+                  <span className="h-2 w-2 rounded-full bg-[#FEF08A] animate-ping shrink-0" />
+                  <span>งานอาจารย์</span>
+                  <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#FEF08A] px-1 text-[11px] font-extrabold text-[#991B1B] tabular-nums animate-pulse">
+                    {teacherPendingCount > 99 ? '99+' : teacherPendingCount}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Check className="h-3.5 w-3.5 text-[#6EE7B7] shrink-0" />
+                  <span className="hidden sm:inline">งานอาจารย์</span>
+                </>
+              )}
+            </button>
+          )}
+
+          {onOpenInbox && (
+            <button
+              type="button"
+              onClick={onOpenInbox}
+              aria-label={`เปิดกล่องข้อความและแจ้งเตือน${inboxUnreadCount > 0 ? ` (${inboxUnreadCount} ข้อความใหม่)` : ''}`}
+              title="กล่องข้อความ & แจ้งเตือน (คิวดูดวง · คำสั่งซื้อ · ข้อความจากอาจารย์)"
+              className={`relative inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-all whitespace-nowrap shrink-0 sm:px-3 sm:text-sm cursor-pointer ${
+                inboxUnreadCount > 0
+                  ? 'border-[#059669] bg-[#ECFDF5] text-[#065F46] shadow-xs hover:bg-[#D1FAE5]'
+                  : 'border-[#D8D3F0] bg-[#F7F5FD] text-[#2A225A] hover:border-[#5846B4] hover:bg-[#EFEBFD]'
+              }`}
+            >
+              <Bell
+                className={`h-4 w-4 shrink-0 ${
+                  inboxUnreadCount > 0 ? 'text-[#059669] animate-pulse' : 'text-[#5846B4]'
+                }`}
+              />
+              <span className="hidden md:inline">ข้อความ</span>
+              {inboxUnreadCount > 0 && (
+                <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-extrabold text-white tabular-nums">
+                  {inboxUnreadCount > 9 ? '9+' : inboxUnreadCount}
+                </span>
               )}
             </button>
           )}

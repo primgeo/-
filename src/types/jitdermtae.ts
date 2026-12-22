@@ -125,6 +125,8 @@ export interface MembershipTier {
   id: 'free' | 'basic' | 'vip-monthly' | 'vip-yearly' | 'vip-lifetime';
   name: string;
   priceLabel: string;
+  originalPriceLabel?: string;
+  promoHighlight?: string;
   billingCycle: string;
   description: string;
   features: string[];
@@ -318,6 +320,26 @@ export interface PrivateBookingRecord {
   usedFreeQuota?: boolean;
   status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
   createdAt: string;
+  /** Server-populated strictly for admin or confirmed booking owners */
+  privateContactLink?: string;
+  privateContactMessage?: string;
+}
+
+export interface ClientBookingStatusItem {
+  bookingRef: string;
+  packageId: string;
+  packageTitle: string;
+  duration: string;
+  customerName: string;
+  preferredDate: string;
+  preferredSlot: string;
+  finalPrice: number;
+  usedFreeQuota?: boolean;
+  status: 'pending' | 'confirmed' | 'completed' | 'cancelled';
+  createdAt: string;
+  /** Strictly unlocked by server ONLY when status === 'confirmed' */
+  privateContactLink?: string;
+  privateContactMessage?: string;
 }
 
 export interface DayScheduleOverride {
@@ -612,5 +634,25 @@ export interface TeacherAnnouncement {
   updatedAt: string;
 }
 
+export type MemberInboxCategory = 'booking' | 'order' | 'membership' | 'usage' | 'general';
 
-
+export interface MemberInboxMessage {
+  id: string;
+  category: MemberInboxCategory;
+  title: string;
+  body: string;
+  refCode?: string;
+  senderName: string;
+  isBroadcast?: boolean;
+  highlight?: boolean;
+  /** Validated https:// link (e.g., confirmed teacher private LINE link) */
+  actionUrl?: string;
+  actionLabel?: string;
+  /** Optional internal section target (e.g., 'private-reading', 'ebooks') */
+  navTarget?: string;
+  navLabel?: string;
+  /** Optional text convenient to copy (e.g., confirmed booking LINE message) */
+  copyText?: string;
+  isRead: boolean;
+  createdAt: string;
+}

@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { AnnouncementCategory, TeacherAnnouncement } from '../types/jitdermtae';
+import { AdminMemberMessagesPanel } from './AdminMemberMessagesPanel';
 
 interface AdminAnnouncementsTabProps {
   adminToken: string;
@@ -265,8 +266,11 @@ export const AdminAnnouncementsTab: React.FC<AdminAnnouncementsTabProps> = ({
     CATEGORY_OPTIONS.find((o) => o.value === cat)?.label ?? cat;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6">
+      {/* Direct & Broadcast Member Inbox Notifications */}
+      <AdminMemberMessagesPanel adminToken={adminToken} onSessionExpired={onSessionExpired} />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E6DDF7]">
         <div>
           <h3 className="flex items-center gap-2 text-base font-bold text-[#241442]">
             <Megaphone className="h-4 w-4 text-[#5B21B6]" />

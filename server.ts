@@ -3,6 +3,7 @@ import { GoogleGenAI } from '@google/genai';
 import crypto from 'crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -15,10 +16,14 @@ const IS_PROD = process.env.NODE_ENV === 'production';
 // Persistent server-side store confined strictly inside /data
 const DATA_DIR = path.resolve(__dirname, 'data');
 const STORE_FILE = path.resolve(DATA_DIR, 'jitdermtae-store.json');
-const SHARE_CARDS_DIR = path.resolve(DATA_DIR, 'share-cards');
-const TTS_CACHE_DIR = path.resolve(DATA_DIR, 'tts-cache');
+// Transient generated caches kept outside the project workspace so share/build bundles stay small
+const SHARE_CARDS_DIR = path.resolve(os.tmpdir(), 'jitdermtae-share-cards');
+const TTS_CACHE_DIR = path.resolve(os.tmpdir(), 'jitdermtae-tts-cache');
 const TEACHER_YEARLY_PHONE = '0858363555';
+const TEACHER_TEST_PHONE = '0642644446';
 const TEACHER_REFERRAL_CODE = 'JDT0001';
+const TEACHER_PRIVATE_LINE_URL =
+  (process.env.TEACHER_PRIVATE_LINE_URL || '').trim() || 'https://line.me/ti/p/3PKg0A5czv';
 const PAYER_FULL_NAME = 'วนีย์ณัท เจริญพันธ์';
 const PAYER_TAX_ID_ADMIN_ONLY = '3101700230330';
 const PAYER_ENTITY_TYPE = 'individual' as const;
@@ -138,10 +143,10 @@ const SUPPORT_CHAT_SYSTEM_INSTRUCTION = `คุณคือ "ผู้ช่ว�
 
   [โซนที่ 3: สมาชิก กติกา & แต้มสะสม]
   • ระดับสมาชิกทั้ง 4 ระดับ (ส่วนลด 10% + ค่าแนะนำ 10% + แต้มภารกิจ x2 เท่ากันทุกแผนที่ชำระเงิน):
-    1) สมาชิกฟรี (ล็อกอินด้วยเบอร์โทร · ใช้งานได้ 7 วันหลังลงทะเบียน): รับ 300 แต้ม, พลังมงคลวันนี้ & ปฏิทิน 100 ปี ฟรี 7 วันหลังลงทะเบียน, เซียมซีฟรีวันละ 3 ครั้ง (7 วัน), ไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน · เลือกได้เฉพาะหมวดหลัก), วงแสงลมหายใจฟรี 3 ครั้ง (ภายใน 7 วัน), อ่านคลังความรู้ 2027 บทนำ + บทที่ 1
-    2) สมาชิกพื้นฐาน (99 บาท/เดือน): รับ 1,000 แต้ม, ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, เปิดรหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท + แผน 30 วัน, ปลดล็อกเขย่าเซียมซีไม่จำกัด, ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัด, ไพ่ 1 ใบฟรีวันละ 1 ครั้งทุกวัน (เลือกได้เฉพาะหมวดหลัก คำถามเจาะจงสำหรับ VIP ขึ้นไป), ทดลองไพ่ 3 ใบวันละ 3 ครั้ง (7 วัน) + วงแสงลมหายใจฟรี 7 ครั้ง
-    3) VIP รายเดือน (999 บาท/เดือน): รับ 2,000 แต้ม, สิทธิ์สมาชิกพื้นฐานทั้งหมด, รับฟรี Ebook เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที จองวันเวลาผ่านแอป) ฟรี 1 ครั้ง, ปลดล็อกครบทุกการดูดวงไม่จำกัด (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ พร้อมคำถามเฉพาะเจาะจง), ปลดล็อกวงแสงลมหายใจ 99 ชุดไม่จำกัด + คลังความรู้ครบ 11 บท, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
-    4) VIP รายปี (6,999 บาท/ปี): รับ 5,000 แต้ม, สิทธิ์สมาชิก VIP รายเดือนทั้งหมด, รับฟรี Ebook ครบชุดทั้งเล่ม 1–4 (24 วิธีแก้ปมในใจ), รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (45–60 นาที · รวม 12 ครั้ง/ปี จองวันเวลาผ่านแอป), ปลดล็อกทุกฟีเจอร์ดูดวง (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / ไพ่ 1–3 ใบเจาะจงคำถาม) วงแสงลมหายใจ 99 ชุด และคลังความรู้ 11 บท ตลอดปี, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
+    1) สมาชิกฟรี (ล็อกอินด้วยเบอร์โทร · ใช้งานได้ 7 วันหลังลงทะเบียน): รับ 300 แต้ม, พลังมงคลวันนี้ & ปฏิทิน 100 ปี ฟรี 7 วันหลังลงทะเบียน, เซียมซีฟรีวันละ 3 ครั้ง (7 วัน), ไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน · เลือกได้เฉพาะหมวดหลัก), วงแสงลมหายใจฟรี 3 ครั้ง (ภายใน 7 วัน), ทดลองสวดฟรี 2 บทสวดพื้นฐานประจำวันพร้อมเสียงสวด และอ่านคลังความรู้ 2027 บทนำ + บทที่ 1
+    2) สมาชิกพื้นฐาน (โปรเปิดตัวแอป 3 เดือนแรกเพียง 99 บาท/เดือน จากราคาปกติ 199 บาท/เดือน · ครบ 3 เดือนปรับเป็น 199 บาท/เดือน): รับ 1,000 แต้ม, ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, เปิดรหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, ปลดล็อกคลังบทสวดมนต์เสริมดวงครบทั้ง 7 ด้าน 14 บทสำคัญ (สวดประจำวัน การงาน การเงิน-โชคลาภ ความรัก สุขภาพ ปกป้องคุ้มครอง การเดินทาง) พร้อมคำอธิบายเสริมด้านไหนและปุ่มเปิด–ปิดเสียงสวดมนต์ฟรี, ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท + แผน 30 วัน, ปลดล็อกเขย่าเซียมซีไม่จำกัด, ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัด, ไพ่ 1 ใบฟรีวันละ 1 ครั้งทุกวัน (เลือกได้เฉพาะหมวดหลัก คำถามเจาะจงสำหรับ VIP ขึ้นไป), ทดลองไพ่ 3 ใบวันละ 3 ครั้ง (7 วัน) + วงแสงลมหายใจฟรี 7 ครั้ง
+    3) VIP รายเดือน (999 บาท/เดือน): รับ 2,000 แต้ม, สิทธิ์สมาชิกพื้นฐานทั้งหมด, รับฟรี Ebook เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที จองวันเวลาผ่านแอป) ฟรี 1 ครั้ง, ปลดล็อกครบทุกการดูดวงไม่จำกัด (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ พร้อมคำถามเฉพาะเจาะจง), ปลดล็อกวงแสงลมหายใจ 99 ชุดไม่จำกัด + คลังบทสวดมนต์ 7 ด้าน 14 บท + คลังความรู้ครบ 11 บท, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
+    4) VIP รายปี (6,999 บาท/ปี): รับ 5,000 แต้ม, สิทธิ์สมาชิก VIP รายเดือนทั้งหมด, รับฟรี Ebook ครบชุดทั้งเล่ม 1–4 (24 วิธีแก้ปมในใจ), รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (45–60 นาที · รวม 12 ครั้ง/ปี จองวันเวลาผ่านแอป), ปลดล็อกทุกฟีเจอร์ดูดวง (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / ไพ่ 1–3 ใบเจาะจงคำถาม) วงแสงลมหายใจ 99 ชุด คลังบทสวดมนต์ 7 ด้าน 14 บท และคลังความรู้ 11 บท ตลอดปี, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
   • กติกาค่าแนะนำ 10% & ภาษี:
     - ระบบแนะนำเพื่อนเป็นแบบชั้นเดียว (1 ชั้น) ตัดยอดทุกสิ้นเดือน โอนจ่ายทุกวันที่ 10 ของเดือนถัดไป เมื่อยอดสะสมครบ 500 บาท (ยอดไม่ครบ 500 บ. ทบไปรอบถัดไปอัตโนมัติ)
     - จ่ายในนามบุคคลธรรมดา (วนีย์ณัท เจริญพันธ์) โอนจ่ายเต็มจำนวน 100% ไม่มีการหักภาษี ณ ที่จ่าย ผู้รับค่าแนะนำมีหน้าที่นำรายได้ไปยื่นภาษีประจำปี (ภ.ง.ด.90) ด้วยตนเองตามกฎหมาย
@@ -154,7 +159,7 @@ const SUPPORT_CHAT_SYSTEM_INSTRUCTION = `คุณคือ "ผู้ช่ว�
     - สิทธิ์สมาชิกแอปและ Ebook เป็นสินค้าดิจิทัล เมื่ออนุมัติเปิดใช้งานแล้วไม่สามารถขอคืนเงินได้ สำหรับคิวดูดวงส่วนตัวสามารถแจ้งเลื่อนคิวล่วงหน้าอย่างน้อย 24 ชั่วโมงผ่านไลน์แอด @jitdermtae ค่ะ
 
   [โซนที่ 4: คลังความรู้ & ร้านค้า]
-  1) คลังความรู้ "หาเงินกับแพลตฟอร์มสมัยใหม่ 2027" ครบ 11 บท + ตาราง 9 รูปแบบ + แผน 30 วัน (ฟรีอ่านบทนำ+บทที่ 1, สมาชิก 99+ อ่านครบทั้ง 11 บท)
+  1) คลังบทสวดมนต์เสริมดวง 7 ด้านสำคัญ (14 บทสวดที่นิยมและทุกคนควรสวดประจำ: สวดประจำวัน การงาน การเงิน-โชคลาภ ความรัก สุขภาพ ปกป้องคุ้มครอง การเดินทาง) พร้อมคำอธิบายเสริมด้านไหนอย่างไรและปุ่มเปิด–ปิดเสียงสวดมนต์ฟรี (ฟรีทดลอง 2 บทพื้นฐานประจำวัน · สมาชิกพื้นฐาน 99+ และ VIP ปลดล็อกครบ 14 บท) + คู่มือ "หาเงินกับแพลตฟอร์มสมัยใหม่ 2027" ครบ 11 บท + ตาราง 9 รูปแบบ + แผน 30 วัน (ฟรีอ่านบทนำ+บทที่ 1, สมาชิก 99+ อ่านครบทั้ง 11 บท)
   2) Ebook 24 วิธีแก้ปมปัญหาในใจ: เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, เล่ม 2 เปลี่ยนมุมมอง…ปลดล็อกความคิด, เล่ม 3 โอบกอดทุกความรู้สึก…ด้วยความเมตตา, เล่ม 4 ก้าวไปข้างหน้า…สร้างชีวิตที่ปรารถนา — ราคาเล่มละ 290 บาท (ปกติ 390 บาท) หรือชุดรวมครบ 4 เล่ม 890 บาท (ปกติ 1,160 บาท)
   3) ร้านค้าชุดไพ่ + เรียนส่วนตัว:
      - ชุดไพ่ยิปซี 78 ใบ + Ebook 4 เล่ม + สอนส่วนตัวทาง LINE Call (3–4 ครั้ง ครั้งละ 2–3 ชม.) จัดส่งฟรี: 15,000 บาท
@@ -509,6 +514,29 @@ const SEED_ANNOUNCEMENTS: StoredAnnouncement[] = [
   },
 ];
 
+interface StoredMemberMessage {
+  id: string;
+  /** 'ALL' for broadcast to all members, or specific memberId */
+  targetMemberId?: string;
+  targetEmail?: string;
+  targetContact?: string;
+  targetMemberName?: string;
+  category: 'booking' | 'order' | 'membership' | 'usage' | 'general';
+  title: string;
+  body: string;
+  refCode?: string;
+  senderName: string;
+  highlight?: boolean;
+  actionUrl?: string;
+  actionLabel?: string;
+  navTarget?: string;
+  navLabel?: string;
+  copyText?: string;
+  isAdminCustom?: boolean;
+  readByMemberIds: string[];
+  createdAt: string;
+}
+
 interface ServerStoreData {
   adminAuthHash?: {
     salt: string;
@@ -531,6 +559,7 @@ interface ServerStoreData {
   tierWelcomeRewards: StoredTierWelcomeReward[];
   reviews: StoredReview[];
   announcements: StoredAnnouncement[];
+  memberMessages: StoredMemberMessage[];
 }
 
 const LEGACY_DEFAULT_BOOKING_SLOTS: string[] = [
@@ -1050,6 +1079,44 @@ function ensureTeacherYearlyMember(store: ServerStoreData): boolean {
     store.lastReferralSeq = 1;
     changed = true;
   }
+
+  // Temporary teacher test account (0642644446) for testing booking + backoffice flow
+  const testNorm = normalizeContactIdentifier(TEACHER_TEST_PHONE);
+  const existingTest = store.members.find(
+    (m) => normalizeContactIdentifier(m.contactChannel) === testNorm,
+  );
+  const testNote = 'บัญชีทดสอบชั่วคราวของอาจารย์ (0642644446) — พร้อมนำออกเมื่อทดสอบเสร็จ';
+  if (existingTest) {
+    if (existingTest.tierId !== 'vip-yearly') {
+      existingTest.tierId = 'vip-yearly';
+      changed = true;
+    }
+    if (!existingTest.name || existingTest.name === TEACHER_TEST_PHONE) {
+      existingTest.name = 'อาจารย์ (บัญชีทดสอบ)';
+      changed = true;
+    }
+    if (existingTest.notes !== testNote) {
+      existingTest.notes = testNote;
+      changed = true;
+    }
+  } else {
+    store.members.push({
+      memberId: 'MEM-TEACHER-TEST-0642644446',
+      name: 'อาจารย์ (บัญชีทดสอบ)',
+      email: '',
+      contactChannel: TEACHER_TEST_PHONE,
+      tierId: 'vip-yearly',
+      registeredAt: new Date().toISOString(),
+      referralCode: null,
+      referredByCode: null,
+      payoutBankName: '',
+      payoutAccountName: '',
+      payoutAccountNumber: '',
+      notes: testNote,
+    });
+    changed = true;
+  }
+
   return changed;
 }
 
@@ -1077,6 +1144,7 @@ function loadStore(): ServerStoreData {
         tierWelcomeRewards: [],
         reviews: [...SEED_REVIEWS],
         announcements: [...SEED_ANNOUNCEMENTS],
+        memberMessages: [],
       };
       ensureTeacherYearlyMember(initial);
       fs.writeFileSync(STORE_FILE, JSON.stringify(initial, null, 2), 'utf8');
@@ -1116,6 +1184,7 @@ function loadStore(): ServerStoreData {
       announcements: Array.isArray(parsed.announcements)
         ? parsed.announcements
         : [...SEED_ANNOUNCEMENTS],
+      memberMessages: Array.isArray(parsed.memberMessages) ? parsed.memberMessages : [],
     };
     const needsSeedAnnouncementsSave = !Array.isArray(parsed.announcements);
     if (ensureTeacherYearlyMember(store) || needsSeedAnnouncementsSave) {
@@ -1140,6 +1209,7 @@ function loadStore(): ServerStoreData {
       tierWelcomeRewards: [],
       reviews: [...SEED_REVIEWS],
       announcements: [...SEED_ANNOUNCEMENTS],
+      memberMessages: [],
     };
     ensureTeacherYearlyMember(fallback);
     return fallback;
@@ -1771,8 +1841,11 @@ function computeVipRetentionStatus(member: StoredMember, store: ServerStoreData)
   const normalizedMemberEmail = (member.email || '').trim().toLowerCase();
   const normalizedMemberContact = normalizeContactIdentifier(member.contactChannel);
 
-  // Teacher's official yearly account (0858363555 / JDT0001) stays active continuously
-  if (normalizedMemberContact === normalizeContactIdentifier(TEACHER_YEARLY_PHONE)) {
+  // Teacher's official yearly account (0858363555 / JDT0001) & temporary test account (0642644446) stay active continuously
+  if (
+    normalizedMemberContact === normalizeContactIdentifier(TEACHER_YEARLY_PHONE) ||
+    normalizedMemberContact === normalizeContactIdentifier(TEACHER_TEST_PHONE)
+  ) {
     return {
       effectiveTierId: 'vip-yearly',
       lastVipPaidAt: member.registeredAt || new Date().toISOString(),
@@ -2945,6 +3018,31 @@ async function startServer() {
     };
 
     store.membershipPayments.unshift(record);
+    if (!Array.isArray(store.memberMessages)) store.memberMessages = [];
+    const teacherAccMem = store.members.find(
+      (m) =>
+        m.memberId === 'MEM-TEACHER-0858363555' ||
+        normalizeContactIdentifier(m.contactChannel) ===
+          normalizeContactIdentifier(TEACHER_YEARLY_PHONE),
+    );
+    if (teacherAccMem) {
+      store.memberMessages.unshift({
+        id: `MSG-T-MEM-${crypto.randomInt(100000, 999999)}`,
+        targetMemberId: teacherAccMem.memberId,
+        targetContact: teacherAccMem.contactChannel,
+        targetMemberName: teacherAccMem.name,
+        category: 'membership',
+        title: `🔴 มีคำขอสมัครสมาชิกรออนุมัติ (${record.memberName} · ${record.tierName})`,
+        body: `รหัส: ${record.paymentCode}\nผู้สมัคร: ${record.memberName} (${record.memberContact})\nแพ็กเกจ: ${record.tierName} · ยอด ฿${record.amount.toLocaleString('th-TH')}\nแตะปุ่มด้านล่างเพื่อเข้าหลังบ้านตรวจสอบสลิปและอนุมัติค่ะ`,
+        refCode: record.paymentCode,
+        senderName: 'ระบบแจ้งเตือนหลังบ้านอาจารย์',
+        highlight: true,
+        navTarget: 'open-admin-backoffice',
+        navLabel: 'เข้าหลังบ้านอนุมัติสมาชิก',
+        readByMemberIds: [],
+        createdAt: record.createdAt,
+      });
+    }
     saveStore(store);
 
     res.status(201).json({
@@ -3118,6 +3216,31 @@ async function startServer() {
     };
 
     store.orders.unshift(newOrder);
+    if (!Array.isArray(store.memberMessages)) store.memberMessages = [];
+    const teacherAccOrd = store.members.find(
+      (m) =>
+        m.memberId === 'MEM-TEACHER-0858363555' ||
+        normalizeContactIdentifier(m.contactChannel) ===
+          normalizeContactIdentifier(TEACHER_YEARLY_PHONE),
+    );
+    if (teacherAccOrd) {
+      store.memberMessages.unshift({
+        id: `MSG-T-ORD-${crypto.randomInt(100000, 999999)}`,
+        targetMemberId: teacherAccOrd.memberId,
+        targetContact: teacherAccOrd.contactChannel,
+        targetMemberName: teacherAccOrd.name,
+        category: 'order',
+        title: `🔴 มีคำสั่งซื้อใหม่รอตรวจสลิป (${newOrder.orderCode} · ฿${newOrder.finalTotal.toLocaleString('th-TH')})`,
+        body: `ผู้สั่งซื้อ: ${newOrder.customerName} (${newOrder.customerContact})\nยอดชำระ: ฿${newOrder.finalTotal.toLocaleString('th-TH')}\nแตะปุ่มด้านล่างเพื่อเข้าหลังบ้านตรวจสลิปและอนุมัติค่ะ`,
+        refCode: newOrder.orderCode,
+        senderName: 'ระบบแจ้งเตือนหลังบ้านอาจารย์',
+        highlight: true,
+        navTarget: 'open-admin-backoffice',
+        navLabel: 'เข้าหลังบ้านตรวจคำสั่งซื้อ',
+        readByMemberIds: [],
+        createdAt: newOrder.createdAt,
+      });
+    }
     saveStore(store);
 
     res.status(201).json({
@@ -3361,6 +3484,50 @@ async function startServer() {
     };
 
     store.bookings.unshift(record);
+    if (!Array.isArray(store.memberMessages)) store.memberMessages = [];
+    store.memberMessages.unshift({
+      id: `MSG-${crypto.randomInt(100000, 999999)}`,
+      targetMemberId: record.memberId,
+      targetEmail: record.memberEmail,
+      targetContact: record.customerContact,
+      targetMemberName: record.customerName,
+      category: 'booking',
+      title: `ได้รับคำขอจองคิวดูดวงแล้ว (${record.bookingRef})`,
+      body: `แพ็กเกจ: ${record.packageTitle}\nวันนัด: ${record.preferredDate} · เวลา ${record.preferredSlot}\nสถานะ: รออาจารย์ตรวจสอบและยืนยันคิว เมื่ออาจารย์กดยืนยันแล้ว ระบบจะส่งลิงก์ไลน์ส่วนตัวอาจารย์เด้งแจ้งเตือนที่นี่ทันทีค่ะ`,
+      refCode: record.bookingRef,
+      senderName: 'ระบบแจ้งเตือน จิตเดิมแท้',
+      navTarget: 'private-reading',
+      navLabel: 'ดูรายละเอียดคิวของฉัน',
+      readByMemberIds: [],
+      createdAt: record.createdAt,
+    });
+
+    // Notify Teacher's own account (0858363555) immediately with a red alert to review & approve
+    const teacherAccBk = store.members.find(
+      (m) =>
+        m.memberId === 'MEM-TEACHER-0858363555' ||
+        normalizeContactIdentifier(m.contactChannel) ===
+          normalizeContactIdentifier(TEACHER_YEARLY_PHONE),
+    );
+    if (teacherAccBk) {
+      store.memberMessages.unshift({
+        id: `MSG-T-BK-${crypto.randomInt(100000, 999999)}`,
+        targetMemberId: teacherAccBk.memberId,
+        targetContact: teacherAccBk.contactChannel,
+        targetMemberName: teacherAccBk.name,
+        category: 'booking',
+        title: `🔴 มีคิวจองดูดวงใหม่รออนุมัติ! (${record.customerName} · ${record.preferredDate} ${record.preferredSlot})`,
+        body: `รหัสจอง: ${record.bookingRef}\nลูกค้า: ${record.customerName} (${record.customerContact})\nแพ็กเกจ: ${record.packageTitle}\nวันนัด: ${record.preferredDate} · เวลา ${record.preferredSlot}\nยอดชำระ: ฿${record.finalPrice.toLocaleString('th-TH')}${record.usedFreeQuota ? ' (ใช้สิทธิ์ VIP ฟรี)' : ''}\n\nแตะปุ่มด้านล่างเพื่อเข้าหลังบ้านกด “ยืนยันคิว” ให้ลูกค้าได้เลยค่ะ`,
+        refCode: record.bookingRef,
+        senderName: 'ระบบแจ้งเตือนหลังบ้านอาจารย์',
+        highlight: true,
+        navTarget: 'open-admin-backoffice',
+        navLabel: 'เข้าหลังบ้านอนุมัติคิวทันที',
+        readByMemberIds: [],
+        createdAt: record.createdAt,
+      });
+    }
+    if (store.memberMessages.length > 400) store.memberMessages = store.memberMessages.slice(0, 400);
     saveStore(store);
 
     res.status(201).json({
@@ -3518,6 +3685,68 @@ async function startServer() {
         }
       }
     }
+
+    const paidMember = store.members.find((m) => m.memberId === payment.memberId);
+    if (!Array.isArray(store.memberMessages)) store.memberMessages = [];
+    if (status === 'approved' && paidMember) {
+      store.memberMessages.unshift({
+        id: `MSG-${crypto.randomInt(100000, 999999)}`,
+        targetMemberId: paidMember.memberId,
+        targetEmail: paidMember.email,
+        targetContact: paidMember.contactChannel,
+        targetMemberName: paidMember.name,
+        category: 'membership',
+        title: `👑 เปิดสิทธิ์สมาชิกเรียบร้อยแล้วค่ะ (${payment.paymentCode})`,
+        body: `อาจารย์อนุมัติการสมัครสมาชิกของคุณแล้วค่ะ คุณสามารถใช้งานสิทธิ์ทั้งหมด คลังบทสวดมนต์ 14 บท คลังความรู้ 11 บท ส่วนลด 10% และรหัสแนะนำเพื่อนได้ทันที${adminNote ? `\n\nหมายเหตุจากอาจารย์: ${adminNote}` : ''}`,
+        refCode: payment.paymentCode,
+        senderName: 'อาจารย์วนีย์ณัท · จิตเดิมแท้',
+        highlight: true,
+        navTarget: 'knowledge-guide',
+        navLabel: 'เปิดใช้งานคลังความรู้และบทสวด',
+        readByMemberIds: [],
+        createdAt: now,
+      });
+    } else if (status === 'rejected' && paidMember) {
+      store.memberMessages.unshift({
+        id: `MSG-${crypto.randomInt(100000, 999999)}`,
+        targetMemberId: paidMember.memberId,
+        targetEmail: paidMember.email,
+        targetContact: paidMember.contactChannel,
+        targetMemberName: paidMember.name,
+        category: 'membership',
+        title: `แจ้งอัปเดตรายการสมัครสมาชิก (${payment.paymentCode})`,
+        body: `รายการสมัครสมาชิกของคุณยังไม่ผ่านการตรวจสอบ${adminNote ? ` · เหตุผล: ${adminNote}` : ''} กรุณาตรวจสอบหลักฐานการโอนหรือติดต่อแอดมินผ่าน LINE @jitdermtae ค่ะ`,
+        refCode: payment.paymentCode,
+        senderName: 'แอดมิน จิตเดิมแท้',
+        navTarget: 'membership',
+        navLabel: 'ดูหน้าสมัครสมาชิก',
+        readByMemberIds: [],
+        createdAt: now,
+      });
+    }
+    if (status !== 'pending') {
+      const teacherAccMem = store.members.find(
+        (m) =>
+          m.memberId === 'MEM-TEACHER-0858363555' ||
+          normalizeContactIdentifier(m.contactChannel) ===
+            normalizeContactIdentifier(TEACHER_YEARLY_PHONE),
+      );
+      if (teacherAccMem) {
+        for (const msg of store.memberMessages) {
+          if (
+            msg.refCode === payment.paymentCode &&
+            msg.targetMemberId === teacherAccMem.memberId &&
+            msg.id.startsWith('MSG-T-MEM-')
+          ) {
+            if (!Array.isArray(msg.readByMemberIds)) msg.readByMemberIds = [];
+            if (!msg.readByMemberIds.includes(teacherAccMem.memberId)) {
+              msg.readByMemberIds.push(teacherAccMem.memberId);
+            }
+          }
+        }
+      }
+    }
+    if (store.memberMessages.length > 400) store.memberMessages = store.memberMessages.slice(0, 400);
 
     saveStore(store);
     res.json({ payment, stats: buildAdminDashboardStats(store) });
@@ -3793,6 +4022,70 @@ async function startServer() {
     } else {
       delete target.approvedAt;
     }
+    const orderBuyer = findMemberByIdentity(store, {
+      email: target.customerEmail || undefined,
+      contactChannel: target.customerContact,
+    });
+    if (!Array.isArray(store.memberMessages)) store.memberMessages = [];
+    if (status === 'approved') {
+      const itemNames = target.items.map((i) => `${i.title} x${i.quantity}`).join(', ');
+      store.memberMessages.unshift({
+        id: `MSG-${crypto.randomInt(100000, 999999)}`,
+        targetMemberId: orderBuyer?.memberId,
+        targetEmail: target.customerEmail || orderBuyer?.email,
+        targetContact: target.customerContact,
+        targetMemberName: target.customerName,
+        category: 'order',
+        title: `🎉 อนุมัติคำสั่งซื้อ ${target.orderCode} เรียบร้อยแล้วค่ะ`,
+        body: `รายการสินค้า: ${itemNames}\nยอดชำระ: ฿${target.finalTotal.toLocaleString('th-TH')}${target.hasEbook ? '\nคุณสามารถเข้าไปเปิดอ่าน/ดาวน์โหลด Ebook ได้ทันทีค่ะ' : '\nอาจารย์กำลังเตรียมจัดส่งสินค้าให้คุณค่ะ'}${adminNote ? `\n\nข้อความจากอาจารย์: ${adminNote}` : ''}`,
+        refCode: target.orderCode,
+        senderName: 'อาจารย์วนีย์ณัท · ร้านค้าจิตเดิมแท้',
+        highlight: true,
+        navTarget: target.hasEbook ? 'ebooks' : 'card-shop',
+        navLabel: target.hasEbook ? 'ไปหน้า Ebook ของฉัน' : 'ดูร้านค้าจิตเดิมแท้',
+        readByMemberIds: [],
+        createdAt: now,
+      });
+    } else if (status === 'rejected') {
+      store.memberMessages.unshift({
+        id: `MSG-${crypto.randomInt(100000, 999999)}`,
+        targetMemberId: orderBuyer?.memberId,
+        targetEmail: target.customerEmail || orderBuyer?.email,
+        targetContact: target.customerContact,
+        targetMemberName: target.customerName,
+        category: 'order',
+        title: `แจ้งอัปเดตคำสั่งซื้อ ${target.orderCode}`,
+        body: `คำสั่งซื้อของคุณยังไม่ผ่านการตรวจสอบ${adminNote ? ` · หมายเหตุ: ${adminNote}` : ''} กรุณาติดต่อแอดมินผ่าน LINE @jitdermtae เพื่อตรวจสอบเพิ่มเติมค่ะ`,
+        refCode: target.orderCode,
+        senderName: 'แอดมิน จิตเดิมแท้',
+        readByMemberIds: [],
+        createdAt: now,
+      });
+    }
+    if (status !== 'pending') {
+      const teacherAccOrd = store.members.find(
+        (m) =>
+          m.memberId === 'MEM-TEACHER-0858363555' ||
+          normalizeContactIdentifier(m.contactChannel) ===
+            normalizeContactIdentifier(TEACHER_YEARLY_PHONE),
+      );
+      if (teacherAccOrd) {
+        for (const msg of store.memberMessages) {
+          if (
+            msg.refCode === target.orderCode &&
+            msg.targetMemberId === teacherAccOrd.memberId &&
+            msg.id.startsWith('MSG-T-ORD-')
+          ) {
+            if (!Array.isArray(msg.readByMemberIds)) msg.readByMemberIds = [];
+            if (!msg.readByMemberIds.includes(teacherAccOrd.memberId)) {
+              msg.readByMemberIds.push(teacherAccOrd.memberId);
+            }
+          }
+        }
+      }
+    }
+    if (store.memberMessages.length > 400) store.memberMessages = store.memberMessages.slice(0, 400);
+
     saveStore(store);
 
     res.json({ order: target });
@@ -3833,9 +4126,136 @@ async function startServer() {
     res.json({ ebookLinks: store.ebookLinks });
   });
 
+  const THAI_MONTH_NAMES_SERVER = [
+    'มกราคม',
+    'กุมภาพันธ์',
+    'มีนาคม',
+    'เมษายน',
+    'พฤษภาคม',
+    'มิถุนายน',
+    'กรกฎาคม',
+    'สิงหาคม',
+    'กันยายน',
+    'ตุลาคม',
+    'พฤศจิกายน',
+    'ธันวาคม',
+  ];
+
+  const formatThaiBookingDateServer = (dateKey: string): string => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return dateKey;
+    const [y, m, d] = dateKey.split('-').map(Number);
+    return `${d} ${THAI_MONTH_NAMES_SERVER[(m || 1) - 1] ?? ''} ${y + 543}`;
+  };
+
+  const buildConfirmedPrivateContactMessage = (bk: StoredBooking): string =>
+    [
+      `ยืนยันคิวดูดวงส่วนตัวเรียบร้อยแล้วค่ะ 🙏✨`,
+      `รหัสการจอง: ${bk.bookingRef}`,
+      `แพ็กเกจ: ${bk.packageTitle} (${bk.duration})`,
+      `วันนัด: ${formatThaiBookingDateServer(bk.preferredDate)} · เวลา ${bk.preferredSlot}`,
+      ``,
+      `ช่องทางการติดต่อ กดที่ลิงก์ด้านล่าง แล้วทักท่านอาจารย์นะคะ เพื่อพูดคุยกับท่านอาจารย์ค่ะ👇`,
+      TEACHER_PRIVATE_LINE_URL,
+      `ขอบคุณค่ะ`,
+    ].join('\n');
+
+  const memberOwnsBooking = (member: StoredMember, bk: StoredBooking): boolean => {
+    if (bk.memberId && bk.memberId === member.memberId) return true;
+    const memberEmailNorm = normalizeEmail(member.email);
+    const bkEmailNorm = normalizeEmail(bk.memberEmail);
+    if (memberEmailNorm && bkEmailNorm && memberEmailNorm === bkEmailNorm) return true;
+    const memberContactNorm = normalizeContactIdentifier(member.contactChannel);
+    const bkContactNorm = normalizeContactIdentifier(bk.customerContact);
+    if (memberContactNorm && bkContactNorm && memberContactNorm === bkContactNorm) return true;
+    return false;
+  };
+
+  const toClientBookingStatusItem = (bk: StoredBooking) => {
+    const isConfirmed = bk.status === 'confirmed';
+    return {
+      bookingRef: bk.bookingRef,
+      packageId: bk.packageId,
+      packageTitle: bk.packageTitle,
+      duration: bk.duration,
+      customerName: bk.customerName,
+      preferredDate: bk.preferredDate,
+      preferredSlot: bk.preferredSlot,
+      finalPrice: bk.finalPrice,
+      usedFreeQuota: bk.usedFreeQuota,
+      status: bk.status,
+      createdAt: bk.createdAt,
+      // Strictly unlock teacher's private LINE link ONLY after teacher confirms the booking
+      ...(isConfirmed
+        ? {
+            privateContactLink: TEACHER_PRIVATE_LINE_URL,
+            privateContactMessage: buildConfirmedPrivateContactMessage(bk),
+          }
+        : {}),
+    };
+  };
+
+  const toAdminBookingRecord = (bk: StoredBooking) => ({
+    ...bk,
+    ...(bk.status === 'confirmed'
+      ? {
+          privateContactLink: TEACHER_PRIVATE_LINE_URL,
+          privateContactMessage: buildConfirmedPrivateContactMessage(bk),
+        }
+      : {}),
+  });
+
+  // Authenticated member: check their own private booking statuses & auto-unlocked private LINE link
+  app.get('/api/bookings/my-bookings', (req, res) => {
+    const store = loadStore();
+    const member = getAuthenticatedMemberFromRequest(req, store);
+    if (!member) {
+      res.status(401).json({ error: 'กรุณาเข้าสู่ระบบสมาชิกก่อนตรวจสอบสถานะคิวของคุณค่ะ' });
+      return;
+    }
+
+    const mine = store.bookings
+      .filter((bk) => memberOwnsBooking(member, bk))
+      .slice(0, 20)
+      .map(toClientBookingStatusItem);
+
+    res.json({ bookings: mine });
+  });
+
+  // Guest / Quick Lookup: verify exact bookingRef + matching contact info to check status & unlock confirmed private LINE link
+  app.post('/api/bookings/lookup', (req, res) => {
+    const bookingRef = cleanText(req.body?.bookingRef, 40).toUpperCase();
+    const contactInput = cleanText(req.body?.contactInfo, 120);
+    if (!bookingRef || !contactInput) {
+      res.status(400).json({ error: 'กรุณากรอกรหัสการจอง และเบอร์โทรหรือ LINE ID ที่ใช้จองค่ะ' });
+      return;
+    }
+
+    const store = loadStore();
+    const booking = store.bookings.find((b) => b.bookingRef === bookingRef);
+    const inputNorm = normalizeContactIdentifier(contactInput);
+    const bookingContactNorm = booking ? normalizeContactIdentifier(booking.customerContact) : '';
+    const bookingEmailNorm = booking ? normalizeEmail(booking.memberEmail) : '';
+    const inputEmailNorm = normalizeEmail(contactInput);
+
+    const matches = Boolean(
+      booking &&
+        ((inputNorm && bookingContactNorm && inputNorm === bookingContactNorm) ||
+          (inputEmailNorm && bookingEmailNorm && inputEmailNorm === bookingEmailNorm)),
+    );
+
+    if (!booking || !matches) {
+      res.status(404).json({
+        error: 'ไม่พบคิวที่ตรงกับรหัสจองและช่องทางติดต่อนี้ กรุณาตรวจสอบข้อมูลอีกครั้งค่ะ',
+      });
+      return;
+    }
+
+    res.json({ booking: toClientBookingStatusItem(booking) });
+  });
+
   app.get('/api/admin/bookings', requireAdmin, (_req, res) => {
     const store = loadStore();
-    res.json({ bookings: store.bookings });
+    res.json({ bookings: store.bookings.map(toAdminBookingRecord) });
   });
 
   app.get('/api/admin/booking-schedule', requireAdmin, (_req, res) => {
@@ -3914,8 +4334,483 @@ async function startServer() {
     }
 
     target.status = status;
+    const nowIso = new Date().toISOString();
+    if (!Array.isArray(store.memberMessages)) store.memberMessages = [];
+    if (status === 'confirmed') {
+      const confirmedMsg = buildConfirmedPrivateContactMessage(target);
+      store.memberMessages.unshift({
+        id: `MSG-${crypto.randomInt(100000, 999999)}`,
+        targetMemberId: target.memberId,
+        targetEmail: target.memberEmail,
+        targetContact: target.customerContact,
+        targetMemberName: target.customerName,
+        category: 'booking',
+        title: `🎉 ยืนยันคิวดูดวงส่วนตัวแล้ว! (${formatThaiBookingDateServer(target.preferredDate)} · ${target.preferredSlot})`,
+        body: confirmedMsg,
+        refCode: target.bookingRef,
+        senderName: 'อาจารย์วนีย์ณัท เจริญพันธ์',
+        highlight: true,
+        actionUrl: TEACHER_PRIVATE_LINE_URL,
+        actionLabel: 'กดทักไลน์ส่วนตัวอาจารย์ตอนนี้เลย',
+        navTarget: 'private-reading',
+        navLabel: 'ดูรายละเอียดคิวของฉัน',
+        copyText: confirmedMsg,
+        readByMemberIds: [],
+        createdAt: nowIso,
+      });
+    } else if (status === 'cancelled') {
+      store.memberMessages.unshift({
+        id: `MSG-${crypto.randomInt(100000, 999999)}`,
+        targetMemberId: target.memberId,
+        targetEmail: target.memberEmail,
+        targetContact: target.customerContact,
+        targetMemberName: target.customerName,
+        category: 'booking',
+        title: `แจ้งยกเลิก/เลื่อนคิวดูดวง (${target.bookingRef})`,
+        body: `คิวดูดวงวันที่ ${formatThaiBookingDateServer(target.preferredDate)} เวลา ${target.preferredSlot} ถูกยกเลิกแล้วค่ะ คุณสามารถเลือกจองวันและเวลาใหม่ได้ตลอดเวลา หรือทัก LINE @jitdermtae เพื่อนัดหมายใหม่นะคะ`,
+        refCode: target.bookingRef,
+        senderName: 'แอดมิน จิตเดิมแท้',
+        navTarget: 'private-reading',
+        navLabel: 'เลือกวันเวลาจองใหม่',
+        readByMemberIds: [],
+        createdAt: nowIso,
+      });
+    } else if (status === 'completed') {
+      store.memberMessages.unshift({
+        id: `MSG-${crypto.randomInt(100000, 999999)}`,
+        targetMemberId: target.memberId,
+        targetEmail: target.memberEmail,
+        targetContact: target.customerContact,
+        targetMemberName: target.customerName,
+        category: 'booking',
+        title: `ขอบคุณที่ร่วมดูดวงส่วนตัวกับอาจารย์ค่ะ (${target.bookingRef})`,
+        body: `การดูดวงส่วนตัวรอบวันที่ ${formatThaiBookingDateServer(target.preferredDate)} เสร็จสิ้นเรียบร้อยแล้ว ขอให้คำแนะนำในวันนี้เป็นแสงสว่างนำทางชีวิตนะคะ หากประทับใจสามารถเขียนรีวิวรับแต้มสะสมได้ค่ะ`,
+        refCode: target.bookingRef,
+        senderName: 'อาจารย์วนีย์ณัท เจริญพันธ์',
+        navTarget: 'reviews',
+        navLabel: 'เขียนรีวิวรับแต้มสะสม',
+        readByMemberIds: [],
+        createdAt: nowIso,
+      });
+    }
+    // Auto-clear teacher's pending-approval alert for this bookingRef once teacher processes it
+    if (status !== 'pending') {
+      const teacherAccDone = store.members.find(
+        (m) =>
+          m.memberId === 'MEM-TEACHER-0858363555' ||
+          normalizeContactIdentifier(m.contactChannel) ===
+            normalizeContactIdentifier(TEACHER_YEARLY_PHONE),
+      );
+      if (teacherAccDone) {
+        for (const msg of store.memberMessages) {
+          if (
+            msg.refCode === target.bookingRef &&
+            msg.targetMemberId === teacherAccDone.memberId &&
+            msg.id.startsWith('MSG-T-BK-')
+          ) {
+            if (!Array.isArray(msg.readByMemberIds)) msg.readByMemberIds = [];
+            if (!msg.readByMemberIds.includes(teacherAccDone.memberId)) {
+              msg.readByMemberIds.push(teacherAccDone.memberId);
+            }
+          }
+        }
+      }
+    }
+    if (store.memberMessages.length > 400) store.memberMessages = store.memberMessages.slice(0, 400);
     saveStore(store);
-    res.json({ booking: target });
+    res.json({ booking: toAdminBookingRecord(target) });
+  });
+
+  // --- Teacher-Only Live Pending Approvals Endpoint (Strictly scoped to 0858363555) ---
+  const isTeacherOwnerMember = (member: StoredMember): boolean =>
+    member.memberId === 'MEM-TEACHER-0858363555' ||
+    normalizeContactIdentifier(member.contactChannel) ===
+      normalizeContactIdentifier(TEACHER_YEARLY_PHONE);
+
+  app.get('/api/teacher/pending-alerts', (req, res) => {
+    const store = loadStore();
+    const member = getAuthenticatedMemberFromRequest(req, store);
+    if (!member || !isTeacherOwnerMember(member)) {
+      res.json({
+        isTeacher: false,
+        pendingBookingsCount: 0,
+        pendingOrdersCount: 0,
+        pendingMembershipsCount: 0,
+        pendingReviewsCount: 0,
+        pinAlertCount: 0,
+        totalPendingCount: 0,
+        latestPendingBooking: null,
+        pendingBookings: [],
+        pendingOrders: [],
+        pendingMemberships: [],
+        pendingReviews: [],
+        pinAlertMembers: [],
+      });
+      return;
+    }
+
+    const pendingBookingsRaw = store.bookings
+      .filter((b) => b.status === 'pending')
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const pendingOrdersRaw = store.orders
+      .filter((o) => o.status === 'pending')
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const pendingMembershipsRaw = store.membershipPayments
+      .filter((p) => p.status === 'pending')
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const pendingReviewsRaw = store.reviews
+      .filter((r) => r.status === 'pending')
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    const pinAlertMembersRaw = store.members.filter((m) =>
+      Boolean(m.pinLockedAt || m.pinResetRequestedAt),
+    );
+
+    const totalPendingCount =
+      pendingBookingsRaw.length +
+      pendingOrdersRaw.length +
+      pendingMembershipsRaw.length +
+      pendingReviewsRaw.length +
+      pinAlertMembersRaw.length;
+    const latestBk = pendingBookingsRaw[0] || null;
+
+    res.json({
+      isTeacher: true,
+      pendingBookingsCount: pendingBookingsRaw.length,
+      pendingOrdersCount: pendingOrdersRaw.length,
+      pendingMembershipsCount: pendingMembershipsRaw.length,
+      pendingReviewsCount: pendingReviewsRaw.length,
+      pinAlertCount: pinAlertMembersRaw.length,
+      totalPendingCount,
+      latestPendingBooking: latestBk
+        ? {
+            bookingRef: latestBk.bookingRef,
+            customerName: latestBk.customerName,
+            customerContact: latestBk.customerContact,
+            preferredDate: latestBk.preferredDate,
+            preferredSlot: latestBk.preferredSlot,
+            packageTitle: latestBk.packageTitle,
+          }
+        : null,
+      pendingBookings: pendingBookingsRaw.slice(0, 15).map((bk) => ({
+        bookingRef: bk.bookingRef,
+        customerName: bk.customerName,
+        customerContact: bk.customerContact,
+        preferredDate: bk.preferredDate,
+        preferredDateLabel: formatThaiBookingDateServer(bk.preferredDate),
+        preferredSlot: bk.preferredSlot,
+        packageTitle: bk.packageTitle,
+        finalPrice: bk.finalPrice,
+        usedFreeQuota: Boolean(bk.usedFreeQuota),
+        hasSlip: Boolean(bk.slipImageDataUrl),
+        createdAt: bk.createdAt,
+      })),
+      pendingOrders: pendingOrdersRaw.slice(0, 15).map((ord) => ({
+        orderCode: ord.orderCode,
+        customerName: ord.customerName,
+        customerContact: ord.customerContact,
+        finalTotal: ord.finalTotal,
+        itemsSummary: ord.items.map((i) => `${i.title} ×${i.quantity}`).join(', '),
+        hasSlip: Boolean(ord.slipImageDataUrl),
+        createdAt: ord.createdAt,
+      })),
+      pendingMemberships: pendingMembershipsRaw.slice(0, 15).map((pay) => ({
+        paymentCode: pay.paymentCode,
+        memberName: pay.memberName,
+        memberContact: pay.memberContact,
+        tierName: pay.tierName,
+        amount: pay.amount,
+        hasSlip: Boolean(pay.slipImageDataUrl),
+        createdAt: pay.createdAt,
+      })),
+      pendingReviews: pendingReviewsRaw.slice(0, 10).map((rev) => ({
+        id: rev.id,
+        authorName: rev.authorName,
+        readingType: rev.readingType,
+        rating: rev.rating,
+        comment: rev.comment.slice(0, 120),
+        createdAt: rev.createdAt,
+      })),
+      pinAlertMembers: pinAlertMembersRaw.slice(0, 10).map((m) => ({
+        memberId: m.memberId,
+        name: m.name,
+        contactChannel: m.contactChannel || m.email,
+        reason: m.pinLockReason || 'ขอรีเซ็ต PIN',
+      })),
+    });
+  });
+
+  // --- Authenticated Member Inbox & Admin Direct/Broadcast Messaging ---
+  const memberCanSeeMessage = (member: StoredMember, msg: StoredMemberMessage): boolean => {
+    if (msg.targetMemberId === 'ALL') return true;
+    if (msg.targetMemberId && msg.targetMemberId === member.memberId) return true;
+    const memberEmailNorm = normalizeEmail(member.email);
+    const msgEmailNorm = normalizeEmail(msg.targetEmail);
+    if (memberEmailNorm && msgEmailNorm && memberEmailNorm === msgEmailNorm) return true;
+    const memberContactNorm = normalizeContactIdentifier(member.contactChannel);
+    const msgContactNorm = normalizeContactIdentifier(msg.targetContact);
+    if (memberContactNorm && msgContactNorm && memberContactNorm === msgContactNorm) return true;
+    return false;
+  };
+
+  app.get('/api/member/inbox', (req, res) => {
+    const store = loadStore();
+    const member = getAuthenticatedMemberFromRequest(req, store);
+    if (!member) {
+      res.status(401).json({ error: 'กรุณาเข้าสู่ระบบสมาชิกก่อนเปิดกล่องข้อความค่ะ' });
+      return;
+    }
+
+    if (!Array.isArray(store.memberMessages)) {
+      store.memberMessages = [];
+    }
+
+    // Backfill any already-confirmed/pending bookings for this member that predate the inbox feature
+    const memberBookings = store.bookings.filter((bk) => memberOwnsBooking(member, bk));
+    let backfilled = false;
+    for (const bk of memberBookings) {
+      if (bk.status === 'confirmed') {
+        const alreadyHasConfirmed = store.memberMessages.some(
+          (m) => m.category === 'booking' && m.refCode === bk.bookingRef && Boolean(m.actionUrl),
+        );
+        if (!alreadyHasConfirmed) {
+          const confirmedMsg = buildConfirmedPrivateContactMessage(bk);
+          store.memberMessages.unshift({
+            id: `MSG-BK-${bk.bookingRef}`,
+            targetMemberId: bk.memberId || member.memberId,
+            targetEmail: bk.memberEmail || member.email,
+            targetContact: bk.customerContact || member.contactChannel,
+            targetMemberName: bk.customerName || member.name,
+            category: 'booking',
+            title: `🎉 ยืนยันคิวดูดวงส่วนตัวแล้ว! (${formatThaiBookingDateServer(bk.preferredDate)} · ${bk.preferredSlot})`,
+            body: confirmedMsg,
+            refCode: bk.bookingRef,
+            senderName: 'อาจารย์วนีย์ณัท เจริญพันธ์',
+            highlight: true,
+            actionUrl: TEACHER_PRIVATE_LINE_URL,
+            actionLabel: 'กดทักไลน์ส่วนตัวอาจารย์ตอนนี้เลย',
+            navTarget: 'private-reading',
+            navLabel: 'ดูรายละเอียดคิวของฉัน',
+            copyText: confirmedMsg,
+            readByMemberIds: [],
+            createdAt: bk.createdAt || new Date().toISOString(),
+          });
+          backfilled = true;
+        }
+      } else if (bk.status === 'pending') {
+        const alreadyHasAny = store.memberMessages.some(
+          (m) => m.category === 'booking' && m.refCode === bk.bookingRef,
+        );
+        if (!alreadyHasAny) {
+          store.memberMessages.unshift({
+            id: `MSG-BKP-${bk.bookingRef}`,
+            targetMemberId: bk.memberId || member.memberId,
+            targetEmail: bk.memberEmail || member.email,
+            targetContact: bk.customerContact || member.contactChannel,
+            targetMemberName: bk.customerName || member.name,
+            category: 'booking',
+            title: `ได้รับคำขอจองคิวดูดวงแล้ว (${bk.bookingRef})`,
+            body: `แพ็กเกจ: ${bk.packageTitle}\nวันนัด: ${formatThaiBookingDateServer(bk.preferredDate)} · เวลา ${bk.preferredSlot}\nสถานะ: รออาจารย์ตรวจสอบและยืนยันคิว เมื่ออาจารย์กดยืนยันแล้ว ระบบจะส่งลิงก์ไลน์ส่วนตัวอาจารย์เด้งแจ้งเตือนที่นี่ทันทีค่ะ`,
+            refCode: bk.bookingRef,
+            senderName: 'ระบบแจ้งเตือน จิตเดิมแท้',
+            navTarget: 'private-reading',
+            navLabel: 'ดูรายละเอียดคิวของฉัน',
+            readByMemberIds: [],
+            createdAt: bk.createdAt || new Date().toISOString(),
+          });
+          backfilled = true;
+        }
+      }
+    }
+    if (backfilled) {
+      saveStore(store);
+    }
+
+    const visibleMessages = store.memberMessages
+      .filter((msg) => !msg.id.startsWith('MSG-T-') && memberCanSeeMessage(member, msg))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 60)
+      .map((msg) => ({
+        id: msg.id,
+        category: msg.category,
+        title: msg.title,
+        body: msg.body,
+        refCode: msg.refCode,
+        senderName: msg.senderName,
+        isBroadcast: msg.targetMemberId === 'ALL',
+        highlight: Boolean(msg.highlight),
+        actionUrl: msg.actionUrl,
+        actionLabel: msg.actionLabel,
+        navTarget: msg.navTarget,
+        navLabel: msg.navLabel,
+        copyText: msg.copyText,
+        isRead: Array.isArray(msg.readByMemberIds) && msg.readByMemberIds.includes(member.memberId),
+        createdAt: msg.createdAt,
+      }));
+
+    const unreadCount = visibleMessages.filter((m) => !m.isRead).length;
+    res.json({ messages: visibleMessages, unreadCount });
+  });
+
+  app.post('/api/member/inbox/read', (req, res) => {
+    const store = loadStore();
+    const member = getAuthenticatedMemberFromRequest(req, store);
+    if (!member) {
+      res.status(401).json({ error: 'กรุณาเข้าสู่ระบบสมาชิกก่อนค่ะ' });
+      return;
+    }
+
+    const markAll = req.body?.markAll === true;
+    const rawIds = Array.isArray(req.body?.messageIds) ? req.body.messageIds : [];
+    const targetIds = new Set(
+      rawIds.filter((id: unknown): id is string => typeof id === 'string').slice(0, 100),
+    );
+
+    if (!Array.isArray(store.memberMessages)) store.memberMessages = [];
+    let changed = false;
+    for (const msg of store.memberMessages) {
+      if (!memberCanSeeMessage(member, msg)) continue;
+      if (!markAll && !targetIds.has(msg.id)) continue;
+      if (!Array.isArray(msg.readByMemberIds)) msg.readByMemberIds = [];
+      if (!msg.readByMemberIds.includes(member.memberId)) {
+        msg.readByMemberIds.push(member.memberId);
+        changed = true;
+      }
+    }
+    if (changed) saveStore(store);
+
+    const unreadCount = store.memberMessages.filter(
+      (msg) =>
+        memberCanSeeMessage(member, msg) &&
+        !(Array.isArray(msg.readByMemberIds) && msg.readByMemberIds.includes(member.memberId)),
+    ).length;
+
+    res.json({ ok: true, unreadCount });
+  });
+
+  app.get('/api/admin/member-messages', requireAdmin, (_req, res) => {
+    const store = loadStore();
+    const messages = (store.memberMessages || [])
+      .slice()
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      .slice(0, 80)
+      .map((msg) => ({
+        id: msg.id,
+        targetMemberId: msg.targetMemberId || '',
+        targetMemberName:
+          msg.targetMemberId === 'ALL'
+            ? 'สมาชิกทุกคน'
+            : msg.targetMemberName || msg.targetContact || msg.targetEmail || 'สมาชิกรายบุคคล',
+        targetContact: msg.targetContact || '',
+        category: msg.category,
+        title: msg.title,
+        body: msg.body,
+        refCode: msg.refCode,
+        senderName: msg.senderName,
+        isAdminCustom: Boolean(msg.isAdminCustom),
+        readCount: Array.isArray(msg.readByMemberIds) ? msg.readByMemberIds.length : 0,
+        createdAt: msg.createdAt,
+      }));
+    const members = store.members.map((m) => ({
+      memberId: m.memberId,
+      name: m.name,
+      contactChannel: m.contactChannel,
+      email: m.email,
+      tierId: m.tierId,
+    }));
+    res.json({ messages, members });
+  });
+
+  app.post('/api/admin/member-messages', requireAdmin, (req, res) => {
+    const targetMemberId = cleanText(req.body?.targetMemberId, 60) || 'ALL';
+    const rawCategory = cleanText(req.body?.category, 30);
+    const category: StoredMemberMessage['category'] =
+      rawCategory === 'booking' ||
+      rawCategory === 'order' ||
+      rawCategory === 'membership' ||
+      rawCategory === 'usage' ||
+      rawCategory === 'general'
+        ? rawCategory
+        : 'general';
+    const title = cleanText(req.body?.title, 140);
+    const body = cleanText(req.body?.body, 1500);
+    const rawActionUrl = cleanText(req.body?.actionUrl, 400);
+    const actionLabel = cleanText(req.body?.actionLabel, 80);
+
+    if (!title || !body) {
+      res.status(400).json({ error: 'กรุณากรอกหัวข้อและข้อความที่ต้องการส่งถึงสมาชิกค่ะ' });
+      return;
+    }
+
+    let safeActionUrl: string | undefined;
+    if (rawActionUrl) {
+      const checked = sanitizeHttpUrl(rawActionUrl);
+      if (!checked) {
+        res.status(400).json({ error: 'ลิงก์แนบต้องขึ้นต้นด้วย https:// หรือ http:// เท่านั้นค่ะ' });
+        return;
+      }
+      safeActionUrl = checked;
+    }
+
+    const store = loadStore();
+    let targetMember: StoredMember | undefined;
+    if (targetMemberId !== 'ALL') {
+      targetMember = store.members.find((m) => m.memberId === targetMemberId);
+      if (!targetMember) {
+        res.status(404).json({ error: 'ไม่พบข้อมูลสมาชิกที่เลือกค่ะ' });
+        return;
+      }
+    }
+
+    if (!Array.isArray(store.memberMessages)) store.memberMessages = [];
+    const newMsg: StoredMemberMessage = {
+      id: `MSG-ADM-${crypto.randomInt(100000, 999999)}`,
+      targetMemberId: targetMemberId === 'ALL' ? 'ALL' : targetMember!.memberId,
+      targetEmail: targetMember?.email,
+      targetContact: targetMember?.contactChannel,
+      targetMemberName: targetMember ? targetMember.name : 'สมาชิกทุกคน',
+      category,
+      title,
+      body,
+      senderName: 'อาจารย์วนีย์ณัท · แอดมินจิตเดิมแท้',
+      highlight: true,
+      actionUrl: safeActionUrl,
+      actionLabel: safeActionUrl ? actionLabel || 'เปิดลิงก์แนบ' : undefined,
+      isAdminCustom: true,
+      readByMemberIds: [],
+      createdAt: new Date().toISOString(),
+    };
+
+    store.memberMessages.unshift(newMsg);
+    if (store.memberMessages.length > 400) store.memberMessages = store.memberMessages.slice(0, 400);
+    saveStore(store);
+
+    res.status(201).json({
+      message: {
+        id: newMsg.id,
+        targetMemberId: newMsg.targetMemberId,
+        targetMemberName: newMsg.targetMemberName,
+        category: newMsg.category,
+        title: newMsg.title,
+        body: newMsg.body,
+        senderName: newMsg.senderName,
+        isAdminCustom: true,
+        readCount: 0,
+        createdAt: newMsg.createdAt,
+      },
+    });
+  });
+
+  app.delete('/api/admin/member-messages/:messageId', requireAdmin, (req, res) => {
+    const messageId = cleanText(req.params.messageId, 60);
+    const store = loadStore();
+    const before = (store.memberMessages || []).length;
+    store.memberMessages = (store.memberMessages || []).filter((m) => m.id !== messageId);
+    if (store.memberMessages.length === before) {
+      res.status(404).json({ error: 'ไม่พบข้อความที่ต้องการลบค่ะ' });
+      return;
+    }
+    saveStore(store);
+    res.json({ ok: true });
   });
 
   // --- Public & Teacher-Moderated Community Reviews ---
@@ -4554,6 +5449,7 @@ async function startServer() {
   const handleThaiTtsRequest = async (req: Request, res: Response) => {
     const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
     const cleanedText = rawText.replace(/\s+/g, ' ').slice(0, 2800);
+    const ttsMode = req.body?.mode === 'chant' ? 'chant' : 'default';
     if (!cleanedText) {
       res.status(400).json({ error: 'ไม่พบข้อความสำหรับสร้างเสียงอ่านค่ะ' });
       return;
@@ -4572,7 +5468,8 @@ async function startServer() {
         fs.mkdirSync(TTS_CACHE_DIR, { recursive: true });
       }
 
-      const hash = crypto.createHash('sha256').update(`kore-th-v1:${cleanedText}`).digest('hex');
+      const cachePrefix = ttsMode === 'chant' ? 'chant-kore-th-v1' : 'kore-th-v1';
+      const hash = crypto.createHash('sha256').update(`${cachePrefix}:${cleanedText}`).digest('hex');
       const cacheFile = path.resolve(TTS_CACHE_DIR, `${hash}.wav`);
       if (!cacheFile.startsWith(TTS_CACHE_DIR + path.sep)) {
         res.status(400).json({ error: 'Invalid cache path' });
@@ -4582,10 +5479,15 @@ async function startServer() {
       if (fs.existsSync(cacheFile)) {
         const cachedWav = fs.readFileSync(cacheFile);
         res.setHeader('Content-Type', 'audio/wav');
-        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.setHeader('Cache-Control', 'public, max-age=604800');
         res.send(cachedWav);
         return;
       }
+
+      const speechStyle =
+        ttsMode === 'chant'
+          ? 'Serene, calm, respectful female Thai teacher chanting sacred Buddhist prayers slowly, evenly, and rhythmically with crystal-clear Thai and Pali pronunciation, steady meditative tempo, and gentle peaceful pauses between every phrase'
+          : 'Warm, calm, reassuring female Thai mindfulness teacher reading aloud clearly with gentle positive energy and natural pauses';
 
       const response = await ttsAi.models.generateContent({
         model: 'gemini-3.8-flash-lite-tts',
@@ -4596,8 +5498,7 @@ async function startServer() {
               {
                 text: cleanedText,
                 speechMetadata: {
-                  style:
-                    'Warm, calm, reassuring female Thai mindfulness teacher reading aloud clearly with gentle positive energy and natural pauses',
+                  style: speechStyle,
                 },
               },
             ],

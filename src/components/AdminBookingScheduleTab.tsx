@@ -1,15 +1,20 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BellRing,
   Calendar,
   Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Clock,
+  Copy,
   Image as ImageIcon,
   Lock,
+  MessageCircle,
   Plus,
   Trash2,
   Unlock,
+  XCircle,
 } from 'lucide-react';
 import {
   BookingScheduleConfig,
@@ -22,6 +27,8 @@ interface AdminBookingScheduleTabProps {
   todayDateKey: string;
   bookings: PrivateBookingRecord[];
   saving: boolean;
+  initialSubView?: 'schedule' | 'bookings';
+  subViewRequestSeq?: number;
   onSaveSchedule: (next: BookingScheduleConfig) => Promise<void>;
   onUpdateBookingStatus: (
     bookingRef: string,
@@ -71,6 +78,8 @@ export const AdminBookingScheduleTab: React.FC<AdminBookingScheduleTabProps> = (
   todayDateKey,
   bookings,
   saving,
+  initialSubView,
+  subViewRequestSeq = 0,
   onSaveSchedule,
   onUpdateBookingStatus,
   onPreviewSlip,
@@ -83,12 +92,44 @@ export const AdminBookingScheduleTab: React.FC<AdminBookingScheduleTabProps> = (
     };
   }, [todayDateKey]);
 
-  const [subView, setSubView] = useState<'schedule' | 'bookings'>('schedule');
+  const hasInitialPending = bookings.some((b) => b.status === 'pending');
+  const [subView, setSubView] = useState<'schedule' | 'bookings'>(
+    initialSubView ?? (hasInitialPending ? 'bookings' : 'schedule'),
+  );
+  const [busyBookingRef, setBusyBookingRef] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialSubView) {
+      setSubView(initialSubView);
+    }
+  }, [initialSubView, subViewRequestSeq]);
+
   const [viewYear, setViewYear] = useState(initialParts.year);
   const [viewMonth, setViewMonth] = useState(initialParts.month);
   const [selectedDate, setSelectedDate] = useState(todayDateKey);
   const [customNoteInput, setCustomNoteInput] = useState('');
   const [newSlotInput, setNewSlotInput] = useState('');
+  const [copiedBookingRef, setCopiedBookingRef] = useState<string | null>(null);
+
+  const handleStatusClick = async (
+    bookingRef: string,
+    nextStatus: PrivateBookingRecord['status'],
+  ) => {
+    setBusyBookingRef(bookingRef);
+    try {
+      await onUpdateBookingStatus(bookingRef, nextStatus);
+    } finally {
+      setBusyBookingRef(null);
+    }
+  };
+
+  const handleCopyConfirmedMessage = (bookingRef: string, message: string) => {
+    void navigator.clipboard?.writeText(message).catch(() => {});
+    setCopiedBookingRef(bookingRef);
+    window.setTimeout(() => {
+      setCopiedBookingRef((prev) => (prev === bookingRef ? null : prev));
+    }, 2500);
+  };
 
   const bookingsByDate = useMemo(() => {
     const map: Record<string, PrivateBookingRecord[]> = {};
@@ -279,37 +320,59 @@ export const AdminBookingScheduleTab: React.FC<AdminBookingScheduleTabProps> = (
   };
 
   const pendingBookingsCount = bookings.filter((b) => b.status === 'pending').length;
+  const sortedBookings = useMemo(() => {
+    const rank = (status: PrivateBookingRecord['status']) =>
+      status === 'pending' ? 0 : status === 'confirmed' ? 1 : status === 'completed' ? 2 : 3;
+    return [...bookings].sort((a, b) => {
+      const diff = rank(a.status) - rank(b.status);
+      if (diff !== 0) return diff;
+      return b.createdAt.localeCompare(a.createdAt);
+    });
+  }, [bookings]);
 
   return (
     <div className="space-y-5">
-      {/* Top Sub-Navigation (Mobile-Friendly 2-Column Switch) */}
+      {/* Top Sub-Navigation (Mobile-Friendly 2-Column Switch with Blinking Pending Alert) */}
       <div className="grid grid-cols-2 gap-2 rounded-xl border border-[#E5DDF5] bg-[#FAF8FF] p-1.5">
         <button
           type="button"
+          onClick={() => setSubView('bookings')}
+          className={`relative flex h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-extrabold transition-all cursor-pointer ${
+            pendingBookingsCount > 0
+              ? subView === 'bookings'
+                ? 'bg-[#DC2626] text-white shadow-sm ring-2 ring-[#FCA5A5]'
+                : 'border-2 border-[#DC2626] bg-[#FEF2F2] text-[#991B1B] animate-pulse'
+              : subView === 'bookings'
+                ? 'bg-[#4C1D95] text-white shadow-xs'
+                : 'text-[#473866] hover:bg-white'
+          }`}
+        >
+          {pendingBookingsCount > 0 ? (
+            <span className="relative flex h-4 w-4 shrink-0 items-center justify-center">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#FEF08A] opacity-85" />
+              <BellRing className="relative h-4 w-4" />
+            </span>
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
+          )}
+          <span className="truncate">
+            {pendingBookingsCount > 0
+              ? `กดอนุมัติคิว (รอ ${pendingBookingsCount})`
+              : `คิวลูกค้า (${bookings.length} · ครบแล้ว)`}
+          </span>
+        </button>
+
+        <button
+          type="button"
           onClick={() => setSubView('schedule')}
-          className={`flex h-10 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
+          className={`flex h-11 items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-bold transition-colors cursor-pointer ${
             subView === 'schedule'
               ? 'bg-[#4C1D95] text-white shadow-xs'
               : 'text-[#473866] hover:bg-white'
           }`}
         >
-          <Calendar className="h-4 w-4" />
-          <span>เปิด-ปิดวันและเวลา</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubView('bookings')}
-          className={`flex h-10 items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition-colors ${
-            subView === 'bookings'
-              ? 'bg-[#4C1D95] text-white shadow-xs'
-              : 'text-[#473866] hover:bg-white'
-          }`}
-        >
-          <Clock className="h-4 w-4" />
-          <span>
-            คิวลูกค้า ({bookings.length}
-            {pendingBookingsCount > 0 ? ` · รอยืนยัน ${pendingBookingsCount}` : ''})
-          </span>
+          <Calendar className="h-4 w-4 shrink-0" />
+          <span className="truncate">เปิด-ปิดวันและเวลา</span>
         </button>
       </div>
 
@@ -710,103 +773,246 @@ export const AdminBookingScheduleTab: React.FC<AdminBookingScheduleTabProps> = (
           </div>
         </div>
       ) : (
-        /* ================= BOOKINGS LIST WITH SLIP PREVIEW ================= */
+        /* ================= BOOKINGS LIST WITH PROMINENT ONE-CLICK APPROVAL ================= */
         <div className="space-y-4">
-          <div>
-            <h3 className="text-base font-bold text-[#241442]">
-              รายการจองคิวดูดวงส่วนตัวทั้งหมด ({bookings.length} รายการ)
-            </h3>
-            <p className="mt-0.5 text-xs text-[#645382]">
-              คิวที่สถานะ “รอยืนยัน / ยืนยันคิวแล้ว / ดูดวงเสร็จแล้ว” จะถูกล็อกเป็น <strong>มีผู้จองแล้ว</strong> หน้าบ้านอัตโนมัติ · หากกด <strong>“ยกเลิก”</strong> ช่วงเวลานั้นจะคืนเป็นว่างให้คนอื่นจองได้ทันทีค่ะ
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-extrabold text-[#241442]">
+                รายการจองคิวดูดวงส่วนตัว ({bookings.length} รายการ)
+              </h3>
+              <p className="mt-0.5 text-xs text-[#645382]">
+                คิวที่ยังไม่ได้กดอนุมัติจะแสดง<strong>กรอบแดงกระพริบด้านบนสุด</strong> · กดปุ่มสีเขียว <strong>“ยืนยันคิวนี้เลย”</strong> แล้วระบบจะหยุดกระพริบและส่งลิงก์ไลน์ส่วนตัวให้อัตโนมัติค่ะ
+              </p>
+            </div>
+            {pendingBookingsCount > 0 ? (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-3 py-1 text-xs font-extrabold text-white animate-pulse">
+                <BellRing className="h-3.5 w-3.5" />
+                <span>รออาจารย์กดยืนยัน {pendingBookingsCount} คิว</span>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-extrabold text-[#166534]">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>ยืนยันคิวครบแล้วทั้งหมด ✓</span>
+              </span>
+            )}
           </div>
 
-          {bookings.length === 0 ? (
+          {sortedBookings.length === 0 ? (
             <div className="rounded-2xl border border-[#EAE2F8] bg-[#FAF8FF] p-10 text-center text-sm text-[#645382]">
               ยังไม่มีรายการจองคิวดูดวงส่วนตัว
             </div>
           ) : (
-            <div className="space-y-3">
-              {bookings.map((bk) => (
-                <div
-                  key={bk.bookingRef}
-                  className={`rounded-2xl border p-4 sm:p-5 ${
-                    bk.status === 'cancelled'
-                      ? 'border-[#E2E8F0] bg-[#F8FAFC] opacity-75'
-                      : bk.status === 'pending'
-                        ? 'border-[#F3D999] bg-[#FFFDF5]'
-                        : 'border-[#BCE5CB] bg-[#F5FCF7]'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="font-display text-sm font-bold text-[#4C1D95] tabular-nums">
-                        {bk.bookingRef} · {bk.packageTitle}
-                      </p>
-                      <p className="mt-1 text-xs text-[#241442]">
-                        ลูกค้า: <strong>{bk.customerName}</strong> ({bk.customerContact})
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#59487A]">
-                        วันนัด: <strong>{formatThaiDate(bk.preferredDate)}</strong> · เวลา{' '}
-                        <strong className="text-[#4C1D95]">{bk.preferredSlot}</strong> ({bk.duration})
-                      </p>
-                      {bk.topic && (
-                        <p className="mt-1 text-xs text-[#473866]">หัวข้อ: {bk.topic}</p>
+            <div className="space-y-3.5">
+              {sortedBookings.map((bk) => {
+                const isPending = bk.status === 'pending';
+                const isConfirmed = bk.status === 'confirmed';
+                const isCompleted = bk.status === 'completed';
+                const isCancelled = bk.status === 'cancelled';
+                const isBusy = busyBookingRef === bk.bookingRef;
+
+                return (
+                  <div
+                    key={bk.bookingRef}
+                    className={`rounded-2xl border-2 p-4 sm:p-5 transition-all ${
+                      isPending
+                        ? 'border-[#DC2626] bg-[#FFF8F6] shadow-sm'
+                        : isConfirmed
+                          ? 'border-[#10B981] bg-[#ECFDF5]'
+                          : isCompleted
+                            ? 'border-[#93C5FD] bg-[#F0F9FF]'
+                            : 'border-[#E2E8F0] bg-[#F8FAFC] opacity-80'
+                    }`}
+                  >
+                    {/* Clear Status Header Badge */}
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      {isPending && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-3 py-1 text-xs font-extrabold text-white animate-pulse">
+                          <span className="h-2 w-2 rounded-full bg-[#FEF08A]" />
+                          <span>รออาจารย์กดยืนยันคิว</span>
+                        </span>
                       )}
-                      {bk.paymentNote && (
-                        <p className="mt-0.5 text-xs text-[#166534]">
-                          หมายเหตุโอนเงิน: {bk.paymentNote}
-                        </p>
+                      {isConfirmed && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#059669] px-3 py-1 text-xs font-extrabold text-white">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          <span>✓ ยืนยันคิวแล้ว · ส่งลิงก์ไลน์ส่วนตัวให้ลูกค้าแล้ว</span>
+                        </span>
                       )}
+                      {isCompleted && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1D4ED8] px-3 py-1 text-xs font-extrabold text-white">
+                          <Check className="h-3.5 w-3.5" />
+                          <span>✓ ดูดวงเสร็จสมบูรณ์แล้ว</span>
+                        </span>
+                      )}
+                      {isCancelled && (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#64748B] px-3 py-1 text-xs font-bold text-white">
+                          <XCircle className="h-3.5 w-3.5" />
+                          <span>ยกเลิกแล้ว (คืนช่วงเวลาว่างแล้ว)</span>
+                        </span>
+                      )}
+                      <span className="text-[11px] font-medium text-[#645382]">
+                        จองเมื่อ {new Date(bk.createdAt).toLocaleString('th-TH')}
+                      </span>
                     </div>
 
-                    <div className="flex flex-col items-end gap-2">
-                      <p className="font-display text-lg font-bold tabular-nums text-[#241442]">
-                        ฿{bk.finalPrice.toLocaleString('th-TH')}
-                      </p>
-                      {isSafeImageDataUrl(bk.slipImageDataUrl) && (
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-display text-sm sm:text-base font-extrabold text-[#4C1D95] tabular-nums">
+                          {bk.bookingRef} · {bk.packageTitle}
+                        </p>
+                        <p className="mt-1 text-xs sm:text-sm text-[#241442]">
+                          ลูกค้า: <strong>{bk.customerName}</strong> ({bk.customerContact})
+                        </p>
+                        <p className="mt-0.5 text-xs sm:text-sm text-[#59487A]">
+                          วันนัด: <strong className="text-[#241442]">{formatThaiDate(bk.preferredDate)}</strong> · เวลา{' '}
+                          <strong className="text-[#991B1B]">{bk.preferredSlot}</strong> ({bk.duration})
+                        </p>
+                        {bk.topic && (
+                          <p className="mt-1 text-xs text-[#473866]">หัวข้อ: {bk.topic}</p>
+                        )}
+                        {bk.paymentNote && (
+                          <p className="mt-0.5 text-xs text-[#166534]">
+                            หมายเหตุโอนเงิน: {bk.paymentNote}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-col items-end gap-2">
+                        <p className="font-display text-lg font-extrabold tabular-nums text-[#241442]">
+                          {bk.usedFreeQuota
+                            ? 'ฟรี (สิทธิ์ VIP)'
+                            : `฿${bk.finalPrice.toLocaleString('th-TH')}`}
+                        </p>
+                        {isSafeImageDataUrl(bk.slipImageDataUrl) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onPreviewSlip(
+                                `สลิปค่าครู ${bk.bookingRef} (${bk.customerName})`,
+                                bk.slipImageDataUrl!,
+                              )
+                            }
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#4C1D95] bg-white px-2.5 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC] cursor-pointer"
+                          >
+                            <ImageIcon className="h-3.5 w-3.5" />
+                            <span>ดูสลิปโอนเงิน</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* PROMINENT ONE-CLICK ACTION BAR */}
+                    {isPending && (
+                      <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t border-[#FECACA] pt-3.5">
                         <button
                           type="button"
-                          onClick={() =>
-                            onPreviewSlip(`สลิปค่าครู ${bk.bookingRef} (${bk.customerName})`, bk.slipImageDataUrl!)
-                          }
-                          className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#4C1D95] bg-white px-2.5 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC]"
+                          disabled={isBusy}
+                          onClick={() => void handleStatusClick(bk.bookingRef, 'confirmed')}
+                          className="inline-flex h-11 flex-1 sm:flex-none items-center justify-center gap-2 rounded-xl bg-[#059669] hover:bg-[#047857] px-5 text-xs sm:text-sm font-extrabold text-white shadow-md transition-transform hover:scale-[1.01] disabled:opacity-60 cursor-pointer"
                         >
-                          <ImageIcon className="h-3.5 w-3.5" />
-                          <span>ดูสลิปโอนเงิน</span>
+                          <CheckCircle2 className="h-4 w-4 shrink-0" />
+                          <span>
+                            {isBusy
+                              ? 'กำลังยืนยันคิว...'
+                              : '✓ กดยืนยันคิวนี้เลย (ส่งลิงก์ไลน์ให้ลูกค้าทันที)'}
+                          </span>
                         </button>
-                      )}
-                    </div>
-                  </div>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => void handleStatusClick(bk.bookingRef, 'cancelled')}
+                          className="inline-flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#FCA5A5] bg-white hover:bg-[#FEF2F2] px-4 text-xs font-bold text-[#B91C1C] disabled:opacity-60 cursor-pointer"
+                        >
+                          <XCircle className="h-4 w-4 shrink-0" />
+                          <span>ยกเลิกคิว (คืนเวลาว่าง)</span>
+                        </button>
+                      </div>
+                    )}
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#EAE2F8] pt-3">
-                    <span className="text-xs text-[#645382]">สถานะคิว:</span>
-                    {(
-                      [
-                        ['pending', 'รอยืนยัน (ล็อกคิว)'],
-                        ['confirmed', 'ยืนยันคิวแล้ว'],
-                        ['completed', 'ดูดวงเสร็จแล้ว'],
-                        ['cancelled', 'ยกเลิก (คืนเวลาว่าง)'],
-                      ] as const
-                    ).map(([st, label]) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => onUpdateBookingStatus(bk.bookingRef, st)}
-                        className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold ${
-                          bk.status === st
-                            ? st === 'cancelled'
-                              ? 'bg-[#B91C1C] text-white'
-                              : 'bg-[#4C1D95] text-white'
-                            : 'border border-[#DDD2F4] bg-white text-[#473866]'
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                    {isConfirmed && (
+                      <div className="mt-3.5 space-y-2.5 border-t border-[#A7F3D0] pt-3.5">
+                        {bk.privateContactMessage && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5">
+                            <div className="min-w-0 text-xs text-emerald-900">
+                              <p className="inline-flex items-center gap-1.5 font-bold">
+                                <MessageCircle className="h-3.5 w-3.5 text-[#06C755]" />
+                                <span>ส่งลิงก์ไลน์ส่วนตัวเข้ากล่องข้อความลูกค้าอัตโนมัติแล้ว ✓</span>
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-[#3B6B76]">
+                                ลูกค้าจะเห็นป๊อปอัปสีเขียวพร้อมปุ่มกดทักไลน์อาจารย์ทันทีเมื่อเปิดแอปค่ะ
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyConfirmedMessage(bk.bookingRef, bk.privateContactMessage!)
+                              }
+                              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#06C755] px-3.5 text-xs font-bold text-white hover:bg-[#05B34C] cursor-pointer"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                              <span>
+                                {copiedBookingRef === bk.bookingRef
+                                  ? 'คัดลอกข้อความแล้ว ✓'
+                                  : 'คัดลอกข้อความ + ลิงก์ไลน์'}
+                              </span>
+                            </button>
+                          </div>
+                        )}
+
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleStatusClick(bk.bookingRef, 'completed')}
+                            className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#4C1D95] hover:bg-[#3B1578] px-4 text-xs font-extrabold text-white shadow-xs disabled:opacity-60 cursor-pointer"
+                          >
+                            <Check className="h-4 w-4" />
+                            <span>
+                              {isBusy
+                                ? 'กำลังอัปเดต...'
+                                : 'ดูดวงเสร็จแล้ว (ปิดคิว & ส่งข้อความขอบคุณลูกค้า)'}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleStatusClick(bk.bookingRef, 'cancelled')}
+                            className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-[#FCA5A5] bg-white hover:bg-[#FEF2F2] px-3.5 text-xs font-semibold text-[#B91C1C] disabled:opacity-60 cursor-pointer"
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            <span>ยกเลิกคิว</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {(isCompleted || isCancelled) && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-2.5 text-[11px] text-[#645382]">
+                        <span>ปรับสถานะย้อนหลัง:</span>
+                        {!isConfirmed && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleStatusClick(bk.bookingRef, 'confirmed')}
+                            className="rounded-lg border border-[#DDD2F4] bg-white px-2.5 py-1 font-semibold text-[#473866] hover:bg-[#F3EEFC] cursor-pointer"
+                          >
+                            เปลี่ยนเป็นยืนยันคิว
+                          </button>
+                        )}
+                        {!isCancelled && (
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => void handleStatusClick(bk.bookingRef, 'cancelled')}
+                            className="rounded-lg border border-[#FECACA] bg-white px-2.5 py-1 font-semibold text-[#B91C1C] hover:bg-[#FEF2F2] cursor-pointer"
+                          >
+                            ยกเลิก (คืนเวลาว่าง)
+                          </button>
+                        )}
+                      </div>
+                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

@@ -269,7 +269,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
               เลือกสมาชิกที่เหมาะกับคุณ
             </h2>
             <p className="mt-2 text-base text-[#4B4376]">
-              เริ่มใช้งานได้ฟรี 7 วัน หรือเลือก <strong>สมาชิกพื้นฐาน (99 บ./เดือน)</strong>, <strong>VIP รายเดือน (999 บ./เดือน)</strong> และ <strong>VIP รายปี (6,999 บ./ปี)</strong> — ทุกแผนรับส่วนลด 10% แต้มภารกิจ x2 และรหัสแนะนำเพื่อนรับค่าแนะนำ 10% เท่ากันทุกแผน
+              เริ่มใช้งานได้ฟรี 7 วัน หรือเลือก <strong>สมาชิกพื้นฐาน โปรเปิดตัว 3 เดือนแรกเพียง 99 บ./เดือน (ปกติ 199 บ./เดือน · ครบ 3 เดือนปรับเป็น 199 บ./เดือน)</strong>, <strong>VIP รายเดือน (999 บ./เดือน)</strong> และ <strong>VIP รายปี (6,999 บ./ปี)</strong> — ทุกแผนที่ชำระเงินรับส่วนลด 10% แต้มภารกิจ x2 และรหัสแนะนำเพื่อนรับค่าแนะนำ 10% เท่ากันทุกแผน
             </p>
           </div>
 
@@ -324,13 +324,24 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
 
                     <h3 className="mt-2.5 text-xl font-bold">{tier.name}</h3>
                     <div className="mt-3">
-                      <span
-                        className={`font-display text-3xl font-bold tabular-nums ${
-                          tier.highlighted ? 'text-[#F8DC88]' : 'text-[#241442]'
-                        }`}
-                      >
-                        {tier.priceLabel}
-                      </span>
+                      <div className="flex items-baseline gap-2 flex-wrap">
+                        <span
+                          className={`font-display text-3xl font-bold tabular-nums ${
+                            tier.highlighted ? 'text-[#F8DC88]' : 'text-[#241442]'
+                          }`}
+                        >
+                          {tier.priceLabel}
+                        </span>
+                        {tier.originalPriceLabel && (
+                          <span
+                            className={`text-base font-semibold line-through tabular-nums ${
+                              tier.highlighted ? 'text-white/60' : 'text-[#8B7BA8]'
+                            }`}
+                          >
+                            {tier.originalPriceLabel}
+                          </span>
+                        )}
+                      </div>
                       <p
                         className={`mt-0.5 text-xs ${
                           tier.highlighted ? 'text-white/80' : 'text-[#645382]'
@@ -338,6 +349,11 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                       >
                         {tier.billingCycle}
                       </p>
+                      {tier.promoHighlight && (
+                        <p className="mt-2 rounded-xl border border-[#F3D58D] bg-[#FFFBEB] px-3 py-2 text-xs font-bold leading-snug text-[#92400E]">
+                          {tier.promoHighlight}
+                        </p>
+                      )}
                     </div>
 
                     <p
@@ -434,8 +450,18 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                   </p>
                   <h3 className="mt-0.5 text-lg font-bold text-[#241442]">
                     {payingTier.name} — {payingTier.priceLabel}
+                    {payingTier.originalPriceLabel && (
+                      <span className="ml-2 text-sm font-semibold text-[#8B7BA8] line-through">
+                        {payingTier.originalPriceLabel}
+                      </span>
+                    )}
                   </h3>
                   <p className="text-xs text-[#645382]">{payingTier.billingCycle}</p>
+                  {payingTier.promoHighlight && (
+                    <p className="mt-1.5 text-xs font-bold text-[#92400E]">
+                      {payingTier.promoHighlight}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -473,13 +499,13 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                       2. เมื่ออาจารย์กดยืนยันในระบบหลังบ้าน สิทธิ์{' '}
                       <strong>
                         {payingTier.id === 'basic'
-                          ? 'สมาชิกพื้นฐาน ฿99/เดือน (ส่วนลด 10% + รหัสแนะนำ 10% + แต้ม x2 + ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี + เซียมซีไม่จำกัด + คู่มือ 2027 ครบ 11 บท + โบนัส 1,000 แต้ม)'
+                          ? 'สมาชิกพื้นฐาน โปรเปิดตัว ฿99/เดือน ช่วง 3 เดือนแรก (ปกติ ฿199/เดือน · ส่วนลด 10% + รหัสแนะนำ 10% + แต้ม x2 + ปลดล็อกคลังบทสวดมนต์เสริมดวง 7 ด้าน 14 บทพร้อมเสียงสวด + พลังมงคลวันนี้ & ปฏิทิน 100 ปี + เซียมซีไม่จำกัด + คู่มือ 2027 ครบ 11 บท + โบนัส 1,000 แต้ม)'
                           : `${payingTier.name} (ส่วนลด 10% + รหัสแนะนำ 10% + แต้ม x2 + สิทธิ์ VIP ครบทุกฟีเจอร์)`}
                       </strong>{' '}
                       จะเปิดใช้งานให้อัตโนมัติทันทีค่ะ
                     </p>
                     <p>
-                      3. <strong>กรุณากดรีเฟรชหน้าเว็บใหม่</strong> หรือเข้าสู่ระบบอีกครั้งด้วยเบอร์โทร/LINE ที่ลงทะเบียน เพื่อเริ่มอ่านครบทั้ง 11 บทได้ทันที
+                      3. <strong>กรุณากดรีเฟรชหน้าเว็บใหม่</strong> หรือเข้าสู่ระบบอีกครั้งด้วยเบอร์โทร/LINE ที่ลงทะเบียน เพื่อเปิดอ่านบทสวดมนต์ครบ 14 บทและคู่มือ 11 บทได้ทันที
                     </p>
                   </div>
 

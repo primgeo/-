@@ -28,6 +28,7 @@ import {
   PLATFORM_COMPARISON_2027,
 } from '../data/platformIncomeGuide2027';
 import { ChapterVisualDiagram, IncomeVisualBreakdown } from './GuideVisualDiagram';
+import { SacredChantsLibrary } from './SacredChantsLibrary';
 import {
   buildFacebookShareHref,
   buildLineShareHref,
@@ -73,14 +74,14 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
   onRefreshMembershipStatus,
   onShareSuccess,
 }) => {
-  const [viewMode, setViewMode] = useState<'overview' | 'reader'>('overview');
+  const [viewMode, setViewMode] = useState<'chants' | 'overview' | 'reader'>('chants');
   const [chapterIndex, setChapterIndex] = useState(0);
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>(() => loadSavedChecks());
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(false);
 
-  // Basic (99 THB/month), ALL VIP tiers, and Teacher Admin Session unlock all 11 chapters automatically
+  // Basic (99 THB/month launch promo), ALL VIP tiers, and Teacher Admin Session unlock all 14 chants + all 11 chapters automatically
   const hasFullAccess = membershipTierId !== 'free' || Boolean(isAdminUnlocked);
   const isRegisteredMember = Boolean(memberEmail) || hasFullAccess;
   // Guests read index 0 (บทนำ) immediately; index 1 (บทที่ 1 TikTok) unlocks free immediately upon 10-sec free registration; index 2-10 require ฿99/mo+
@@ -202,38 +203,47 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
               </div>
 
               <h2 className="mt-4 font-display text-2xl font-bold leading-tight text-white sm:text-4xl">
-                วิธีการหาเงินกับแพลตฟอร์มสมัยใหม่{' '}
-                <span className="text-[#F5C542]">ฉบับ 2027</span>
+                คลังความรู้จิตเดิมแท้:{' '}
+                <span className="text-[#F5C542]">บทสวดมนต์เสริมดวง 7 ด้าน &amp; คู่มือ 2027</span>
               </h2>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
-                อธิบายแบบจับมือทำสำหรับมือใหม่ ครบทั้ง 9 รูปแบบ — อธิบายชัดว่าคืออะไร ทำไมสำคัญ พร้อมภาพประกอบ ตัวอย่างเปรียบเทียบ ขั้นตอนละเอียด 1–5 สูตรคำนวณรายได้จริง และแผนเริ่มต้น 30 วัน
+                รวมบทสวดมนต์เสริมดวงเด่นครบทั้ง 7 ด้าน (การงาน การเงิน-โชคลาภ ความรัก สุขภาพ ปกป้องคุ้มครอง การเดินทาง และบทสวดประจำวัน) พร้อมคำอธิบายว่าเสริมด้านไหนและปุ่มเปิด–ปิดเสียงสวดมนต์ ควบคู่คู่มือหาเงินแพลตฟอร์มสมัยใหม่ ฉบับ 2027 ครบ 11 บท
               </p>
 
               <div className="mt-6 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
+                  onClick={() => setViewMode('chants')}
+                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F5C542] px-5 text-sm font-bold text-[#241442] shadow-sm transition-transform hover:scale-[1.01] hover:bg-[#EAB62B] whitespace-nowrap cursor-pointer"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  <span>บทสวดมนต์เสริมดวง (14 บท)</span>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => openChapterByIndex(0)}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F5C542] px-5 text-sm font-bold text-[#241442] shadow-sm transition-transform hover:scale-[1.01] hover:bg-[#EAB62B] whitespace-nowrap"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/30 bg-white/12 px-4 text-xs font-bold text-white transition-colors hover:bg-white/20 whitespace-nowrap sm:text-sm cursor-pointer"
                 >
                   <BookOpen className="h-4 w-4" />
-                  <span>{hasFullAccess ? 'เปิดอ่านครบทั้ง 11 บท' : 'อ่านตัวอย่างฟรี (บทนำ + บทที่ 1)'}</span>
+                  <span>{hasFullAccess ? 'คู่มือ 2027 (ครบ 11 บท)' : 'คู่มือ 2027 (อ่านฟรีบทนำ+บทที่ 1)'}</span>
                 </button>
 
                 {!hasFullAccess && onUpgradeClick && (
                   <button
                     type="button"
                     onClick={onUpgradeClick}
-                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#FCE8A6] bg-white/14 px-4 text-xs font-bold text-[#FCE8A6] transition-colors hover:bg-white/22 whitespace-nowrap sm:text-sm"
+                    className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#FCE8A6] bg-[#B45309]/40 px-4 text-xs font-bold text-[#FCE8A6] transition-colors hover:bg-[#B45309]/60 whitespace-nowrap sm:text-sm cursor-pointer"
                   >
                     <Crown className="h-4 w-4" />
-                    <span>ปลดล็อกครบ 11 บท ฿99/เดือน</span>
+                    <span>โปรเปิดตัว ฿99/เดือน (ปกติ ฿199)</span>
                   </button>
                 )}
 
                 <button
                   type="button"
                   onClick={() => void handleCopyShare(viewMode === 'reader' ? 'chapter' : 'guide')}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#7AE8E0]/50 bg-[#1B6E7D]/55 px-4 text-xs font-bold text-[#E6FFFD] transition-colors hover:bg-[#1B6E7D]/80 whitespace-nowrap sm:text-sm"
+                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#7AE8E0]/50 bg-[#1B6E7D]/55 px-4 text-xs font-bold text-[#E6FFFD] transition-colors hover:bg-[#1B6E7D]/80 whitespace-nowrap sm:text-sm cursor-pointer"
                 >
                   {copiedKey ? (
                     <Check className="h-4 w-4 text-[#86EFAC]" />
@@ -249,16 +259,16 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
             <div className="rounded-2xl border border-white/18 bg-white/96 p-5 text-[#1F1947] shadow-md lg:col-span-5 sm:p-6">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-[#5846B4]">
-                  สิทธิ์การอ่านคลังความรู้ตามระดับสมาชิก
+                  สิทธิ์คลังความรู้ &amp; บทสวดมนต์ตามระดับสมาชิก
                 </p>
                 {isAdminUnlocked && membershipTierId === 'free' ? (
                   <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#7A5000]">
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    <span>โหมดอาจารย์ · เปิดครบ 11 บท ✓</span>
+                    <span>โหมดอาจารย์ · เปิดครบทั้งหมด ✓</span>
                   </span>
                 ) : hasFullAccess ? (
                   <span className="rounded-md bg-[#E9F9EF] px-2.5 py-0.5 text-[11px] font-bold text-[#166534]">
-                    ปลดล็อกครบ 11 บทแล้ว ✓
+                    ปลดล็อกครบทุกบทแล้ว ✓
                   </span>
                 ) : (
                   <span className="rounded-md bg-[#F3EEFC] px-2.5 py-0.5 text-[11px] font-bold text-[#4C1D95]">
@@ -271,16 +281,20 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
                 <div className="rounded-xl border border-[#D4EBF0] bg-[#F2FAFB] p-3">
                   <p className="font-bold text-[#155E6B]">ระดับสมาชิกฟรี (฿0)</p>
                   <p className="mt-1 leading-relaxed text-[#2C545E]">
-                    อ่านฟรี <strong>ตารางเปรียบเทียบ 9 รูปแบบ</strong> + <strong>บทนำ</strong> + <strong>บทที่ 1 (TikTok)</strong> พร้อมแชร์ต่อให้เพื่อนได้ทันที
+                    ทดลองสวด <strong>2 บทพื้นฐานประจำวันพร้อมเสียงสวด</strong> + อ่านฟรี <strong>ตาราง 9 รูปแบบ</strong> + <strong>บทนำ &amp; บทที่ 1 (TikTok)</strong>
                   </p>
                 </div>
 
                 <div className="rounded-xl border border-[#F0D990] bg-[#FFFBEB] p-3">
                   <p className="font-bold text-[#7A5000]">
-                    สมาชิกพื้นฐาน ฿99/เดือน (และ VIP ทุกระดับ)
+                    สมาชิกพื้นฐาน โปรเปิดตัว ฿99/เดือน{' '}
+                    <span className="font-semibold text-[#9C7D46] line-through">฿199</span>{' '}
+                    <span className="text-[11px] font-semibold text-[#8A5A00]">
+                      (ช่วง 3 เดือนแรก · ครบ 3 เดือนปรับเป็น ฿199)
+                    </span>
                   </p>
                   <p className="mt-1 leading-relaxed text-[#5C410C]">
-                    <strong>ปลดล็อกครบทั้ง 11 บท</strong> (บทที่ 2–9 + แผนลงมือทำ 30 วัน) + เช็กลิสต์ติ๊กบันทึกได้ทุกบท + รับเนื้อหาคลังความรู้อัปเดตใหม่ทุกเดือน
+                    <strong>ปลดล็อกบทสวดเสริมดวงครบทั้ง 7 ด้าน 14 บท (พร้อมเสียงนำสวดเปิด–ปิดได้)</strong> + <strong>คู่มือ 2027 ครบทั้ง 11 บท</strong> + แผน 30 วัน + อัปเดตความรู้ใหม่ทุกเดือน (และ VIP ทุกระดับรับสิทธิ์ครบทั้งหมด)
                   </p>
                 </div>
               </div>
@@ -293,25 +307,37 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setViewMode('chants')}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-bold transition-all whitespace-nowrap sm:text-sm cursor-pointer ${
+                viewMode === 'chants'
+                  ? 'bg-gradient-to-r from-[#8C3F23] via-[#6D28D9] to-[#3B1D5E] text-white shadow-xs'
+                  : 'bg-[#FFF6EB] text-[#7A3415] hover:bg-[#FCEBD6]'
+              }`}
+            >
+              <Sparkles className="h-4 w-4 shrink-0" />
+              <span>บทสวดมนต์เสริมดวง 7 ด้าน (14 บท)</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setViewMode('overview')}
-              className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-bold transition-all whitespace-nowrap sm:text-sm ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-bold transition-all whitespace-nowrap sm:text-sm cursor-pointer ${
                 viewMode === 'overview'
                   ? 'prism-gradient-btn text-white shadow-xs'
                   : 'bg-[#F5F2FD] text-[#3B2F70] hover:bg-[#EBE5FB]'
               }`}
             >
-              <span>ภาพรวม &amp; ตาราง 9 รูปแบบ (ฟรี)</span>
+              <span>คู่มือ 2027 · ตาราง 9 รูปแบบ</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('reader')}
-              className={`inline-flex h-10 items-center gap-1.5 rounded-xl px-4 text-xs font-bold transition-all whitespace-nowrap sm:text-sm ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-bold transition-all whitespace-nowrap sm:text-sm cursor-pointer ${
                 viewMode === 'reader'
                   ? 'prism-gradient-btn text-white shadow-xs'
                   : 'bg-[#F5F2FD] text-[#3B2F70] hover:bg-[#EBE5FB]'
               }`}
             >
-              <BookOpen className="h-4 w-4" />
+              <BookOpen className="h-4 w-4 shrink-0" />
               <span>อ่านคู่มือทีละบท ({chapterIndex + 1}/11)</span>
             </button>
           </div>
@@ -321,7 +347,7 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
               href={lineGuideHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#06C755] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#05B14B] whitespace-nowrap"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#06C755] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#05B14B] whitespace-nowrap"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>ส่งต่อทาง LINE</span>
@@ -330,13 +356,24 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
               href={fbGuideHref}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1877F2] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#1465D1] whitespace-nowrap"
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#1877F2] px-3.5 text-xs font-bold text-white transition-colors hover:bg-[#1465D1] whitespace-nowrap"
             >
               <Share2 className="h-3.5 w-3.5" />
               <span>แชร์ลง Facebook</span>
             </a>
           </div>
         </div>
+
+        {/* VIEW 0: SACRED CHANTS & AUSPICIOUS LUCK-BOOSTING LIBRARY (7 CATEGORIES · 14 CHANTS) */}
+        {viewMode === 'chants' && (
+          <div className="mt-7">
+            <SacredChantsLibrary
+              hasFullAccess={hasFullAccess}
+              onUpgradeClick={onUpgradeClick}
+              onShareSuccess={onShareSuccess}
+            />
+          </div>
+        )}
 
         {/* VIEW 1: OVERVIEW + 9-PLATFORM COMPARISON TABLE (FREE) + 11-CHAPTER TOC + FAQ */}
         {viewMode === 'overview' && (
