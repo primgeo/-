@@ -143,10 +143,10 @@ const SUPPORT_CHAT_SYSTEM_INSTRUCTION = `คุณคือ "ผู้ช่ว�
 
   [โซนที่ 3: สมาชิก กติกา & แต้มสะสม]
   • ระดับสมาชิกทั้ง 4 ระดับ (ส่วนลด 10% + ค่าแนะนำ 10% + แต้มภารกิจ x2 เท่ากันทุกแผนที่ชำระเงิน):
-    1) สมาชิกฟรี (ล็อกอินด้วยเบอร์โทร · ใช้งานได้ 7 วันหลังลงทะเบียน): รับ 300 แต้ม, พลังมงคลวันนี้ & ปฏิทิน 100 ปี ฟรี 7 วันหลังลงทะเบียน, เซียมซีฟรีวันละ 3 ครั้ง (7 วัน), ไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน · เลือกได้เฉพาะหมวดหลัก), วงแสงลมหายใจฟรี 3 ครั้ง (ภายใน 7 วัน), ทดลองสวดฟรี 2 บทสวดพื้นฐานประจำวันพร้อมเสียงสวด และอ่านคลังความรู้ 2027 บทนำ + บทที่ 1
-    2) สมาชิกพื้นฐาน (โปรเปิดตัวแอป 3 เดือนแรกเพียง 99 บาท/เดือน จากราคาปกติ 199 บาท/เดือน · ครบ 3 เดือนปรับเป็น 199 บาท/เดือน): รับ 1,000 แต้ม, ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, เปิดรหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, ปลดล็อกคลังบทสวดมนต์เสริมดวงครบทั้ง 7 ด้าน 14 บทสำคัญ (สวดประจำวัน การงาน การเงิน-โชคลาภ ความรัก สุขภาพ ปกป้องคุ้มครอง การเดินทาง) พร้อมคำอธิบายเสริมด้านไหนและปุ่มเปิด–ปิดเสียงสวดมนต์ฟรี, ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท + แผน 30 วัน, ปลดล็อกเขย่าเซียมซีไม่จำกัด, ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัด, ไพ่ 1 ใบฟรีวันละ 1 ครั้งทุกวัน (เลือกได้เฉพาะหมวดหลัก คำถามเจาะจงสำหรับ VIP ขึ้นไป), ทดลองไพ่ 3 ใบวันละ 3 ครั้ง (7 วัน) + วงแสงลมหายใจฟรี 7 ครั้ง
-    3) VIP รายเดือน (999 บาท/เดือน): รับ 2,000 แต้ม, สิทธิ์สมาชิกพื้นฐานทั้งหมด, รับฟรี Ebook เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที จองวันเวลาผ่านแอป) ฟรี 1 ครั้ง, ปลดล็อกครบทุกการดูดวงไม่จำกัด (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ พร้อมคำถามเฉพาะเจาะจง), ปลดล็อกวงแสงลมหายใจ 99 ชุดไม่จำกัด + คลังบทสวดมนต์ 7 ด้าน 14 บท + คลังความรู้ครบ 11 บท, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
-    4) VIP รายปี (6,999 บาท/ปี): รับ 5,000 แต้ม, สิทธิ์สมาชิก VIP รายเดือนทั้งหมด, รับฟรี Ebook ครบชุดทั้งเล่ม 1–4 (24 วิธีแก้ปมในใจ), รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (45–60 นาที · รวม 12 ครั้ง/ปี จองวันเวลาผ่านแอป), ปลดล็อกทุกฟีเจอร์ดูดวง (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / ไพ่ 1–3 ใบเจาะจงคำถาม) วงแสงลมหายใจ 99 ชุด คลังบทสวดมนต์ 7 ด้าน 14 บท และคลังความรู้ 11 บท ตลอดปี, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
+    1) สมาชิกฟรี (ล็อกอินด้วยเบอร์โทร · ใช้งานได้ 7 วันหลังลงทะเบียน): รับ 300 แต้ม, พลังมงคลวันนี้ & ปฏิทิน 100 ปี ฟรี 7 วันหลังลงทะเบียน, เซียมซีฟรีวันละ 3 ครั้ง (7 วัน), ไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน · เลือกได้เฉพาะหมวดหลัก), วงแสงลมหายใจฟรี 3 ครั้ง (ภายใน 7 วัน), และอ่านคลังความรู้ 2027 บทนำ + บทที่ 1
+    2) สมาชิกพื้นฐาน (โปรเปิดตัวแอป 3 เดือนแรกเพียง 99 บาท/เดือน จากราคาปกติ 199 บาท/เดือน · ครบ 3 เดือนปรับเป็น 199 บาท/เดือน): รับ 1,000 แต้ม, ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, เปิดรหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท + แผน 30 วัน, ปลดล็อกเขย่าเซียมซีไม่จำกัด, ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัด, ไพ่ 1 ใบฟรีวันละ 1 ครั้งทุกวัน (เลือกได้เฉพาะหมวดหลัก คำถามเจาะจงสำหรับ VIP ขึ้นไป), ทดลองไพ่ 3 ใบวันละ 3 ครั้ง (7 วัน) + วงแสงลมหายใจฟรี 7 ครั้ง
+    3) VIP รายเดือน (999 บาท/เดือน): รับ 2,000 แต้ม, สิทธิ์สมาชิกพื้นฐานทั้งหมด, รับฟรี Ebook เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที จองวันเวลาผ่านแอป) ฟรี 1 ครั้ง, ปลดล็อกครบทุกการดูดวงไม่จำกัด (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ พร้อมคำถามเฉพาะเจาะจง), ปลดล็อกวงแสงลมหายใจ 99 ชุดไม่จำกัด + คลังความรู้ครบ 11 บท, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
+    4) VIP รายปี (6,999 บาท/ปี): รับ 5,000 แต้ม, สิทธิ์สมาชิก VIP รายเดือนทั้งหมด, รับฟรี Ebook ครบชุดทั้งเล่ม 1–4 (24 วิธีแก้ปมในใจ), รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (45–60 นาที · รวม 12 ครั้ง/ปี จองวันเวลาผ่านแอป), ปลดล็อกทุกฟีเจอร์ดูดวง (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / ไพ่ 1–3 ใบเจาะจงคำถาม) วงแสงลมหายใจ 99 ชุด และคลังความรู้ 11 บท ตลอดปี, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
   • กติกาค่าแนะนำ 10% & ภาษี:
     - ระบบแนะนำเพื่อนเป็นแบบชั้นเดียว (1 ชั้น) ตัดยอดทุกสิ้นเดือน โอนจ่ายทุกวันที่ 10 ของเดือนถัดไป เมื่อยอดสะสมครบ 500 บาท (ยอดไม่ครบ 500 บ. ทบไปรอบถัดไปอัตโนมัติ)
     - จ่ายในนามบุคคลธรรมดา (วนีย์ณัท เจริญพันธ์) โอนจ่ายเต็มจำนวน 100% ไม่มีการหักภาษี ณ ที่จ่าย ผู้รับค่าแนะนำมีหน้าที่นำรายได้ไปยื่นภาษีประจำปี (ภ.ง.ด.90) ด้วยตนเองตามกฎหมาย
@@ -159,7 +159,7 @@ const SUPPORT_CHAT_SYSTEM_INSTRUCTION = `คุณคือ "ผู้ช่ว�
     - สิทธิ์สมาชิกแอปและ Ebook เป็นสินค้าดิจิทัล เมื่ออนุมัติเปิดใช้งานแล้วไม่สามารถขอคืนเงินได้ สำหรับคิวดูดวงส่วนตัวสามารถแจ้งเลื่อนคิวล่วงหน้าอย่างน้อย 24 ชั่วโมงผ่านไลน์แอด @jitdermtae ค่ะ
 
   [โซนที่ 4: คลังความรู้ & ร้านค้า]
-  1) คลังบทสวดมนต์เสริมดวง 7 ด้านสำคัญ (14 บทสวดที่นิยมและทุกคนควรสวดประจำ: สวดประจำวัน การงาน การเงิน-โชคลาภ ความรัก สุขภาพ ปกป้องคุ้มครอง การเดินทาง) พร้อมคำอธิบายเสริมด้านไหนอย่างไรและปุ่มเปิด–ปิดเสียงสวดมนต์ฟรี (ฟรีทดลอง 2 บทพื้นฐานประจำวัน · สมาชิกพื้นฐาน 99+ และ VIP ปลดล็อกครบ 14 บท) + คู่มือ "หาเงินกับแพลตฟอร์มสมัยใหม่ 2027" ครบ 11 บท + ตาราง 9 รูปแบบ + แผน 30 วัน (ฟรีอ่านบทนำ+บทที่ 1, สมาชิก 99+ อ่านครบทั้ง 11 บท)
+  1) คู่มือ "หาเงินกับแพลตฟอร์มสมัยใหม่ 2027" ครบ 11 บท + ตาราง 9 รูปแบบ + แผน 30 วัน (ฟรีอ่านบทนำ+บทที่ 1, สมาชิก 99+ อ่านครบทั้ง 11 บท)
   2) Ebook 24 วิธีแก้ปมปัญหาในใจ: เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, เล่ม 2 เปลี่ยนมุมมอง…ปลดล็อกความคิด, เล่ม 3 โอบกอดทุกความรู้สึก…ด้วยความเมตตา, เล่ม 4 ก้าวไปข้างหน้า…สร้างชีวิตที่ปรารถนา — ราคาเล่มละ 290 บาท (ปกติ 390 บาท) หรือชุดรวมครบ 4 เล่ม 890 บาท (ปกติ 1,160 บาท)
   3) ร้านค้าชุดไพ่ + เรียนส่วนตัว:
      - ชุดไพ่ยิปซี 78 ใบ + Ebook 4 เล่ม + สอนส่วนตัวทาง LINE Call (3–4 ครั้ง ครั้งละ 2–3 ชม.) จัดส่งฟรี: 15,000 บาท
@@ -3697,12 +3697,12 @@ async function startServer() {
         targetMemberName: paidMember.name,
         category: 'membership',
         title: `👑 เปิดสิทธิ์สมาชิกเรียบร้อยแล้วค่ะ (${payment.paymentCode})`,
-        body: `อาจารย์อนุมัติการสมัครสมาชิกของคุณแล้วค่ะ คุณสามารถใช้งานสิทธิ์ทั้งหมด คลังบทสวดมนต์ 14 บท คลังความรู้ 11 บท ส่วนลด 10% และรหัสแนะนำเพื่อนได้ทันที${adminNote ? `\n\nหมายเหตุจากอาจารย์: ${adminNote}` : ''}`,
+        body: `อาจารย์อนุมัติการสมัครสมาชิกของคุณแล้วค่ะ คุณสามารถใช้งานสิทธิ์ทั้งหมด คลังความรู้ 11 บท ส่วนลด 10% และรหัสแนะนำเพื่อนได้ทันที${adminNote ? `\n\nหมายเหตุจากอาจารย์: ${adminNote}` : ''}`,
         refCode: payment.paymentCode,
         senderName: 'อาจารย์วนีย์ณัท · จิตเดิมแท้',
         highlight: true,
         navTarget: 'knowledge-guide',
-        navLabel: 'เปิดใช้งานคลังความรู้และบทสวด',
+        navLabel: 'เปิดใช้งานคลังความรู้ 2027',
         readByMemberIds: [],
         createdAt: now,
       });
@@ -5449,7 +5449,6 @@ async function startServer() {
   const handleThaiTtsRequest = async (req: Request, res: Response) => {
     const rawText = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
     const cleanedText = rawText.replace(/\s+/g, ' ').slice(0, 2800);
-    const ttsMode = req.body?.mode === 'chant' ? 'chant' : 'default';
     if (!cleanedText) {
       res.status(400).json({ error: 'ไม่พบข้อความสำหรับสร้างเสียงอ่านค่ะ' });
       return;
@@ -5468,7 +5467,7 @@ async function startServer() {
         fs.mkdirSync(TTS_CACHE_DIR, { recursive: true });
       }
 
-      const cachePrefix = ttsMode === 'chant' ? 'chant-kore-th-v1' : 'kore-th-v1';
+      const cachePrefix = 'kore-th-v1';
       const hash = crypto.createHash('sha256').update(`${cachePrefix}:${cleanedText}`).digest('hex');
       const cacheFile = path.resolve(TTS_CACHE_DIR, `${hash}.wav`);
       if (!cacheFile.startsWith(TTS_CACHE_DIR + path.sep)) {
@@ -5485,9 +5484,7 @@ async function startServer() {
       }
 
       const speechStyle =
-        ttsMode === 'chant'
-          ? 'Serene, calm, respectful female Thai teacher chanting sacred Buddhist prayers slowly, evenly, and rhythmically with crystal-clear Thai and Pali pronunciation, steady meditative tempo, and gentle peaceful pauses between every phrase'
-          : 'Warm, calm, reassuring female Thai mindfulness teacher reading aloud clearly with gentle positive energy and natural pauses';
+        'Warm, calm, reassuring female Thai mindfulness teacher reading aloud clearly with gentle positive energy and natural pauses';
 
       const response = await ttsAi.models.generateContent({
         model: 'gemini-3.8-flash-lite-tts',
@@ -5705,20 +5702,55 @@ async function startServer() {
     }
   });
 
-  // --- Vite Dev Middleware or Production Static Files ---
+  // --- Frontend Serving: Prefer compiled dist/ bundle to avoid 40+ unbundled dev requests hitting preview rate limits ---
+  const distDir = path.resolve(__dirname, 'dist');
+  const distIndexPath = path.resolve(distDir, 'index.html');
+  const hasBuiltDist = fs.existsSync(distIndexPath);
+
   if (!IS_PROD) {
+    // Serve a self-destructing cleanup Service Worker on preview/dev servers so any
+    // previously registered PWA dev SW immediately clears stale caches and unregisters.
+    const cleanupSwScript = [
+      'self.addEventListener("install", () => { self.skipWaiting(); });',
+      'self.addEventListener("activate", (event) => {',
+      '  event.waitUntil((async () => {',
+      '    try {',
+      '      const keys = await caches.keys();',
+      '      await Promise.all(keys.map((k) => caches.delete(k)));',
+      '    } catch {}',
+      '    try { await self.registration.unregister(); } catch {}',
+      '  })());',
+      '});',
+    ].join('\n');
+
+    app.get(['/sw.js', '/dev-sw.js'], (_req, res) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.send(cleanupSwScript);
+    });
+  }
+
+  if (IS_PROD || hasBuiltDist) {
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
+            res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          }
+        },
+      }),
+    );
+    app.get('*', (_req, res) => {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.sendFile(distIndexPath);
+    });
+  } else {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, allowedHosts: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(distDir, 'index.html'));
-    });
   }
 
   app.listen(PORT, '0.0.0.0', () => {

@@ -40,6 +40,7 @@ interface NavbarProps {
   isTeacherOwner?: boolean;
   teacherPendingCount?: number;
   onOpenInbox?: () => void;
+  onOpenTeacherInbox?: () => void;
   onOpenCart: () => void;
   onOpenAuth: () => void;
   onOpenPointsHistory: () => void;
@@ -111,6 +112,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   isTeacherOwner = false,
   teacherPendingCount = 0,
   onOpenInbox,
+  onOpenTeacherInbox,
   onOpenCart,
   onOpenAuth,
   onOpenPointsHistory,
@@ -318,30 +320,30 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
           )}
 
-          {(isTeacherOwner || teacherPendingCount > 0) && (
+          {isTeacherOwner && (
             <button
               type="button"
-              onClick={onOpenAdminBackoffice}
+              onClick={onOpenTeacherInbox ?? onOpenAdminBackoffice}
               aria-label={
                 teacherPendingCount > 0
-                  ? `งานอาจารย์: มีรายการรออนุมัติ ${teacherPendingCount} รายการ แตะเข้าหลังบ้าน`
-                  : 'งานอาจารย์: อนุมัติครบแล้ว แตะเข้าหลังบ้าน'
+                  ? `กล่องแจ้งเตือนอาจารย์: มีรายการจากสมาชิกรอดำเนินการ ${teacherPendingCount} รายการ`
+                  : 'กล่องแจ้งเตือนอาจารย์: เคลียร์งานครบแล้ว'
               }
               title={
                 teacherPendingCount > 0
-                  ? 'เฉพาะอาจารย์: มีรายการรออนุมัติจากสมาชิก แตะเข้าหลังบ้านทันที'
-                  : 'เฉพาะอาจารย์: เคลียร์งานอนุมัติครบแล้ว แตะเปิดหลังบ้าน'
+                  ? 'เฉพาะอาจารย์ (0858363555): แตะเปิดกล่องแจ้งเตือนดูรายละเอียดงานที่รออนุมัติ'
+                  : 'เฉพาะอาจารย์ (0858363555): เคลียร์งานอนุมัติครบแล้ว แตะเปิดกล่องแจ้งเตือน'
               }
               className={`inline-flex h-9 items-center gap-1.5 rounded-xl border-2 px-2.5 text-xs font-extrabold shadow-sm transition-transform hover:scale-[1.03] whitespace-nowrap shrink-0 sm:px-3 cursor-pointer ${
                 teacherPendingCount > 0
-                  ? 'border-[#FDE047] bg-[#DC2626] text-white hover:bg-[#B91C1C]'
+                  ? 'border-[#FDE047] bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#B45309] text-white hover:from-[#7F1D1D] hover:to-[#92400E]'
                   : 'border-[#F5C542] bg-[#3B1F6B] text-[#FEF08A] hover:bg-[#4C1D95]'
               }`}
             >
               {teacherPendingCount > 0 ? (
                 <>
-                  <span className="h-2 w-2 rounded-full bg-[#FEF08A] animate-ping shrink-0" />
-                  <span>งานอาจารย์</span>
+                  <Bell className="h-3.5 w-3.5 text-[#FEF08A] animate-bounce shrink-0" />
+                  <span>กล่องอาจารย์</span>
                   <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#FEF08A] px-1 text-[11px] font-extrabold text-[#991B1B] tabular-nums animate-pulse">
                     {teacherPendingCount > 99 ? '99+' : teacherPendingCount}
                   </span>
@@ -349,13 +351,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               ) : (
                 <>
                   <Check className="h-3.5 w-3.5 text-[#6EE7B7] shrink-0" />
-                  <span className="hidden sm:inline">งานอาจารย์</span>
+                  <span className="hidden sm:inline">กล่องอาจารย์</span>
                 </>
               )}
             </button>
           )}
 
-          {onOpenInbox && (
+          {!isTeacherOwner && onOpenInbox && (
             <button
               type="button"
               onClick={onOpenInbox}

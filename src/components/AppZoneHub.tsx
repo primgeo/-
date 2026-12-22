@@ -225,7 +225,7 @@ export const APP_ZONES: ZoneDefinition[] = [
     numberLabel: 'โซนที่ 4',
     title: 'คลังความรู้ & ร้านค้า',
     shortTitle: 'ความรู้ & ร้านค้า',
-    tagline: 'คลังบทสวดมนต์เสริมดวง 7 ด้าน (มีเสียงสวด) คู่มือ 2027 ครบ 11 บท Ebook 4 เล่ม และชุดไพ่ลิขสิทธิ์',
+    tagline: 'คู่มือหาเงินแพลตฟอร์มสมัยใหม่ 2027 ครบ 11 บท Ebook 4 เล่ม และชุดไพ่ลิขสิทธิ์',
     defaultSubTab: 'knowledge-guide',
     headerGradient: 'from-[#0F766E] via-[#0E7490] to-[#1D4ED8]',
     cardBorder: 'border-[#8AD1D4]',
@@ -237,9 +237,9 @@ export const APP_ZONES: ZoneDefinition[] = [
     subItems: [
       {
         id: 'knowledge-guide',
-        label: 'คลังความรู้ & บทสวดมนต์เสริมดวง',
-        shortLabel: 'บทสวด & ความรู้',
-        subtitle: 'บทสวดเสริมดวง 7 ด้าน (14 บท + เสียงสวด) · คู่มือ 2027',
+        label: 'คลังความรู้ · คู่มือ 2027',
+        shortLabel: 'คลังความรู้ 2027',
+        subtitle: 'คู่มือหาเงินแพลตฟอร์มสมัยใหม่ 2027 ครบ 11 บท',
         icon: BookOpen,
       },
       {

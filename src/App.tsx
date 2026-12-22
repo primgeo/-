@@ -3,9 +3,9 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Check, Copy, Crown, Link2, Lock, Share2 } from 'lucide-react';
-import { AdminBackofficeModal, AdminTab } from './components/AdminBackofficeModal';
+import type { AdminTab } from './components/AdminBackofficeModal';
 import { AmbientTwinkleStars } from './components/AmbientTwinkleStars';
 import { AppLaunchSplash } from './components/AppLaunchSplash';
 import {
@@ -15,49 +15,102 @@ import {
   resolveSectionTarget,
   ZoneSubNavHeader,
 } from './components/AppZoneHub';
-import { AuthModal } from './components/AuthModal';
-import { CartDrawer } from './components/CartDrawer';
-import { CoachingCoursesSection } from './components/CoachingCoursesSection';
 import { ContactFooter } from './components/ContactFooter';
-import {
-  DAILY_POPUP_SEEN_STORAGE_KEY,
-  DailyAuspiciousPopupModal,
-} from './components/DailyAuspiciousPopupModal';
-import { DailyAuspiciousSection } from './components/DailyAuspiciousSection';
-import { DestinyEncyclopediaSection } from './components/DestinyEncyclopediaSection';
 import { HeroPhilosophy } from './components/HeroPhilosophy';
-import { KnowledgeGuideSection } from './components/KnowledgeGuideSection';
-import { LegalTermsModal } from './components/LegalTermsModal';
 import { LiveUsageStatsStrip, PublicSiteStats } from './components/LiveUsageStatsStrip';
 import { MemberInboxModal, MemberInboxPopupBanner } from './components/MemberInboxModal';
 import { MembershipAndReviewsSection } from './components/MembershipAndReviewsSection';
-import { MindProgrammingSection } from './components/MindProgrammingSection';
 import { Navbar } from './components/Navbar';
-import { NumerologyWheelSection } from './components/NumerologyWheelSection';
-import { PointsHistoryModal } from './components/PointsHistoryModal';
-import { PointsMissionsSection } from './components/PointsMissionsSection';
-import { PrivateBookingSection } from './components/PrivateBookingSection';
 import { OfflineIndicator } from './components/PWAInstallButton';
-import { ShareQuoteModal } from './components/ShareQuoteModal';
-import {
-  ReadingSharePayload,
-  ShareReadingResultModal,
-} from './components/ShareReadingResultModal';
-import { ShareReferralModal } from './components/ShareReferralModal';
-import { ShopAndEbooksSection } from './components/ShopAndEbooksSection';
-import { SingleCardSection } from './components/SingleCardSection';
-import { SiteEditorModal } from './components/SiteEditorModal';
+import type { ReadingSharePayload } from './components/ShareReadingResultModal';
 import { SmartGuideOverlay } from './components/SmartGuideOverlay';
-import { SoulAssessmentSection } from './components/SoulAssessmentSection';
 import { SupportChatWidget } from './components/SupportChatWidget';
-import { TeacherProfileSection } from './components/TeacherProfileSection';
 import {
   EMPTY_TEACHER_PENDING_ALERTS,
   TeacherBackofficeTargetTab,
+  TeacherFloatingAlertPopup,
+  TeacherInboxModal,
   TeacherOwnerInboxBox,
   TeacherPendingAlertsData,
 } from './components/TeacherOwnerInboxBox';
-import { ThreeCardSection } from './components/ThreeCardSection';
+
+const DAILY_POPUP_SEEN_STORAGE_KEY = 'jitdermtae_daily_popup_seen_v1';
+
+const AdminBackofficeModal = lazy(() =>
+  import('./components/AdminBackofficeModal').then((m) => ({ default: m.AdminBackofficeModal })),
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal })),
+);
+const CartDrawer = lazy(() =>
+  import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer })),
+);
+const CoachingCoursesSection = lazy(() =>
+  import('./components/CoachingCoursesSection').then((m) => ({ default: m.CoachingCoursesSection })),
+);
+const DailyAuspiciousPopupModal = lazy(() =>
+  import('./components/DailyAuspiciousPopupModal').then((m) => ({
+    default: m.DailyAuspiciousPopupModal,
+  })),
+);
+const DailyAuspiciousSection = lazy(() =>
+  import('./components/DailyAuspiciousSection').then((m) => ({ default: m.DailyAuspiciousSection })),
+);
+const DestinyEncyclopediaSection = lazy(() =>
+  import('./components/DestinyEncyclopediaSection').then((m) => ({
+    default: m.DestinyEncyclopediaSection,
+  })),
+);
+const KnowledgeGuideSection = lazy(() =>
+  import('./components/KnowledgeGuideSection').then((m) => ({ default: m.KnowledgeGuideSection })),
+);
+const LegalTermsModal = lazy(() =>
+  import('./components/LegalTermsModal').then((m) => ({ default: m.LegalTermsModal })),
+);
+const MindProgrammingSection = lazy(() =>
+  import('./components/MindProgrammingSection').then((m) => ({ default: m.MindProgrammingSection })),
+);
+const NumerologyWheelSection = lazy(() =>
+  import('./components/NumerologyWheelSection').then((m) => ({ default: m.NumerologyWheelSection })),
+);
+const PointsHistoryModal = lazy(() =>
+  import('./components/PointsHistoryModal').then((m) => ({ default: m.PointsHistoryModal })),
+);
+const PointsMissionsSection = lazy(() =>
+  import('./components/PointsMissionsSection').then((m) => ({ default: m.PointsMissionsSection })),
+);
+const PrivateBookingSection = lazy(() =>
+  import('./components/PrivateBookingSection').then((m) => ({ default: m.PrivateBookingSection })),
+);
+const ShareQuoteModal = lazy(() =>
+  import('./components/ShareQuoteModal').then((m) => ({ default: m.ShareQuoteModal })),
+);
+const ShareReadingResultModal = lazy(() =>
+  import('./components/ShareReadingResultModal').then((m) => ({
+    default: m.ShareReadingResultModal,
+  })),
+);
+const ShareReferralModal = lazy(() =>
+  import('./components/ShareReferralModal').then((m) => ({ default: m.ShareReferralModal })),
+);
+const ShopAndEbooksSection = lazy(() =>
+  import('./components/ShopAndEbooksSection').then((m) => ({ default: m.ShopAndEbooksSection })),
+);
+const SingleCardSection = lazy(() =>
+  import('./components/SingleCardSection').then((m) => ({ default: m.SingleCardSection })),
+);
+const SiteEditorModal = lazy(() =>
+  import('./components/SiteEditorModal').then((m) => ({ default: m.SiteEditorModal })),
+);
+const SoulAssessmentSection = lazy(() =>
+  import('./components/SoulAssessmentSection').then((m) => ({ default: m.SoulAssessmentSection })),
+);
+const TeacherProfileSection = lazy(() =>
+  import('./components/TeacherProfileSection').then((m) => ({ default: m.TeacherProfileSection })),
+);
+const ThreeCardSection = lazy(() =>
+  import('./components/ThreeCardSection').then((m) => ({ default: m.ThreeCardSection })),
+);
 import {
   buildReferralShareUrl,
   copyTextReliably,
@@ -341,8 +394,15 @@ export default function App() {
   const pointsHistory = pointsState.history;
 
   const [member, setMember] = useState<MemberProfile | null>(null);
-  const [memberToken, setMemberToken] = useState<string | null>(null);
-  const memberTokenRef = useRef<string | null>(null);
+  const MEMBER_SESSION_TOKEN_KEY = 'jitdermtae_member_session_v1';
+  const [memberToken, setMemberToken] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(MEMBER_SESSION_TOKEN_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const memberTokenRef = useRef<string | null>(memberToken);
 
   // Member Inbox & Auto-Popup Notifications (Confirmed bookings, order approvals, admin messages)
   const [inboxMessages, setInboxMessages] = useState<MemberInboxMessage[]>([]);
@@ -516,14 +576,30 @@ export default function App() {
     [openAdminBackofficeAt],
   );
 
+  const [isTeacherInboxOpen, setIsTeacherInboxOpen] = useState(false);
+  const [teacherPopupDismissedSig, setTeacherPopupDismissedSig] = useState<string | null>(null);
+
+  const teacherAlertSignature = useMemo(() => {
+    if (!teacherPendingAlerts.isTeacher || teacherPendingAlerts.totalPendingCount <= 0) return '';
+    return [
+      teacherPendingAlerts.totalPendingCount,
+      teacherPendingAlerts.pendingBookings[0]?.bookingRef ?? '',
+      teacherPendingAlerts.pendingOrders[0]?.orderCode ?? '',
+      teacherPendingAlerts.pendingMemberships[0]?.paymentCode ?? '',
+      teacherPendingAlerts.pendingReviews[0]?.id ?? '',
+      teacherPendingAlerts.pinAlertMembers[0]?.memberId ?? '',
+    ].join('|');
+  }, [teacherPendingAlerts]);
+
   const activePopupNotification = useMemo(() => {
-    if (isInboxOpen || !memberToken) return null;
+    // Teacher (0858363555) uses her own distinct Crimson-Gold TeacherFloatingAlertPopup
+    if (teacherPendingAlerts.isTeacher || isInboxOpen || !memberToken) return null;
     return (
       inboxMessages.find(
         (m) => !m.isRead && (m.highlight || Boolean(m.actionUrl)) && !dismissedPopupIds.includes(m.id),
       ) ?? null
     );
-  }, [inboxMessages, dismissedPopupIds, isInboxOpen, memberToken]);
+  }, [teacherPendingAlerts.isTeacher, inboxMessages, dismissedPopupIds, isInboxOpen, memberToken]);
 
   const [pendingPinPrompt, setPendingPinPrompt] = useState<{
     identifier: string;
@@ -925,6 +1001,11 @@ export default function App() {
         if (data.memberToken) {
           memberTokenRef.current = data.memberToken;
           setMemberToken(data.memberToken);
+          try {
+            sessionStorage.setItem(MEMBER_SESSION_TOKEN_KEY, data.memberToken);
+          } catch {
+            // Ignore
+          }
         }
         setPendingPinPrompt(null);
         setMember(data.member);
@@ -1506,6 +1587,11 @@ export default function App() {
     if (nextMemberToken) {
       memberTokenRef.current = nextMemberToken;
       setMemberToken(nextMemberToken);
+      try {
+        sessionStorage.setItem(MEMBER_SESSION_TOKEN_KEY, nextMemberToken);
+      } catch {
+        // Ignore
+      }
     }
     setPendingPinPrompt(null);
     setMember(nextMember);
@@ -1701,6 +1787,12 @@ export default function App() {
             void fetchMemberInbox();
           }
         }}
+        onOpenTeacherInbox={() => {
+          setIsTeacherInboxOpen(true);
+          if (memberTokenRef.current) {
+            void fetchTeacherPendingAlerts();
+          }
+        }}
         onOpenCart={() => setIsCartOpen(true)}
         onOpenAuth={() => setIsAuthOpen(true)}
         onOpenPointsHistory={() => setIsPointsHistoryOpen(true)}
@@ -1729,8 +1821,8 @@ export default function App() {
         onOpenBackofficeTab={openAdminBackofficeAt}
       />
 
-      {/* Always-Visible Unread Notification Alert Strip (Bookings, Orders, Teacher Messages) */}
-      {memberToken && inboxUnreadCount > 0 && inboxMessages[0] && (
+      {/* Always-Visible Unread Notification Alert Strip (Regular Members Only — Teacher uses Crimson-Gold Box above) */}
+      {!teacherPendingAlerts.isTeacher && memberToken && inboxUnreadCount > 0 && inboxMessages[0] && (
         <div className="border-b-2 border-[#059669] bg-gradient-to-r from-[#065F46] via-[#0F766E] to-[#0E7490] px-4 py-2.5 text-white shadow-xs sm:px-6">
           <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2.5">
             <button
@@ -2010,6 +2102,13 @@ export default function App() {
               onSelectSubTab={(subId) => scrollToSection(subId)}
             />
 
+            <Suspense
+              fallback={
+                <div className="py-16 text-center text-sm font-semibold text-[#5846B4]">
+                  กำลังเปิดเนื้อหาส่วนนี้สักครู่ค่ะ...
+                </div>
+              }
+            >
             {/* Zone 1: ดูดวง & พยากรณ์ */}
             {activeZone === 'divination' && activeSubTab === 'daily-auspicious' && (
               <DailyAuspiciousSection
@@ -2303,6 +2402,7 @@ export default function App() {
                 onOpenAuth={(reason) => openAuthModal(reason)}
               />
             )}
+            </Suspense>
             {/* Bottom Return-to-4-Zones Strip so users can switch zones without scrolling back up */}
             <div className="border-t border-[#D8CFF2] bg-gradient-to-r from-[#F6F0FF] via-[#F2F6FF] to-[#EEF9FA] py-6">
               <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 sm:px-6">
@@ -2349,114 +2449,129 @@ export default function App() {
         onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
       />
 
-      <CartDrawer
-        isOpen={isCartOpen}
-        items={cartItems}
-        availablePoints={points}
-        membershipTierId={membershipTierId}
-        member={member}
-        memberToken={memberToken}
-        capturedRefCode={capturedRefCode}
-        onClose={() => setIsCartOpen(false)}
-        onUpdateQty={handleUpdateCartQty}
-        onRemoveItem={handleRemoveCartItem}
-        onCheckout={handleCheckout}
-        onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
-      />
+      <Suspense fallback={null}>
+        {isCartOpen && (
+          <CartDrawer
+            isOpen={isCartOpen}
+            items={cartItems}
+            availablePoints={points}
+            membershipTierId={membershipTierId}
+            member={member}
+            memberToken={memberToken}
+            capturedRefCode={capturedRefCode}
+            onClose={() => setIsCartOpen(false)}
+            onUpdateQty={handleUpdateCartQty}
+            onRemoveItem={handleRemoveCartItem}
+            onCheckout={handleCheckout}
+            onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
+          />
+        )}
 
-      <PointsHistoryModal
-        isOpen={isPointsHistoryOpen}
-        points={points}
-        membershipLabel={membershipDisplayLabel}
-        transactions={pointsHistory}
-        onClose={() => setIsPointsHistoryOpen(false)}
-      />
+        {isPointsHistoryOpen && (
+          <PointsHistoryModal
+            isOpen={isPointsHistoryOpen}
+            points={points}
+            membershipLabel={membershipDisplayLabel}
+            transactions={pointsHistory}
+            onClose={() => setIsPointsHistoryOpen(false)}
+          />
+        )}
 
-      <ShareReferralModal
-        isOpen={isShareModalOpen}
-        brandThai={siteConfig.brandThai}
-        referralCode={member?.referralCode}
-        isVip={hasPaidPerks}
-        isVipPaused={isVipPaused}
-        savedUnpaidCommission={member?.unpaidCommission ?? 0}
-        onClose={() => setIsShareModalOpen(false)}
-        onOpenAuth={() => setIsAuthOpen(true)}
-      />
+        {isShareModalOpen && (
+          <ShareReferralModal
+            isOpen={isShareModalOpen}
+            brandThai={siteConfig.brandThai}
+            referralCode={member?.referralCode}
+            isVip={hasPaidPerks}
+            isVipPaused={isVipPaused}
+            savedUnpaidCommission={member?.unpaidCommission ?? 0}
+            onClose={() => setIsShareModalOpen(false)}
+            onOpenAuth={() => setIsAuthOpen(true)}
+          />
+        )}
 
-      <ShareQuoteModal
-        isOpen={isShareQuoteOpen}
-        brandThai={siteConfig.brandThai}
-        cards={oracleCards}
-        customImages={customImages}
-        referralCode={member?.referralCode}
-        missionPoints={hasPaidPerks ? 40 : 20}
-        alreadyRewarded={Boolean(missions.find((m) => m.id === 'share')?.completed)}
-        onClose={() => setIsShareQuoteOpen(false)}
-        onShareRewardTriggered={(channelLabel) => handleShareQuoteRewarded(channelLabel)}
-      />
+        {isShareQuoteOpen && (
+          <ShareQuoteModal
+            isOpen={isShareQuoteOpen}
+            brandThai={siteConfig.brandThai}
+            cards={oracleCards}
+            customImages={customImages}
+            referralCode={member?.referralCode}
+            missionPoints={hasPaidPerks ? 40 : 20}
+            alreadyRewarded={Boolean(missions.find((m) => m.id === 'share')?.completed)}
+            onClose={() => setIsShareQuoteOpen(false)}
+            onShareRewardTriggered={(channelLabel) => handleShareQuoteRewarded(channelLabel)}
+          />
+        )}
 
-      <ShareReadingResultModal
-        isOpen={readingShareState.isOpen}
-        initialPayload={readingShareState.payload}
-        allowTemplateSwitcher={readingShareState.allowTemplateSwitcher}
-        brandThai={siteConfig.brandThai}
-        contactLineLabel={siteConfig.contactLineLabel}
-        numerologyEntries={numerologyEntries}
-        oracleCards={oracleCards}
-        customImages={customImages}
-        logoUrl={siteImages.logo}
-        referralCode={member?.referralCode}
-        defaultAuthorName={member?.name || ''}
-        onClose={() =>
-          setReadingShareState((prev) => ({
-            ...prev,
-            isOpen: false,
-          }))
-        }
-        onShareCompleted={(channelLabel, modeLabel) => {
-          showToast(`เตรียมแชร์การ์ด${modeLabel} (${channelLabel}) เรียบร้อยค่ะ`);
-        }}
-        onRequestReview={handleRequestReview}
-      />
+        {readingShareState.isOpen && (
+          <ShareReadingResultModal
+            isOpen={readingShareState.isOpen}
+            initialPayload={readingShareState.payload}
+            allowTemplateSwitcher={readingShareState.allowTemplateSwitcher}
+            brandThai={siteConfig.brandThai}
+            contactLineLabel={siteConfig.contactLineLabel}
+            numerologyEntries={numerologyEntries}
+            oracleCards={oracleCards}
+            customImages={customImages}
+            logoUrl={siteImages.logo}
+            referralCode={member?.referralCode}
+            defaultAuthorName={member?.name || ''}
+            onClose={() =>
+              setReadingShareState((prev) => ({
+                ...prev,
+                isOpen: false,
+              }))
+            }
+            onShareCompleted={(channelLabel, modeLabel) => {
+              showToast(`เตรียมแชร์การ์ด${modeLabel} (${channelLabel}) เรียบร้อยค่ะ`);
+            }}
+            onRequestReview={handleRequestReview}
+          />
+        )}
 
-      <AuthModal
-        isOpen={isAuthOpen}
-        member={member}
-        memberToken={memberToken}
-        pendingPinPrompt={pendingPinPrompt}
-        membershipLabel={membershipDisplayLabel}
-        points={points}
-        capturedRefCode={capturedRefCode}
-        promptNotice={authPromptNotice}
-        onClose={() => {
-          setIsAuthOpen(false);
-          setAuthPromptNotice(null);
-        }}
-        onRenewVip={() => {
-          setIsAuthOpen(false);
-          setAuthPromptNotice(null);
-          scrollToSection('membership');
-        }}
-        onMemberAuthenticated={(nextMember, isNew, nextToken) => {
-          setAuthPromptNotice(null);
-          handleMemberAuthenticated(nextMember, isNew, nextToken);
-        }}
-        onRefreshMember={refreshMemberProfile}
-        onLogout={() => {
-          memberTokenRef.current = null;
-          setMemberToken(null);
-          setPendingPinPrompt(null);
-          setMember(null);
-          setMembershipTierId('free');
-          try {
-            localStorage.removeItem(MEMBER_EMAIL_KEY);
-          } catch {
-            // Ignore
-          }
-          showToast('ออกจากระบบเรียบร้อยแล้ว');
-        }}
-        onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
-      />
+        {isAuthOpen && (
+          <AuthModal
+            isOpen={isAuthOpen}
+            member={member}
+            memberToken={memberToken}
+            pendingPinPrompt={pendingPinPrompt}
+            membershipLabel={membershipDisplayLabel}
+            points={points}
+            capturedRefCode={capturedRefCode}
+            promptNotice={authPromptNotice}
+            onClose={() => {
+              setIsAuthOpen(false);
+              setAuthPromptNotice(null);
+            }}
+            onRenewVip={() => {
+              setIsAuthOpen(false);
+              setAuthPromptNotice(null);
+              scrollToSection('membership');
+            }}
+            onMemberAuthenticated={(nextMember, isNew, nextToken) => {
+              setAuthPromptNotice(null);
+              handleMemberAuthenticated(nextMember, isNew, nextToken);
+            }}
+            onRefreshMember={refreshMemberProfile}
+            onLogout={() => {
+              memberTokenRef.current = null;
+              setMemberToken(null);
+              setPendingPinPrompt(null);
+              setMember(null);
+              setMembershipTierId('free');
+              try {
+                localStorage.removeItem(MEMBER_EMAIL_KEY);
+                sessionStorage.removeItem(MEMBER_SESSION_TOKEN_KEY);
+              } catch {
+                // Ignore
+              }
+              showToast('ออกจากระบบเรียบร้อยแล้ว');
+            }}
+            onOpenLegalTerms={() => setIsLegalTermsOpen(true)}
+          />
+        )}
+      </Suspense>
 
       <AppLaunchSplash
         logoUrl={siteImages.logo}
@@ -2464,9 +2579,8 @@ export default function App() {
         onComplete={handleSplashComplete}
       />
 
-      <DailyAuspiciousPopupModal
-        isOpen={
-          isSplashDone &&
+      <Suspense fallback={null}>
+        {isSplashDone &&
           isDailyPopupOpen &&
           !isAuthOpen &&
           !isAdminOpen &&
@@ -2476,24 +2590,65 @@ export default function App() {
           !isShareModalOpen &&
           !isShareQuoteOpen &&
           !readingShareState.isOpen &&
-          !isPointsHistoryOpen
-        }
-        latestAnnouncement={announcements[0] ?? null}
-        autoAdvanceSeconds={isDailyPopupSequence ? 18 : 0}
-        hasNextZonePopup={isDailyPopupSequence}
-        isFreeTrialExpired={isFreeTrialExpired}
-        isUnlockedDaily={membershipTierId !== 'free' || isAdminAuthenticated}
-        freeTrialDaysUsed={member ? Math.min(7, freeTrialDaysUsed) : undefined}
-        onDismissForToday={dismissDailyPopupForToday}
-        onOpenFullGuide={openFullDailyGuideFromPopup}
-        onOpenMembership={openMembershipFromDailyPopup}
+          !isPointsHistoryOpen && (
+            <DailyAuspiciousPopupModal
+              isOpen={true}
+              latestAnnouncement={announcements[0] ?? null}
+              autoAdvanceSeconds={isDailyPopupSequence ? 18 : 0}
+              hasNextZonePopup={isDailyPopupSequence}
+              isFreeTrialExpired={isFreeTrialExpired}
+              isUnlockedDaily={membershipTierId !== 'free' || isAdminAuthenticated}
+              freeTrialDaysUsed={member ? Math.min(7, freeTrialDaysUsed) : undefined}
+              onDismissForToday={dismissDailyPopupForToday}
+              onOpenFullGuide={openFullDailyGuideFromPopup}
+              onOpenMembership={openMembershipFromDailyPopup}
+            />
+          )}
+
+        {isLegalTermsOpen && (
+          <LegalTermsModal
+            isOpen={isLegalTermsOpen}
+            onClose={() => setIsLegalTermsOpen(false)}
+            brandThai={siteConfig.brandThai}
+            contactLineLabel={siteConfig.contactLineLabel}
+          />
+        )}
+      </Suspense>
+
+      <TeacherFloatingAlertPopup
+        alerts={teacherPendingAlerts}
+        visible={Boolean(
+          teacherPendingAlerts.isTeacher &&
+            teacherPendingAlerts.totalPendingCount > 0 &&
+            !isAdminOpen &&
+            !isEditorOpen &&
+            !isTeacherInboxOpen &&
+            !isInboxOpen &&
+            !isAuthOpen &&
+            teacherAlertSignature &&
+            teacherPopupDismissedSig !== teacherAlertSignature,
+        )}
+        onDismiss={() => setTeacherPopupDismissedSig(teacherAlertSignature)}
+        onOpenTeacherInbox={() => {
+          setIsTeacherInboxOpen(true);
+          void fetchTeacherPendingAlerts();
+        }}
+        onOpenBackofficeTab={openAdminBackofficeAt}
       />
 
-      <LegalTermsModal
-        isOpen={isLegalTermsOpen}
-        onClose={() => setIsLegalTermsOpen(false)}
-        brandThai={siteConfig.brandThai}
-        contactLineLabel={siteConfig.contactLineLabel}
+      <TeacherInboxModal
+        isOpen={isTeacherInboxOpen}
+        alerts={teacherPendingAlerts}
+        onClose={() => setIsTeacherInboxOpen(false)}
+        onRefresh={() => {
+          void fetchTeacherPendingAlerts();
+          void fetchMemberInbox();
+        }}
+        onOpenBackofficeTab={openAdminBackofficeAt}
+        onOpenGeneralMemberInbox={() => {
+          setIsInboxOpen(true);
+          void fetchMemberInbox();
+        }}
       />
 
       <MemberInboxPopupBanner
@@ -2527,60 +2682,66 @@ export default function App() {
         onOpenAuth={() => setIsAuthOpen(true)}
       />
 
-      <AdminBackofficeModal
-        isOpen={isAdminOpen}
-        initialTab={adminLaunchTarget.tab}
-        initialScheduleSubView={adminLaunchTarget.scheduleSubView}
-        onPendingDataChanged={() => {
-          void fetchTeacherPendingAlerts();
-          void fetchMemberInbox();
-        }}
-        onClose={() => {
-          setIsAdminOpen(false);
-          setBookingRefreshKey((k) => k + 1);
-          const mId = getMemberIdentifier(member);
-          if (mId) {
-            void refreshMemberProfile(mId);
-          }
-          void fetchMemberInbox();
-          void fetchTeacherPendingAlerts();
-          void fetchPublicAndMyReviews(member?.email || undefined);
-          fetchAnnouncements();
-          fetchPublicStats();
-        }}
-        onOpenSiteEditor={() => setIsEditorOpen(true)}
-        onAdminSessionChange={setIsAdminAuthenticated}
-        onOpenKnowledgeGuide={() => {
-          setIsAdminOpen(false);
-          scrollToSection('knowledge-guide');
-          showToast('เปิดสิทธิ์โหมดอาจารย์แล้ว — สามารถอ่านคลังความรู้ 2027 ครบทั้ง 11 บทได้ทันทีค่ะ');
-        }}
-      />
+      <Suspense fallback={null}>
+        {isAdminOpen && (
+          <AdminBackofficeModal
+            isOpen={isAdminOpen}
+            initialTab={adminLaunchTarget.tab}
+            initialScheduleSubView={adminLaunchTarget.scheduleSubView}
+            onPendingDataChanged={() => {
+              void fetchTeacherPendingAlerts();
+              void fetchMemberInbox();
+            }}
+            onClose={() => {
+              setIsAdminOpen(false);
+              setBookingRefreshKey((k) => k + 1);
+              const mId = getMemberIdentifier(member);
+              if (mId) {
+                void refreshMemberProfile(mId);
+              }
+              void fetchMemberInbox();
+              void fetchTeacherPendingAlerts();
+              void fetchPublicAndMyReviews(member?.email || undefined);
+              fetchAnnouncements();
+              fetchPublicStats();
+            }}
+            onOpenSiteEditor={() => setIsEditorOpen(true)}
+            onAdminSessionChange={setIsAdminAuthenticated}
+            onOpenKnowledgeGuide={() => {
+              setIsAdminOpen(false);
+              scrollToSection('knowledge-guide');
+              showToast('เปิดสิทธิ์โหมดอาจารย์แล้ว — สามารถอ่านคลังความรู้ 2027 ครบทั้ง 11 บทได้ทันทีค่ะ');
+            }}
+          />
+        )}
 
-      <SiteEditorModal
-        isOpen={isEditorOpen}
-        dataConfig={dataConfig}
-        siteConfig={siteConfig}
-        siteImages={siteImages}
-        numerologyEntries={numerologyEntries}
-        oracleCards={oracleCards}
-        customCardImages={customImages}
-        oracleOverrides={oracleOverrides}
-        numerologyOverrides={numerologyOverrides}
-        onClose={() => setIsEditorOpen(false)}
-        onUpdateOracleCard={handleUpdateOracleCard}
-        onUpdateNumerologyEntry={handleUpdateNumerologyEntry}
-        onUpdateSiteConfig={handleUpdateSiteConfig}
-        onUploadSiteImage={handleUploadSiteImage}
-        onDeleteSiteImage={handleDeleteSiteImage}
-        onUploadSingleCardImage={handleUploadSingleCardImage}
-        onUploadBatchCardImages={handleUploadBatchCardImages}
-        onDeleteCardImage={handleDeleteCardImage}
-        onClearAllCardImages={handleClearAllCardImages}
-        onSaveAndSyncExternalDb={handleSaveAndSyncData}
-        onImportFullBackup={handleImportFullBackup}
-        onResetAllCustomizations={handleResetAllCustomizations}
-      />
+        {isEditorOpen && (
+          <SiteEditorModal
+            isOpen={isEditorOpen}
+            dataConfig={dataConfig}
+            siteConfig={siteConfig}
+            siteImages={siteImages}
+            numerologyEntries={numerologyEntries}
+            oracleCards={oracleCards}
+            customCardImages={customImages}
+            oracleOverrides={oracleOverrides}
+            numerologyOverrides={numerologyOverrides}
+            onClose={() => setIsEditorOpen(false)}
+            onUpdateOracleCard={handleUpdateOracleCard}
+            onUpdateNumerologyEntry={handleUpdateNumerologyEntry}
+            onUpdateSiteConfig={handleUpdateSiteConfig}
+            onUploadSiteImage={handleUploadSiteImage}
+            onDeleteSiteImage={handleDeleteSiteImage}
+            onUploadSingleCardImage={handleUploadSingleCardImage}
+            onUploadBatchCardImages={handleUploadBatchCardImages}
+            onDeleteCardImage={handleDeleteCardImage}
+            onClearAllCardImages={handleClearAllCardImages}
+            onSaveAndSyncExternalDb={handleSaveAndSyncData}
+            onImportFullBackup={handleImportFullBackup}
+            onResetAllCustomizations={handleResetAllCustomizations}
+          />
+        )}
+      </Suspense>
 
       <SmartGuideOverlay
         brandThai={siteConfig.brandThai}

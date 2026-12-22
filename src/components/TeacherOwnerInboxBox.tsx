@@ -9,9 +9,11 @@ import {
   ChevronUp,
   Crown,
   KeyRound,
+  MailOpen,
   RefreshCw,
   ShieldCheck,
   Star,
+  X,
 } from 'lucide-react';
 
 export type TeacherBackofficeTargetTab =
@@ -525,5 +527,533 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
         </div>
       </div>
     </section>
+  );
+};
+
+/* ============================================================================
+ * 2. Floating Teacher-Only Alert Popup (Strictly for 0858363555 — Distinct Crimson-Gold)
+ *    Appears automatically on the front of the app even when NOT inside Backoffice
+ * ============================================================================ */
+interface TeacherFloatingAlertPopupProps {
+  alerts: TeacherPendingAlertsData;
+  visible: boolean;
+  onDismiss: () => void;
+  onOpenTeacherInbox: () => void;
+  onOpenBackofficeTab: (
+    tab: TeacherBackofficeTargetTab,
+    scheduleSubView?: 'schedule' | 'bookings',
+  ) => void;
+}
+
+export const TeacherFloatingAlertPopup: React.FC<TeacherFloatingAlertPopupProps> = ({
+  alerts,
+  visible,
+  onDismiss,
+  onOpenTeacherInbox,
+  onOpenBackofficeTab,
+}) => {
+  if (!visible || !alerts.isTeacher || alerts.totalPendingCount <= 0) return null;
+
+  const primaryTarget: { tab: TeacherBackofficeTargetTab; subView?: 'bookings' } =
+    alerts.pendingBookingsCount > 0
+      ? { tab: 'schedule', subView: 'bookings' }
+      : alerts.pendingOrdersCount > 0
+        ? { tab: 'orders' }
+        : alerts.pendingMembershipsCount > 0
+          ? { tab: 'overview' }
+          : alerts.pendingReviewsCount > 0
+            ? { tab: 'reviews' }
+            : { tab: 'members' };
+
+  const firstBooking = alerts.pendingBookings[0];
+  const firstOrder = alerts.pendingOrders[0];
+  const firstMembership = alerts.pendingMemberships[0];
+
+  const headlineSummary = firstBooking
+    ? `คิวจองดูดวงใหม่: คุณ${firstBooking.customerName} (${firstBooking.customerContact})`
+    : firstOrder
+      ? `คำสั่งซื้อใหม่: คุณ${firstOrder.customerName} · ฿${firstOrder.finalTotal.toLocaleString('th-TH')}`
+      : firstMembership
+        ? `แจ้งโอนสมัครสมาชิก: คุณ${firstMembership.memberName} · ${firstMembership.tierName}`
+        : alerts.pendingReviewsCount > 0
+          ? `มีรีวิวใหม่รอตรวจ ${alerts.pendingReviewsCount} รายการ`
+          : `มีสมาชิกขอปลดล็อก/รีเซ็ต PIN ${alerts.pinAlertCount} รายการ`;
+
+  const subDetailSummary = firstBooking
+    ? `${firstBooking.packageTitle} · วันนัด ${firstBooking.preferredDateLabel} เวลา ${firstBooking.preferredSlot}`
+    : firstOrder
+      ? firstOrder.itemsSummary
+      : firstMembership
+        ? `ยอดโอน ฿${firstMembership.amount.toLocaleString('th-TH')} · รหัส ${firstMembership.paymentCode}`
+        : 'แตะเปิดกล่องข้อความอาจารย์เพื่อดูรายละเอียด หรือเข้าหลังบ้านดำเนินการต่อได้เลยค่ะ';
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-4 left-3 right-3 z-50 mx-auto max-w-lg sm:bottom-6 sm:left-auto sm:right-6"
+    >
+      <div className="overflow-hidden rounded-3xl border-2 border-[#F5C542] bg-white shadow-2xl">
+        {/* Distinct Royal Crimson-Gold Strip (Completely different from member's teal/green box) */}
+        <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#7F1D1D] via-[#B91C1C] to-[#B45309] px-4 py-3 text-white">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FEF08A] text-[#991B1B]">
+              <BellRing className="h-4 w-4 animate-bounce" />
+              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444]" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#DC2626] border border-white" />
+              </span>
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-[10px] font-bold tracking-wide text-[#FEF08A]">
+                เฉพาะอาจารย์ (0858363555) · กล่องแจ้งเตือนด่วน
+              </p>
+              <p className="truncate text-xs sm:text-sm font-extrabold text-white">
+                มีเรื่องจากสมาชิกรออาจารย์อนุมัติ {alerts.totalPendingCount} รายการ
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onDismiss}
+            aria-label="พับแถบแจ้งเตือนอาจารย์"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Summary Content */}
+        <div className="space-y-3 p-4 sm:p-5">
+          {/* Pending Topic Badges */}
+          <div className="flex flex-wrap gap-1.5">
+            {alerts.pendingBookingsCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#FEE2E2] px-2 py-0.5 text-[11px] font-extrabold text-[#991B1B] animate-pulse">
+                ● คิวดูดวง {alerts.pendingBookingsCount}
+              </span>
+            )}
+            {alerts.pendingOrdersCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF3C7] px-2 py-0.5 text-[11px] font-extrabold text-[#92400E] animate-pulse">
+                ● สั่งซื้อ {alerts.pendingOrdersCount}
+              </span>
+            )}
+            {alerts.pendingMembershipsCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#EDE9FE] px-2 py-0.5 text-[11px] font-extrabold text-[#5B21B6] animate-pulse">
+                ● สมัครสมาชิก {alerts.pendingMembershipsCount}
+              </span>
+            )}
+            {alerts.pendingReviewsCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#FCE7F3] px-2 py-0.5 text-[11px] font-extrabold text-[#9D174D]">
+                ● รีวิว {alerts.pendingReviewsCount}
+              </span>
+            )}
+            {alerts.pinAlertCount > 0 && (
+              <span className="inline-flex items-center gap-1 rounded-md bg-[#FEE2E2] px-2 py-0.5 text-[11px] font-extrabold text-[#991B1B]">
+                ● ปลดล็อก PIN {alerts.pinAlertCount}
+              </span>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-[#FECACA] bg-[#FFF8F6] px-3.5 py-2.5">
+            <p className="text-xs sm:text-sm font-extrabold text-[#241442] leading-snug">
+              {headlineSummary}
+            </p>
+            <p className="mt-1 text-xs font-medium text-[#7F1D1D] leading-relaxed">
+              {subDetailSummary}
+            </p>
+          </div>
+
+          {/* 2 Clear Action Buttons: Inspect Details First OR Jump Straight to Backoffice */}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onOpenTeacherInbox}
+              className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#B91C1C] bg-[#FFF5F5] hover:bg-[#FEE2E2] px-3.5 text-xs sm:text-sm font-extrabold text-[#991B1B] cursor-pointer"
+            >
+              <MailOpen className="h-4 w-4 shrink-0" />
+              <span>กดดูรายละเอียดทั้งหมด</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onDismiss();
+                onOpenBackofficeTab(primaryTarget.tab, primaryTarget.subView);
+              }}
+              className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#991B1B] to-[#B45309] hover:from-[#7F1D1D] hover:to-[#92400E] px-4 text-xs sm:text-sm font-extrabold text-[#FEF08A] shadow-sm cursor-pointer"
+            >
+              <span>เข้าหลังบ้านดำเนินการ</span>
+              <ArrowRight className="h-4 w-4 shrink-0" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ============================================================================
+ * 3. Dedicated Teacher Inbox Modal (Strictly for 0858363555)
+ *    Lets the teacher read all incoming member notifications cleanly BEFORE entering Backoffice
+ * ============================================================================ */
+interface TeacherInboxModalProps {
+  isOpen: boolean;
+  alerts: TeacherPendingAlertsData;
+  onClose: () => void;
+  onRefresh: () => void;
+  onOpenBackofficeTab: (
+    tab: TeacherBackofficeTargetTab,
+    scheduleSubView?: 'schedule' | 'bookings',
+  ) => void;
+  onOpenGeneralMemberInbox?: () => void;
+}
+
+export const TeacherInboxModal: React.FC<TeacherInboxModalProps> = ({
+  isOpen,
+  alerts,
+  onClose,
+  onRefresh,
+  onOpenBackofficeTab,
+  onOpenGeneralMemberInbox,
+}) => {
+  const [refreshing, setRefreshing] = useState(false);
+
+  if (!isOpen || !alerts.isTeacher) return null;
+
+  const hasPending = alerts.totalPendingCount > 0;
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    onRefresh();
+    window.setTimeout(() => setRefreshing(false), 700);
+  };
+
+  const jumpToBackoffice = (
+    tab: TeacherBackofficeTargetTab,
+    scheduleSubView?: 'schedule' | 'bookings',
+  ) => {
+    onClose();
+    onOpenBackofficeTab(tab, scheduleSubView);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#1A0A0A]/65 p-0 sm:p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label="กล่องข้อความแจ้งเตือนเฉพาะอาจารย์"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border-2 border-[#F5C542] bg-white shadow-2xl">
+        {/* Executive Crimson-Gold Header */}
+        <div
+          className={`flex items-center justify-between gap-3 px-5 py-4 text-white ${
+            hasPending
+              ? 'bg-gradient-to-r from-[#7F1D1D] via-[#B91C1C] to-[#B45309]'
+              : 'bg-gradient-to-r from-[#31165C] via-[#4C1D95] to-[#1E3A5F]'
+          }`}
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#FEF08A] text-[#991B1B]">
+              {hasPending ? (
+                <BellRing className="h-5 w-5 animate-bounce" />
+              ) : (
+                <CheckCircle2 className="h-5 w-5 text-[#059669]" />
+              )}
+            </div>
+            <div className="min-w-0">
+              <p className="inline-flex items-center gap-1 rounded-md bg-black/25 px-2 py-0.5 text-[10px] font-bold text-[#FEF08A]">
+                <ShieldCheck className="h-3 w-3" />
+                กล่องข้อความเฉพาะอาจารย์ (0858363555)
+              </p>
+              <h3 className="mt-0.5 font-display text-base sm:text-lg font-extrabold truncate">
+                {hasPending
+                  ? `มีเรื่องจากสมาชิกรอดำเนินการ ${alerts.totalPendingCount} รายการ`
+                  : 'เคลียร์งานจากสมาชิกครบทั้งหมดแล้วค่ะ ✓'}
+              </h3>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+              title="เช็กรายการใหม่ล่าสุด"
+            >
+              <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="ปิดกล่องข้อความอาจารย์"
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Pending Requests Body */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#FFFBF9]">
+          {/* Quick Category Overview Row */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[
+              {
+                key: 'bookings',
+                label: 'คิวจองดูดวง',
+                count: alerts.pendingBookingsCount,
+                tab: 'schedule' as TeacherBackofficeTargetTab,
+                sub: 'bookings' as const,
+              },
+              {
+                key: 'orders',
+                label: 'สั่งซื้อสินค้า',
+                count: alerts.pendingOrdersCount,
+                tab: 'orders' as TeacherBackofficeTargetTab,
+              },
+              {
+                key: 'memberships',
+                label: 'สมัครสมาชิก',
+                count: alerts.pendingMembershipsCount,
+                tab: 'overview' as TeacherBackofficeTargetTab,
+              },
+              {
+                key: 'reviews',
+                label: 'รีวิวรอตรวจ',
+                count: alerts.pendingReviewsCount,
+                tab: 'reviews' as TeacherBackofficeTargetTab,
+              },
+            ].map((item) => {
+              const active = item.count > 0;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => jumpToBackoffice(item.tab, item.sub)}
+                  className={`rounded-xl border-2 px-3 py-2 text-left transition-all cursor-pointer ${
+                    active
+                      ? 'border-[#DC2626] bg-[#FEF2F2] text-[#991B1B]'
+                      : 'border-[#D1FAE5] bg-[#F0FDF4] text-[#166534]'
+                  }`}
+                >
+                  <p className="text-[11px] font-bold truncate">{item.label}</p>
+                  <p
+                    className={`mt-0.5 text-sm font-extrabold tabular-nums ${
+                      active ? 'animate-pulse' : ''
+                    }`}
+                  >
+                    {active ? `● รอ ${item.count} รายการ` : '✓ ครบแล้ว'}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          {!hasPending ? (
+            <div className="rounded-2xl border-2 border-[#A7F3D0] bg-[#ECFDF5] p-6 text-center space-y-2">
+              <CheckCircle2 className="mx-auto h-10 w-10 text-[#059669]" />
+              <p className="text-base font-extrabold text-[#065F46]">
+                ไม่มีรายการค้างรออนุมัติในขณะนี้ค่ะ
+              </p>
+              <p className="text-xs sm:text-sm text-[#047857]">
+                เมื่อมีสมาชิกจองดูดวง สั่งซื้อ Ebook/ชุดไพ่ หรือแจ้งโอนสมัครสมาชิกเข้ามา ระบบจะเด้งแจ้งเตือนสีแดง-ทองให้ท่านอาจารย์ทราบที่นี่ทันทีค่ะ
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {/* Pending Bookings */}
+              {alerts.pendingBookings.map((bk) => (
+                <div
+                  key={bk.bookingRef}
+                  className="rounded-2xl border-2 border-[#FCA5A5] bg-white p-4 shadow-xs space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-2.5 py-0.5 text-[11px] font-extrabold text-white animate-pulse">
+                      ● จองคิวดูดวงใหม่
+                    </span>
+                    <span className="font-display text-xs font-extrabold text-[#4C1D95] tabular-nums">
+                      รหัส {bk.bookingRef}
+                    </span>
+                  </div>
+                  <div className="space-y-1 text-xs sm:text-sm text-[#241442]">
+                    <p className="font-extrabold">
+                      ผู้จอง: คุณ{bk.customerName}{' '}
+                      <span className="text-[#5B21B6]">({bk.customerContact})</span>
+                    </p>
+                    <p className="font-semibold text-[#473866]">แพ็กเกจ: {bk.packageTitle}</p>
+                    <p className="font-bold text-[#991B1B]">
+                      วันนัด: {bk.preferredDateLabel} · เวลา {bk.preferredSlot} ·{' '}
+                      {bk.usedFreeQuota
+                        ? 'ใช้สิทธิ์ VIP ฟรี'
+                        : `ยอด ฿${bk.finalPrice.toLocaleString('th-TH')}${bk.hasSlip ? ' (แนบสลิปแล้ว)' : ''}`}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => jumpToBackoffice('schedule', 'bookings')}
+                    className="w-full inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#059669] hover:bg-[#047857] px-4 text-xs sm:text-sm font-extrabold text-white shadow-sm cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>เข้าหลังบ้านไปเช็กคิว &amp; กดยืนยันคิวนี้เลย →</span>
+                  </button>
+                </div>
+              ))}
+
+              {/* Pending Orders */}
+              {alerts.pendingOrders.map((ord) => (
+                <div
+                  key={ord.orderCode}
+                  className="rounded-2xl border-2 border-[#FCD34D] bg-white p-4 shadow-xs space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D97706] px-2.5 py-0.5 text-[11px] font-extrabold text-white animate-pulse">
+                      ● สั่งซื้อสินค้า / Ebook ใหม่
+                    </span>
+                    <span className="font-display text-xs font-extrabold text-[#4C1D95] tabular-nums">
+                      {ord.orderCode}
+                    </span>
+                  </div>
+                  <div className="space-y-1 text-xs sm:text-sm text-[#241442]">
+                    <p className="font-extrabold">
+                      ผู้สั่งซื้อ: คุณ{ord.customerName} ({ord.customerContact}) · ยอด ฿
+                      {ord.finalTotal.toLocaleString('th-TH')}
+                    </p>
+                    <p className="text-xs text-[#59487A]">{ord.itemsSummary}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => jumpToBackoffice('orders')}
+                    className="w-full inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#059669] hover:bg-[#047857] px-4 text-xs sm:text-sm font-extrabold text-white cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>เข้าหลังบ้านไปตรวจสลิป &amp; อนุมัติคำสั่งซื้อนี้ →</span>
+                  </button>
+                </div>
+              ))}
+
+              {/* Pending Memberships */}
+              {alerts.pendingMemberships.map((pay) => (
+                <div
+                  key={pay.paymentCode}
+                  className="rounded-2xl border-2 border-[#C4B5FD] bg-white p-4 shadow-xs space-y-2.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#6D28D9] px-2.5 py-0.5 text-[11px] font-extrabold text-white animate-pulse">
+                      ● แจ้งโอนสมัครสมาชิก
+                    </span>
+                    <span className="font-display text-xs font-extrabold text-[#4C1D95] tabular-nums">
+                      {pay.paymentCode}
+                    </span>
+                  </div>
+                  <p className="text-xs sm:text-sm font-extrabold text-[#241442]">
+                    คุณ{pay.memberName} ({pay.memberContact}) · {pay.tierName} · ยอด ฿
+                    {pay.amount.toLocaleString('th-TH')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => jumpToBackoffice('overview')}
+                    className="w-full inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#059669] hover:bg-[#047857] px-4 text-xs sm:text-sm font-extrabold text-white cursor-pointer"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    <span>เข้าหลังบ้านไปอนุมัติเปิดสิทธิ์สมาชิก →</span>
+                  </button>
+                </div>
+              ))}
+
+              {/* Pending Reviews */}
+              {alerts.pendingReviews.map((rev) => (
+                <div
+                  key={rev.id}
+                  className="rounded-2xl border border-[#F9A8D4] bg-white p-3.5 space-y-2"
+                >
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#BE185D] px-2.5 py-0.5 text-[11px] font-extrabold text-white">
+                    ● รีวิวรอตรวจ ({rev.rating}★) · {rev.authorName}
+                  </span>
+                  <p className="text-xs text-[#473866]">“{rev.comment}”</p>
+                  <button
+                    type="button"
+                    onClick={() => jumpToBackoffice('reviews')}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#BE185D] hover:bg-[#9D174D] px-4 text-xs font-extrabold text-white cursor-pointer"
+                  >
+                    <span>เข้าหลังบ้านไปอนุมัติรีวิว →</span>
+                  </button>
+                </div>
+              ))}
+
+              {/* PIN Reset Alerts */}
+              {alerts.pinAlertMembers.map((pm) => (
+                <div
+                  key={pm.memberId}
+                  className="rounded-2xl border-2 border-[#EF4444] bg-[#FEF2F2] p-3.5 flex flex-wrap items-center justify-between gap-2"
+                >
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#991B1B]">
+                    <KeyRound className="h-4 w-4 shrink-0 text-[#DC2626]" />
+                    <span>
+                      ขอปลดล็อก/รีเซ็ต PIN: คุณ{pm.name} ({pm.contactChannel}) · {pm.reason}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => jumpToBackoffice('members')}
+                    className="inline-flex h-9 items-center rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] px-3.5 text-xs font-extrabold text-white cursor-pointer"
+                  >
+                    <span>ปลดล็อก PIN →</span>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Footer Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F3E8E2] bg-white px-5 py-3.5">
+          {onOpenGeneralMemberInbox ? (
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenGeneralMemberInbox();
+              }}
+              className="text-xs font-semibold text-[#645382] hover:text-[#4C1D95] underline cursor-pointer"
+            >
+              ดูข้อความระบบทั่วไป
+            </button>
+          ) : (
+            <span />
+          )}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-10 rounded-xl border border-[#DDD6F3] bg-white px-4 text-xs font-bold text-[#4C1D95] hover:bg-[#F5F2FD] cursor-pointer"
+            >
+              ปิดหน้าต่าง
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                jumpToBackoffice(
+                  alerts.pendingBookingsCount > 0
+                    ? 'schedule'
+                    : alerts.pendingOrdersCount > 0
+                      ? 'orders'
+                      : alerts.pendingMembershipsCount > 0
+                        ? 'overview'
+                        : 'schedule',
+                  'bookings',
+                )
+              }
+              className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#7F1D1D] to-[#B45309] px-4 text-xs font-extrabold text-[#FEF08A] hover:from-[#991B1B] hover:to-[#92400E] cursor-pointer"
+            >
+              <span>เข้าสู่ระบบหลังบ้านอาจารย์</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 };

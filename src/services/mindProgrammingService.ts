@@ -78,17 +78,16 @@ export function buildMindProgrammingSpeechScript(
 
 export async function requestMindProgrammingTtsBlobUrl(
   text: string,
-  mode: 'default' | 'chant' = 'default',
 ): Promise<string> {
   const normalized = text.replace(/\s+/g, ' ').trim();
-  const cacheKey = `${mode}:${normalized}`;
+  const cacheKey = `default:${normalized}`;
   const cached = audioUrlCache.get(cacheKey);
   if (cached) return cached;
 
   const res = await fetch('/api/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text: normalized, mode }),
+    body: JSON.stringify({ text: normalized }),
   });
 
   if (!res.ok) {

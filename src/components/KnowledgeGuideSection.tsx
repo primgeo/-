@@ -28,7 +28,6 @@ import {
   PLATFORM_COMPARISON_2027,
 } from '../data/platformIncomeGuide2027';
 import { ChapterVisualDiagram, IncomeVisualBreakdown } from './GuideVisualDiagram';
-import { SacredChantsLibrary } from './SacredChantsLibrary';
 import {
   buildFacebookShareHref,
   buildLineShareHref,
@@ -74,14 +73,14 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
   onRefreshMembershipStatus,
   onShareSuccess,
 }) => {
-  const [viewMode, setViewMode] = useState<'chants' | 'overview' | 'reader'>('chants');
+  const [viewMode, setViewMode] = useState<'overview' | 'reader'>('overview');
   const [chapterIndex, setChapterIndex] = useState(0);
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>(() => loadSavedChecks());
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [checkingStatus, setCheckingStatus] = useState(false);
 
-  // Basic (99 THB/month launch promo), ALL VIP tiers, and Teacher Admin Session unlock all 14 chants + all 11 chapters automatically
+  // Basic (99 THB/month launch promo), ALL VIP tiers, and Teacher Admin Session unlock all 11 chapters automatically
   const hasFullAccess = membershipTierId !== 'free' || Boolean(isAdminUnlocked);
   const isRegisteredMember = Boolean(memberEmail) || hasFullAccess;
   // Guests read index 0 (บทนำ) immediately; index 1 (บทที่ 1 TikTok) unlocks free immediately upon 10-sec free registration; index 2-10 require ฿99/mo+
@@ -204,29 +203,20 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
 
               <h2 className="mt-4 font-display text-2xl font-bold leading-tight text-white sm:text-4xl">
                 คลังความรู้จิตเดิมแท้:{' '}
-                <span className="text-[#F5C542]">บทสวดมนต์เสริมดวง 7 ด้าน &amp; คู่มือ 2027</span>
+                <span className="text-[#F5C542]">คู่มือหาเงินแพลตฟอร์มสมัยใหม่ 2027</span>
               </h2>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/90 sm:text-base">
-                รวมบทสวดมนต์เสริมดวงเด่นครบทั้ง 7 ด้าน (การงาน การเงิน-โชคลาภ ความรัก สุขภาพ ปกป้องคุ้มครอง การเดินทาง และบทสวดประจำวัน) พร้อมคำอธิบายว่าเสริมด้านไหนและปุ่มเปิด–ปิดเสียงสวดมนต์ ควบคู่คู่มือหาเงินแพลตฟอร์มสมัยใหม่ ฉบับ 2027 ครบ 11 บท
+                คู่มือหาเงินแพลตฟอร์มสมัยใหม่ ฉบับ 2027 ครบ 11 บท พร้อมตารางเปรียบเทียบ 9 รูปแบบ เช็กลิสต์ลงมือทำ และแผนเริ่มต้น 30 วัน อ่านบนมือถือได้ทันที
               </p>
 
               <div className="mt-6 flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setViewMode('chants')}
+                  onClick={() => openChapterByIndex(0)}
                   className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F5C542] px-5 text-sm font-bold text-[#241442] shadow-sm transition-transform hover:scale-[1.01] hover:bg-[#EAB62B] whitespace-nowrap cursor-pointer"
                 >
-                  <Sparkles className="h-4 w-4" />
-                  <span>บทสวดมนต์เสริมดวง (14 บท)</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => openChapterByIndex(0)}
-                  className="inline-flex h-11 items-center gap-2 rounded-xl border border-white/30 bg-white/12 px-4 text-xs font-bold text-white transition-colors hover:bg-white/20 whitespace-nowrap sm:text-sm cursor-pointer"
-                >
                   <BookOpen className="h-4 w-4" />
-                  <span>{hasFullAccess ? 'คู่มือ 2027 (ครบ 11 บท)' : 'คู่มือ 2027 (อ่านฟรีบทนำ+บทที่ 1)'}</span>
+                  <span>{hasFullAccess ? 'เริ่มอ่านคู่มือ 2027 (ครบ 11 บท)' : 'อ่านคู่มือ 2027 ฟรี (บทนำ+บทที่ 1)'}</span>
                 </button>
 
                 {!hasFullAccess && onUpgradeClick && (
@@ -259,7 +249,7 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
             <div className="rounded-2xl border border-white/18 bg-white/96 p-5 text-[#1F1947] shadow-md lg:col-span-5 sm:p-6">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-[#5846B4]">
-                  สิทธิ์คลังความรู้ &amp; บทสวดมนต์ตามระดับสมาชิก
+                  สิทธิ์คลังความรู้ตามระดับสมาชิก
                 </p>
                 {isAdminUnlocked && membershipTierId === 'free' ? (
                   <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#7A5000]">
@@ -281,7 +271,7 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
                 <div className="rounded-xl border border-[#D4EBF0] bg-[#F2FAFB] p-3">
                   <p className="font-bold text-[#155E6B]">ระดับสมาชิกฟรี (฿0)</p>
                   <p className="mt-1 leading-relaxed text-[#2C545E]">
-                    ทดลองสวด <strong>2 บทพื้นฐานประจำวันพร้อมเสียงสวด</strong> + อ่านฟรี <strong>ตาราง 9 รูปแบบ</strong> + <strong>บทนำ &amp; บทที่ 1 (TikTok)</strong>
+                    อ่านฟรี <strong>ตารางเปรียบเทียบ 9 รูปแบบ</strong> + <strong>บทนำ &amp; บทที่ 1 (TikTok)</strong>
                   </p>
                 </div>
 
@@ -294,7 +284,7 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
                     </span>
                   </p>
                   <p className="mt-1 leading-relaxed text-[#5C410C]">
-                    <strong>ปลดล็อกบทสวดเสริมดวงครบทั้ง 7 ด้าน 14 บท (พร้อมเสียงนำสวดเปิด–ปิดได้)</strong> + <strong>คู่มือ 2027 ครบทั้ง 11 บท</strong> + แผน 30 วัน + อัปเดตความรู้ใหม่ทุกเดือน (และ VIP ทุกระดับรับสิทธิ์ครบทั้งหมด)
+                    <strong>ปลดล็อกคู่มือ 2027 ครบทั้ง 11 บท</strong> + แผนเริ่มต้น 30 วัน + อัปเดตความรู้ใหม่ทุกเดือน (และ VIP ทุกระดับรับสิทธิ์ครบทั้งหมด)
                   </p>
                 </div>
               </div>
@@ -305,18 +295,6 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
         {/* Mode Switcher Bar + Quick Share Buttons */}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DCD6F3] bg-white p-3 shadow-2xs">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setViewMode('chants')}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-xl px-4 text-xs font-bold transition-all whitespace-nowrap sm:text-sm cursor-pointer ${
-                viewMode === 'chants'
-                  ? 'bg-gradient-to-r from-[#8C3F23] via-[#6D28D9] to-[#3B1D5E] text-white shadow-xs'
-                  : 'bg-[#FFF6EB] text-[#7A3415] hover:bg-[#FCEBD6]'
-              }`}
-            >
-              <Sparkles className="h-4 w-4 shrink-0" />
-              <span>บทสวดมนต์เสริมดวง 7 ด้าน (14 บท)</span>
-            </button>
             <button
               type="button"
               onClick={() => setViewMode('overview')}
@@ -363,17 +341,6 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
             </a>
           </div>
         </div>
-
-        {/* VIEW 0: SACRED CHANTS & AUSPICIOUS LUCK-BOOSTING LIBRARY (7 CATEGORIES · 14 CHANTS) */}
-        {viewMode === 'chants' && (
-          <div className="mt-7">
-            <SacredChantsLibrary
-              hasFullAccess={hasFullAccess}
-              onUpgradeClick={onUpgradeClick}
-              onShareSuccess={onShareSuccess}
-            />
-          </div>
-        )}
 
         {/* VIEW 1: OVERVIEW + 9-PLATFORM COMPARISON TABLE (FREE) + 11-CHAPTER TOC + FAQ */}
         {viewMode === 'overview' && (

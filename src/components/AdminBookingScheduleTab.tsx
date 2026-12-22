@@ -931,30 +931,37 @@ export const AdminBookingScheduleTab: React.FC<AdminBookingScheduleTabProps> = (
                     {isConfirmed && (
                       <div className="mt-3.5 space-y-2.5 border-t border-[#A7F3D0] pt-3.5">
                         {bk.privateContactMessage && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-300 bg-white px-3.5 py-2.5">
-                            <div className="min-w-0 text-xs text-emerald-900">
-                              <p className="inline-flex items-center gap-1.5 font-bold">
-                                <MessageCircle className="h-3.5 w-3.5 text-[#06C755]" />
-                                <span>ส่งลิงก์ไลน์ส่วนตัวเข้ากล่องข้อความลูกค้าอัตโนมัติแล้ว ✓</span>
-                              </p>
-                              <p className="mt-0.5 text-[11px] text-[#3B6B76]">
-                                ลูกค้าจะเห็นป๊อปอัปสีเขียวพร้อมปุ่มกดทักไลน์อาจารย์ทันทีเมื่อเปิดแอปค่ะ
-                              </p>
+                          <div className="space-y-2 rounded-xl border-2 border-emerald-300 bg-white px-3.5 py-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="min-w-0 text-xs text-emerald-900">
+                                <p className="inline-flex items-center gap-1.5 font-extrabold text-[#047857]">
+                                  <MessageCircle className="h-4 w-4 text-[#06C755] shrink-0" />
+                                  <span>
+                                    ระบบส่งข้อความยืนยัน + ลิงก์ไลน์ส่วนตัวให้ลูกค้าอัตโนมัติแล้ว ✓
+                                  </span>
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-[#3B6B76]">
+                                  ส่งเข้ากล่องข้อความ &amp; ป๊อปอัปสีเขียวฝั่งลูกค้าทันทีพร้อมปุ่มกดทักไลน์ส่วนตัวอาจารย์ (อาจารย์ไม่ต้องส่งซ้ำค่ะ)
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCopyConfirmedMessage(bk.bookingRef, bk.privateContactMessage!)
+                                }
+                                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#06C755] px-3.5 text-xs font-bold text-white hover:bg-[#05B34C] cursor-pointer"
+                              >
+                                <Copy className="h-3.5 w-3.5" />
+                                <span>
+                                  {copiedBookingRef === bk.bookingRef
+                                    ? 'คัดลอกข้อความแล้ว ✓'
+                                    : 'คัดลอกข้อความสำรอง'}
+                                </span>
+                              </button>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCopyConfirmedMessage(bk.bookingRef, bk.privateContactMessage!)
-                              }
-                              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-[#06C755] px-3.5 text-xs font-bold text-white hover:bg-[#05B34C] cursor-pointer"
-                            >
-                              <Copy className="h-3.5 w-3.5" />
-                              <span>
-                                {copiedBookingRef === bk.bookingRef
-                                  ? 'คัดลอกข้อความแล้ว ✓'
-                                  : 'คัดลอกข้อความ + ลิงก์ไลน์'}
-                              </span>
-                            </button>
+                            <div className="rounded-lg border border-emerald-100 bg-[#F0FDF4] px-3 py-2 text-[11px] leading-relaxed text-[#14532D] whitespace-pre-line">
+                              {bk.privateContactMessage}
+                            </div>
                           </div>
                         )}
 
