@@ -20,7 +20,6 @@ const STORE_FILE = path.resolve(DATA_DIR, 'jitdermtae-store.json');
 const SHARE_CARDS_DIR = path.resolve(os.tmpdir(), 'jitdermtae-share-cards');
 const TTS_CACHE_DIR = path.resolve(os.tmpdir(), 'jitdermtae-tts-cache');
 const TEACHER_YEARLY_PHONE = '0858363555';
-const TEACHER_TEST_PHONE = '0642644446';
 const TEACHER_REFERRAL_CODE = 'JDT0001';
 const TEACHER_PRIVATE_LINE_URL =
   (process.env.TEACHER_PRIVATE_LINE_URL || '').trim() || 'https://line.me/ti/p/3PKg0A5czv';
@@ -1080,43 +1079,6 @@ function ensureTeacherYearlyMember(store: ServerStoreData): boolean {
     changed = true;
   }
 
-  // Temporary teacher test account (0642644446) for testing booking + backoffice flow
-  const testNorm = normalizeContactIdentifier(TEACHER_TEST_PHONE);
-  const existingTest = store.members.find(
-    (m) => normalizeContactIdentifier(m.contactChannel) === testNorm,
-  );
-  const testNote = 'บัญชีทดสอบชั่วคราวของอาจารย์ (0642644446) — พร้อมนำออกเมื่อทดสอบเสร็จ';
-  if (existingTest) {
-    if (existingTest.tierId !== 'vip-yearly') {
-      existingTest.tierId = 'vip-yearly';
-      changed = true;
-    }
-    if (!existingTest.name || existingTest.name === TEACHER_TEST_PHONE) {
-      existingTest.name = 'อาจารย์ (บัญชีทดสอบ)';
-      changed = true;
-    }
-    if (existingTest.notes !== testNote) {
-      existingTest.notes = testNote;
-      changed = true;
-    }
-  } else {
-    store.members.push({
-      memberId: 'MEM-TEACHER-TEST-0642644446',
-      name: 'อาจารย์ (บัญชีทดสอบ)',
-      email: '',
-      contactChannel: TEACHER_TEST_PHONE,
-      tierId: 'vip-yearly',
-      registeredAt: new Date().toISOString(),
-      referralCode: null,
-      referredByCode: null,
-      payoutBankName: '',
-      payoutAccountName: '',
-      payoutAccountNumber: '',
-      notes: testNote,
-    });
-    changed = true;
-  }
-
   return changed;
 }
 
@@ -1841,11 +1803,8 @@ function computeVipRetentionStatus(member: StoredMember, store: ServerStoreData)
   const normalizedMemberEmail = (member.email || '').trim().toLowerCase();
   const normalizedMemberContact = normalizeContactIdentifier(member.contactChannel);
 
-  // Teacher's official yearly account (0858363555 / JDT0001) & temporary test account (0642644446) stay active continuously
-  if (
-    normalizedMemberContact === normalizeContactIdentifier(TEACHER_YEARLY_PHONE) ||
-    normalizedMemberContact === normalizeContactIdentifier(TEACHER_TEST_PHONE)
-  ) {
+  // Teacher's official yearly account (0858363555 / JDT0001) stays active continuously
+  if (normalizedMemberContact === normalizeContactIdentifier(TEACHER_YEARLY_PHONE)) {
     return {
       effectiveTierId: 'vip-yearly',
       lastVipPaidAt: member.registeredAt || new Date().toISOString(),
