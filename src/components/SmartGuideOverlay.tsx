@@ -788,7 +788,7 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
       id: 'zone-coaching',
       zoneLabel: 'โซนที่ 2',
       title: 'โค้ชชิ่ง & ปลดล็อกใจ',
-      summary: 'วงแสงลมหายใจ 99 ชุด · เช็กใจ 30 วัน 600 คำถาม · คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง',
+      summary: 'วงแสงลมหายใจ 99 ชุด · เช็กใจ 30 วัน คลัง 1,000 คำถาม · คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง',
       borderClass: 'border-[#F0B6E2]',
       headerGradient: 'from-[#9333EA] via-[#BE185D] to-[#DB2777]',
       icon: <HeartHandshake className="h-5 w-5" />,

@@ -14,7 +14,15 @@ import {
   ShieldCheck,
   Star,
   X,
+  ZoomIn,
 } from 'lucide-react';
+
+function isSafeImageDataUrl(value?: string): value is string {
+  return (
+    typeof value === 'string' &&
+    /^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(value)
+  );
+}
 
 export type TeacherBackofficeTargetTab =
   | 'overview'
@@ -34,6 +42,8 @@ export interface TeacherPendingBookingItem {
   finalPrice: number;
   usedFreeQuota: boolean;
   hasSlip: boolean;
+  slipImageDataUrl?: string;
+  paymentNote?: string;
   createdAt: string;
 }
 
@@ -44,6 +54,7 @@ export interface TeacherPendingOrderItem {
   finalTotal: number;
   itemsSummary: string;
   hasSlip: boolean;
+  slipImageDataUrl?: string;
   createdAt: string;
 }
 
@@ -54,6 +65,7 @@ export interface TeacherPendingMembershipItem {
   tierName: string;
   amount: number;
   hasSlip: boolean;
+  slipImageDataUrl?: string;
   createdAt: string;
 }
 
@@ -128,6 +140,7 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
 }) => {
   const [userCollapsed, setUserCollapsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [previewSlip, setPreviewSlip] = useState<{ title: string; dataUrl: string } | null>(null);
 
   if (!alerts.isTeacher) return null;
 
@@ -365,47 +378,94 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
                   </p>
 
                   {/* Pending Bookings */}
-                  {alerts.pendingBookings.map((bk) => (
-                    <div
-                      key={bk.bookingRef}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[#FCA5A5] bg-[#FFF8F6] px-3.5 py-3"
-                    >
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="inline-flex items-center gap-1 rounded-md bg-[#DC2626] px-2 py-0.5 text-[11px] font-extrabold text-white animate-pulse">
-                            ● คิวจองดูดวงใหม่
-                          </span>
-                          <span className="font-display text-xs font-extrabold text-[#4C1D95] tabular-nums">
-                            {bk.bookingRef}
-                          </span>
-                          {bk.hasSlip && (
-                            <span className="rounded-md bg-[#DBEAFE] px-1.5 py-0.5 text-[10px] font-bold text-[#1E40AF]">
-                              แนบสลิปแล้ว
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs sm:text-sm font-bold text-[#241442]">
-                          คุณ{bk.customerName}{' '}
-                          <span className="font-semibold text-[#5B21B6]">({bk.customerContact})</span>{' '}
-                          · {bk.packageTitle}
-                        </p>
-                        <p className="text-xs font-semibold text-[#991B1B]">
-                          วันนัด: {bk.preferredDateLabel} · เวลา {bk.preferredSlot} ·{' '}
-                          {bk.usedFreeQuota
-                            ? 'ใช้สิทธิ์ VIP ฟรี'
-                            : `ยอด ฿${bk.finalPrice.toLocaleString('th-TH')}`}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onOpenBackofficeTab('schedule', 'bookings')}
-                        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] px-4 text-xs font-extrabold text-white shadow-sm cursor-pointer"
+                  {alerts.pendingBookings.map((bk) => {
+                    const hasValidSlip = isSafeImageDataUrl(bk.slipImageDataUrl);
+                    return (
+                      <div
+                        key={bk.bookingRef}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[#FCA5A5] bg-[#FFF8F6] px-3.5 py-3"
                       >
-                        <CheckCircle2 className="h-4 w-4" />
-                        <span>เปิดกดยืนยันคิวนี้</span>
-                      </button>
-                    </div>
-                  ))}
+                        <div className="flex min-w-0 flex-1 items-start gap-3">
+                          {hasValidSlip && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewSlip({
+                                  title: `สลิปโอนจองคิว ${bk.bookingRef} · คุณ${bk.customerName} (฿${bk.finalPrice.toLocaleString('th-TH')})`,
+                                  dataUrl: bk.slipImageDataUrl!,
+                                })
+                              }
+                              title="แตะเพื่อขยายดูภาพสลิปเต็มจอ"
+                              className="group relative h-20 w-16 shrink-0 overflow-hidden rounded-xl border-2 border-[#4C1D95]/30 bg-white shadow-xs cursor-pointer"
+                            >
+                              <img
+                                src={bk.slipImageDataUrl}
+                                alt={`สลิปโอนเงิน ${bk.bookingRef}`}
+                                className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                              />
+                              <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-0.5 bg-[#241442]/80 py-0.5 text-[9px] font-bold text-white">
+                                <ZoomIn className="h-2.5 w-2.5" />
+                                <span>ดูสลิป</span>
+                              </span>
+                            </button>
+                          )}
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-[#DC2626] px-2 py-0.5 text-[11px] font-extrabold text-white animate-pulse">
+                                ● คิวจองดูดวงใหม่
+                              </span>
+                              <span className="font-display text-xs font-extrabold text-[#4C1D95] tabular-nums">
+                                {bk.bookingRef}
+                              </span>
+                              {hasValidSlip ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setPreviewSlip({
+                                      title: `สลิปโอนจองคิว ${bk.bookingRef} · คุณ${bk.customerName} (฿${bk.finalPrice.toLocaleString('th-TH')})`,
+                                      dataUrl: bk.slipImageDataUrl!,
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-md bg-[#DBEAFE] px-1.5 py-0.5 text-[10px] font-bold text-[#1E40AF] hover:bg-[#BFDBFE] cursor-pointer"
+                                >
+                                  <ZoomIn className="h-3 w-3" />
+                                  <span>แนบสลิปแล้ว · แตะขยายดู</span>
+                                </button>
+                              ) : !bk.usedFreeQuota && bk.finalPrice > 0 ? (
+                                <span className="rounded-md bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-bold text-[#92400E]">
+                                  ⚠ ยังไม่พบภาพสลิป
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="text-xs sm:text-sm font-bold text-[#241442]">
+                              คุณ{bk.customerName}{' '}
+                              <span className="font-semibold text-[#5B21B6]">({bk.customerContact})</span>{' '}
+                              · {bk.packageTitle}
+                            </p>
+                            <p className="text-xs font-semibold text-[#991B1B]">
+                              วันนัด: {bk.preferredDateLabel} · เวลา {bk.preferredSlot} ·{' '}
+                              {bk.usedFreeQuota
+                                ? 'ใช้สิทธิ์ VIP ฟรี'
+                                : `ยอด ฿${bk.finalPrice.toLocaleString('th-TH')}`}
+                            </p>
+                            {bk.paymentNote && (
+                              <p className="text-[11px] font-medium text-[#166534]">
+                                หมายเหตุการโอน: {bk.paymentNote}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onOpenBackofficeTab('schedule', 'bookings')}
+                          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] px-4 text-xs font-extrabold text-white shadow-sm cursor-pointer"
+                        >
+                          <CheckCircle2 className="h-4 w-4" />
+                          <span>เปิดตรวจสลิป &amp; ยืนยันคิว</span>
+                        </button>
+                      </div>
+                    );
+                  })}
 
                   {/* Pending Orders */}
                   {alerts.pendingOrders.map((ord) => (
@@ -526,6 +586,41 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
           )}
         </div>
       </div>
+
+      {/* Full-Screen Payment Slip Lightbox for TeacherOwnerInboxBox */}
+      {previewSlip && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewSlip.title}
+          onClick={() => setPreviewSlip(null)}
+        >
+          <div
+            className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#EAE2F8] bg-[#241442] px-4 py-3 text-white">
+              <p className="truncate text-xs sm:text-sm font-bold">{previewSlip.title}</p>
+              <button
+                type="button"
+                onClick={() => setPreviewSlip(null)}
+                aria-label="ปิดภาพสลิป"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto bg-[#F8F5FF] p-3 text-center">
+              <img
+                src={previewSlip.dataUrl}
+                alt={previewSlip.title}
+                className="mx-auto max-h-[75vh] w-auto rounded-xl object-contain shadow-sm"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 };
@@ -654,13 +749,37 @@ export const TeacherFloatingAlertPopup: React.FC<TeacherFloatingAlertPopupProps>
             )}
           </div>
 
-          <div className="rounded-2xl border border-[#FECACA] bg-[#FFF8F6] px-3.5 py-2.5">
-            <p className="text-xs sm:text-sm font-extrabold text-[#241442] leading-snug">
-              {headlineSummary}
-            </p>
-            <p className="mt-1 text-xs font-medium text-[#7F1D1D] leading-relaxed">
-              {subDetailSummary}
-            </p>
+          <div className="flex items-start gap-3 rounded-2xl border border-[#FECACA] bg-[#FFF8F6] px-3.5 py-2.5">
+            {firstBooking && isSafeImageDataUrl(firstBooking.slipImageDataUrl) && (
+              <button
+                type="button"
+                onClick={onOpenTeacherInbox}
+                className="relative h-16 w-14 shrink-0 overflow-hidden rounded-xl border-2 border-[#4C1D95]/30 bg-white shadow-xs cursor-pointer"
+                title="กดดูภาพสลิปโอนเงิน"
+              >
+                <img
+                  src={firstBooking.slipImageDataUrl}
+                  alt={`สลิป ${firstBooking.bookingRef}`}
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute inset-x-0 bottom-0 bg-[#241442]/80 py-0.5 text-center text-[8px] font-bold text-white">
+                  สลิปโอน
+                </span>
+              </button>
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs sm:text-sm font-extrabold text-[#241442] leading-snug">
+                {headlineSummary}
+              </p>
+              <p className="mt-1 text-xs font-medium text-[#7F1D1D] leading-relaxed">
+                {subDetailSummary}
+              </p>
+              {firstBooking && isSafeImageDataUrl(firstBooking.slipImageDataUrl) && (
+                <p className="mt-1 text-[11px] font-bold text-[#1E40AF]">
+                  ✓ ลูกค้าแนบภาพสลิปโอนเงินมาแล้ว — แตะ “กดดูรายละเอียดทั้งหมด” เพื่อขยายตรวจสอบก่อนยืนยันคิวค่ะ
+                </p>
+              )}
+            </div>
           </div>
 
           {/* 2 Clear Action Buttons: Inspect Details First OR Jump Straight to Backoffice */}
@@ -716,6 +835,7 @@ export const TeacherInboxModal: React.FC<TeacherInboxModalProps> = ({
   onOpenGeneralMemberInbox,
 }) => {
   const [refreshing, setRefreshing] = useState(false);
+  const [previewSlip, setPreviewSlip] = useState<{ title: string; dataUrl: string } | null>(null);
 
   if (!isOpen || !alerts.isTeacher) return null;
 
@@ -864,42 +984,102 @@ export const TeacherInboxModal: React.FC<TeacherInboxModalProps> = ({
           ) : (
             <div className="space-y-3">
               {/* Pending Bookings */}
-              {alerts.pendingBookings.map((bk) => (
-                <div
-                  key={bk.bookingRef}
-                  className="rounded-2xl border-2 border-[#FCA5A5] bg-white p-4 shadow-xs space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-2.5 py-0.5 text-[11px] font-extrabold text-white animate-pulse">
-                      ● จองคิวดูดวงใหม่
-                    </span>
-                    <span className="font-display text-xs font-extrabold text-[#4C1D95] tabular-nums">
-                      รหัส {bk.bookingRef}
-                    </span>
-                  </div>
-                  <div className="space-y-1 text-xs sm:text-sm text-[#241442]">
-                    <p className="font-extrabold">
-                      ผู้จอง: คุณ{bk.customerName}{' '}
-                      <span className="text-[#5B21B6]">({bk.customerContact})</span>
-                    </p>
-                    <p className="font-semibold text-[#473866]">แพ็กเกจ: {bk.packageTitle}</p>
-                    <p className="font-bold text-[#991B1B]">
-                      วันนัด: {bk.preferredDateLabel} · เวลา {bk.preferredSlot} ·{' '}
-                      {bk.usedFreeQuota
-                        ? 'ใช้สิทธิ์ VIP ฟรี'
-                        : `ยอด ฿${bk.finalPrice.toLocaleString('th-TH')}${bk.hasSlip ? ' (แนบสลิปแล้ว)' : ''}`}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => jumpToBackoffice('schedule', 'bookings')}
-                    className="w-full inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#059669] hover:bg-[#047857] px-4 text-xs sm:text-sm font-extrabold text-white shadow-sm cursor-pointer"
+              {alerts.pendingBookings.map((bk) => {
+                const hasValidSlip = isSafeImageDataUrl(bk.slipImageDataUrl);
+                return (
+                  <div
+                    key={bk.bookingRef}
+                    className="rounded-2xl border-2 border-[#FCA5A5] bg-white p-4 shadow-xs space-y-3"
                   >
-                    <CheckCircle2 className="h-4 w-4" />
-                    <span>เข้าหลังบ้านไปเช็กคิว &amp; กดยืนยันคิวนี้เลย →</span>
-                  </button>
-                </div>
-              ))}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DC2626] px-2.5 py-0.5 text-[11px] font-extrabold text-white animate-pulse">
+                        ● จองคิวดูดวงใหม่
+                      </span>
+                      <span className="font-display text-xs font-extrabold text-[#4C1D95] tabular-nums">
+                        รหัส {bk.bookingRef}
+                      </span>
+                    </div>
+                    <div className="space-y-1 text-xs sm:text-sm text-[#241442]">
+                      <p className="font-extrabold">
+                        ผู้จอง: คุณ{bk.customerName}{' '}
+                        <span className="text-[#5B21B6]">({bk.customerContact})</span>
+                      </p>
+                      <p className="font-semibold text-[#473866]">แพ็กเกจ: {bk.packageTitle}</p>
+                      <p className="font-bold text-[#991B1B]">
+                        วันนัด: {bk.preferredDateLabel} · เวลา {bk.preferredSlot} ·{' '}
+                        {bk.usedFreeQuota
+                          ? 'ใช้สิทธิ์ VIP ฟรี'
+                          : `ยอด ฿${bk.finalPrice.toLocaleString('th-TH')}`}
+                      </p>
+                      {bk.paymentNote && (
+                        <p className="text-xs font-medium text-[#166534]">
+                          หมายเหตุการโอน: {bk.paymentNote}
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Inline Payment Slip Verification Box inside Teacher Alert Modal */}
+                    {hasValidSlip ? (
+                      <div className="flex items-center gap-3 rounded-xl border border-[#BFDBFE] bg-[#EFF6FF] p-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreviewSlip({
+                              title: `สลิปโอนจองคิว ${bk.bookingRef} · คุณ${bk.customerName} (฿${bk.finalPrice.toLocaleString('th-TH')})`,
+                              dataUrl: bk.slipImageDataUrl!,
+                            })
+                          }
+                          className="group relative h-24 w-20 shrink-0 overflow-hidden rounded-xl border-2 border-[#3B82F6]/40 bg-white shadow-xs cursor-pointer"
+                        >
+                          <img
+                            src={bk.slipImageDataUrl}
+                            alt={`สลิปโอนเงิน ${bk.bookingRef}`}
+                            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                          />
+                          <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-0.5 bg-[#1E3A8A]/85 py-0.5 text-[9px] font-bold text-white">
+                            <ZoomIn className="h-2.5 w-2.5" />
+                            <span>ขยายดู</span>
+                          </span>
+                        </button>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <p className="text-xs font-extrabold text-[#1E3A8A]">
+                            หลักฐานสลิปโอนเงินที่ลูกค้าแนบมา
+                          </p>
+                          <p className="text-[11px] text-[#1E40AF]">
+                            ยอดที่ต้องโอน: <strong>฿{bk.finalPrice.toLocaleString('th-TH')}</strong> · แตะภาพเพื่อขยายตรวจสอบความถูกต้องก่อนเข้าหลังบ้านกดยืนยันคิวค่ะ
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewSlip({
+                                title: `สลิปโอนจองคิว ${bk.bookingRef} · คุณ${bk.customerName} (฿${bk.finalPrice.toLocaleString('th-TH')})`,
+                                dataUrl: bk.slipImageDataUrl!,
+                              })
+                            }
+                            className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#1D4ED8] px-3 text-[11px] font-bold text-white hover:bg-[#1E40AF] cursor-pointer"
+                          >
+                            <ZoomIn className="h-3.5 w-3.5" />
+                            <span>ขยายภาพสลิปเต็มจอ</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : !bk.usedFreeQuota && bk.finalPrice > 0 ? (
+                      <p className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-[#92400E]">
+                        ⚠ รายการนี้ยังไม่พบภาพสลิปโอนเงินแนบมา กรุณาตรวจสอบก่อนกดยืนยันคิวค่ะ
+                      </p>
+                    ) : null}
+
+                    <button
+                      type="button"
+                      onClick={() => jumpToBackoffice('schedule', 'bookings')}
+                      className="w-full inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#059669] hover:bg-[#047857] px-4 text-xs sm:text-sm font-extrabold text-white shadow-sm cursor-pointer"
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      <span>เข้าหลังบ้านไปเช็กคิว &amp; กดยืนยันคิวนี้เลย →</span>
+                    </button>
+                  </div>
+                );
+              })}
 
               {/* Pending Orders */}
               {alerts.pendingOrders.map((ord) => (
@@ -1054,6 +1234,41 @@ export const TeacherInboxModal: React.FC<TeacherInboxModalProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Full-Screen Payment Slip Lightbox inside TeacherInboxModal */}
+      {previewSlip && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-label={previewSlip.title}
+          onClick={() => setPreviewSlip(null)}
+        >
+          <div
+            className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-[#EAE2F8] bg-[#241442] px-4 py-3 text-white">
+              <p className="truncate text-xs sm:text-sm font-bold">{previewSlip.title}</p>
+              <button
+                type="button"
+                onClick={() => setPreviewSlip(null)}
+                aria-label="ปิดภาพสลิป"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-auto bg-[#F8F5FF] p-3 text-center">
+              <img
+                src={previewSlip.dataUrl}
+                alt={previewSlip.title}
+                className="mx-auto max-h-[75vh] w-auto rounded-xl object-contain shadow-sm"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

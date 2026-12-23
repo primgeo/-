@@ -882,23 +882,64 @@ export const AdminBookingScheduleTab: React.FC<AdminBookingScheduleTabProps> = (
                             ? 'ฟรี (สิทธิ์ VIP)'
                             : `฿${bk.finalPrice.toLocaleString('th-TH')}`}
                         </p>
-                        {isSafeImageDataUrl(bk.slipImageDataUrl) && (
+                      </div>
+                    </div>
+
+                    {/* INLINE PAYMENT SLIP PREVIEW FOR TEACHER VERIFICATION BEFORE CONFIRMING */}
+                    {isSafeImageDataUrl(bk.slipImageDataUrl) ? (
+                      <div className="mt-3.5 flex flex-wrap sm:flex-nowrap items-center gap-3.5 rounded-xl border-2 border-[#BFDBFE] bg-[#EFF6FF] p-3">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onPreviewSlip(
+                              `สลิปค่าครู ${bk.bookingRef} · คุณ${bk.customerName} (ยอด ฿${bk.finalPrice.toLocaleString('th-TH')})`,
+                              bk.slipImageDataUrl!,
+                            )
+                          }
+                          title="แตะเพื่อขยายดูภาพสลิปเต็มจอ"
+                          className="group relative h-28 w-24 shrink-0 overflow-hidden rounded-xl border-2 border-[#3B82F6]/40 bg-white shadow-xs cursor-pointer"
+                        >
+                          <img
+                            src={bk.slipImageDataUrl}
+                            alt={`สลิปโอนเงิน ${bk.bookingRef}`}
+                            className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                          />
+                          <span className="absolute inset-x-0 bottom-0 bg-[#1E3A8A]/85 py-0.5 text-center text-[10px] font-bold text-white">
+                            แตะขยายดู
+                          </span>
+                        </button>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <p className="text-xs sm:text-sm font-extrabold text-[#1E3A8A]">
+                            หลักฐานสลิปโอนเงินที่ลูกค้าแนบมา
+                          </p>
+                          <p className="text-xs text-[#1E40AF]">
+                            ยอดค่าครูตามแพ็กเกจ:{' '}
+                            <strong>฿{bk.finalPrice.toLocaleString('th-TH')}</strong>
+                            {bk.paymentNote ? ` · หมายเหตุ: ${bk.paymentNote}` : ''}
+                          </p>
+                          <p className="text-[11px] text-[#3B5998]">
+                            กรุณาตรวจสอบยอดโอน วัน-เวลา และบัญชีปลายทางบนสลิปให้ถูกต้องก่อนกดปุ่มยืนยันคิวนะคะ
+                          </p>
                           <button
                             type="button"
                             onClick={() =>
                               onPreviewSlip(
-                                `สลิปค่าครู ${bk.bookingRef} (${bk.customerName})`,
+                                `สลิปค่าครู ${bk.bookingRef} · คุณ${bk.customerName} (ยอด ฿${bk.finalPrice.toLocaleString('th-TH')})`,
                                 bk.slipImageDataUrl!,
                               )
                             }
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#4C1D95] bg-white px-2.5 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC] cursor-pointer"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1D4ED8] px-3.5 text-xs font-bold text-white hover:bg-[#1E40AF] cursor-pointer"
                           >
                             <ImageIcon className="h-3.5 w-3.5" />
-                            <span>ดูสลิปโอนเงิน</span>
+                            <span>ขยายภาพสลิปเต็มจอเพื่อตรวจสอบ</span>
                           </button>
-                        )}
+                        </div>
                       </div>
-                    </div>
+                    ) : !bk.usedFreeQuota && bk.finalPrice > 0 ? (
+                      <div className="mt-3.5 rounded-xl border-2 border-amber-300 bg-amber-50 px-3.5 py-2.5 text-xs font-bold text-[#92400E]">
+                        ⚠ รายการนี้ยังไม่มีภาพสลิปโอนเงินแนบมา กรุณาตรวจสอบยอดโอนก่อนกดยืนยันคิวค่ะ
+                      </div>
+                    ) : null}
 
                     {/* PROMINENT ONE-CLICK ACTION BAR */}
                     {isPending && (
@@ -913,7 +954,7 @@ export const AdminBookingScheduleTab: React.FC<AdminBookingScheduleTabProps> = (
                           <span>
                             {isBusy
                               ? 'กำลังยืนยันคิว...'
-                              : '✓ กดยืนยันคิวนี้เลย (ส่งลิงก์ไลน์ให้ลูกค้าทันที)'}
+                              : '✓ ตรวจสลิปแล้ว กดยืนยันคิวนี้เลย (ส่งลิงก์ไลน์ให้ลูกค้าทันที)'}
                           </span>
                         </button>
                         <button

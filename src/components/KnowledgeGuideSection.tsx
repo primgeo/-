@@ -226,7 +226,7 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
                     className="inline-flex h-11 items-center gap-2 rounded-xl border border-[#FCE8A6] bg-[#B45309]/40 px-4 text-xs font-bold text-[#FCE8A6] transition-colors hover:bg-[#B45309]/60 whitespace-nowrap sm:text-sm cursor-pointer"
                   >
                     <Crown className="h-4 w-4" />
-                    <span>โปรเปิดตัว ฿99/เดือน (ปกติ ฿199)</span>
+                    <span>โปรเปิดตัว ฿99/เดือน นาน 3 เดือน (ปกติ ฿299)</span>
                   </button>
                 )}
 
@@ -278,9 +278,9 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
                 <div className="rounded-xl border border-[#F0D990] bg-[#FFFBEB] p-3">
                   <p className="font-bold text-[#7A5000]">
                     สมาชิกพื้นฐาน โปรเปิดตัว ฿99/เดือน{' '}
-                    <span className="font-semibold text-[#9C7D46] line-through">฿199</span>{' '}
+                    <span className="font-semibold text-[#9C7D46] line-through">฿299</span>{' '}
                     <span className="text-[11px] font-semibold text-[#8A5A00]">
-                      (ช่วง 3 เดือนแรก · ครบ 3 เดือนปรับเป็น ฿199)
+                      (นาน 3 เดือน · จากนั้นปรับเป็นราคาปกติ ฿299/เดือน เท่านั้น)
                     </span>
                   </p>
                   <p className="mt-1 leading-relaxed text-[#5C410C]">
@@ -920,7 +920,7 @@ export const KnowledgeGuideSection: React.FC<KnowledgeGuideSectionProps> = ({
                               className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#F5C542] px-6 text-sm font-bold text-[#241442] shadow-sm transition-transform hover:scale-[1.01] hover:bg-[#EAB62B]"
                             >
                               <Crown className="h-4 w-4" />
-                              <span>ปลดล็อกครบ 11 บท เพียง ฿99/เดือน</span>
+                              <span>ปลดล็อกครบ 11 บท เพียง ฿99/เดือน (3 เดือนแรก · ปกติ ฿299)</span>
                             </button>
                           )}
                           {memberEmail && onRefreshMembershipStatus ? (

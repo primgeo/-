@@ -142,7 +142,7 @@ export const APP_ZONES: ZoneDefinition[] = [
     numberLabel: 'โซนที่ 2',
     title: 'โค้ชชิ่ง & ปลดล็อกใจ',
     shortTitle: 'โค้ชชิ่ง',
-    tagline: 'วงแสงลมหายใจ 99 ชุด · เช็กใจ 30 วัน 600 คำถาม · คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง',
+    tagline: 'วงแสงลมหายใจ 99 ชุด · เช็กใจ 30 วัน คลัง 1,000 คำถาม · คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง',
     defaultSubTab: 'mind-programming',
     headerGradient: 'from-[#86198F] via-[#B8329F] to-[#BE185D]',
     cardBorder: 'border-[#E1A3DC]',
@@ -161,9 +161,9 @@ export const APP_ZONES: ZoneDefinition[] = [
       },
       {
         id: 'soul-assessment',
-        label: 'เช็กใจ 30 วัน · 600 คำถาม',
-        shortLabel: 'เช็กใจ 600 ข้อ',
-        subtitle: 'วันละ 20 ข้อ วิเคราะห์ 4 ระดับสภาวะใจ + คำโปรแกรมจิตทันที',
+        label: 'เช็กใจ 30 วัน · คลัง 1,000 คำถาม',
+        shortLabel: 'เช็กใจ 1,000 ข้อ',
+        subtitle: 'วันละ 20 ข้อ สุ่มหมุนเวียนรอบใหม่ไม่ซ้ำ 10 หมวด + คำโปรแกรมจิตทันที',
         icon: ClipboardCheck,
       },
       {

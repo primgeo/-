@@ -325,10 +325,10 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                     href={bk.privateContactLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#06C755] px-4 text-xs font-bold text-white shadow-sm hover:bg-[#05B34C]"
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#06C755] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#05B34C]"
                   >
                     <MessageCircle className="h-4 w-4 shrink-0" />
-                    <span>กดทักไลน์ส่วนตัวท่านอาจารย์</span>
+                    <span>กดทักไลน์ส่วนตัวอาจารย์ก่อนเวลานัด 5 นาทีนะคะ</span>
                     <ExternalLink className="h-3.5 w-3.5 shrink-0" />
                   </a>
                   <button
@@ -345,8 +345,18 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                 <p className="mt-2 break-all text-xs font-medium text-[#3948B3]">
                   {bk.privateContactLink}
                 </p>
-                <p className="mt-1 text-xs font-semibold text-[#554D80]">
-                  ขอบคุณค่ะ 🙏✨ (สามารถทักแจ้งรหัสจอง {bk.bookingRef} ตามวันและเวลานัดได้เลยค่ะ)
+                {bk.privateContactLineId && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs">
+                    <span className="font-extrabold text-emerald-900">
+                      ไอดีไลน์ : {bk.privateContactLineId}
+                    </span>
+                    <span className="text-[11px] text-emerald-700">
+                      (เผื่อกรณีลิงก์กดไม่ได้ สามารถเพิ่มเพื่อนด้วยไอดีไลน์นี้ได้เลยค่ะ)
+                    </span>
+                  </div>
+                )}
+                <p className="mt-1.5 text-xs font-semibold text-[#554D80]">
+                  ขอบคุณค่ะ 🙏✨ (สามารถทักแจ้งรหัสจอง {bk.bookingRef} ก่อนเวลานัด 5 นาทีได้เลยค่ะ)
                 </p>
               </div>
             </div>
@@ -486,12 +496,20 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
   const modalFinalPrice = effectiveUseFreeQuota
     ? 0
     : Math.max(0, modalAfterVip - modalPointsDiscount);
+  const requiresPaymentSlip = !effectiveUseFreeQuota && modalFinalPrice > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedPkg) return;
     if (!name.trim() || !contactInfo.trim() || !preferredDate || !preferredSlot) {
       setFormError('กรุณากรอกชื่อ ช่องทางติดต่อ และเลือกวันที่กับช่วงเวลาที่ว่างอยู่ค่ะ');
+      return;
+    }
+
+    if (requiresPaymentSlip && !slipImageDataUrl) {
+      setFormError(
+        `กรุณาแนบภาพสลิปโอนเงินตามรายการดูดวงที่เลือก (ยอด ฿${modalFinalPrice.toLocaleString('th-TH')}) ก่อนกดยืนยันการจองคิวค่ะ`,
+      );
       return;
     }
 
@@ -1309,39 +1327,90 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   </div>
                 </div>
 
-                {/* SCB Bank & PromptPay QR Payment Info + Slip Upload (hidden when using VIP free quota) */}
-                {!effectiveUseFreeQuota && (
+                {/* SCB Bank & PromptPay QR Payment Info + Mandatory Slip Upload (hidden when using VIP free quota or 0 baht) */}
+                {requiresPaymentSlip && (
                   <>
                     <PaymentInfoCard amount={modalFinalPrice} compact />
 
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <label className="block text-xs font-medium text-[#3B1F6B]">
-                          วัน-เวลาที่โอนค่าครู (ไม่บังคับ)
-                        </label>
-                        <input
-                          type="text"
-                          value={paymentNote}
-                          onChange={(e) => setPaymentNote(e.target.value)}
-                          placeholder="เช่น โอนแล้ว 14:20 น."
-                          className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-[#3B1F6B]">
-                          แนบสลิปโอนเงิน (เพื่อล็อกคิวทันที)
-                        </label>
-                        <label className="mt-1 flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-[#BFA8EC] bg-[#FAF8FF] px-3 text-xs font-semibold text-[#4C1D95] hover:bg-[#F3EEFC]">
-                          <Upload className="h-3.5 w-3.5" />
-                          <span>{slipImageDataUrl ? 'แนบสลิปแล้ว ✓' : 'เลือกภาพสลิปโอนเงิน'}</span>
+                    <div
+                      className={`space-y-3 rounded-2xl border-2 p-3.5 ${
+                        slipImageDataUrl
+                          ? 'border-emerald-300 bg-emerald-50/40'
+                          : 'border-amber-300 bg-amber-50/50'
+                      }`}
+                    >
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-[#3B1F6B]">
+                            แนบสลิปโอนเงินตามรายการที่เลือก{' '}
+                            <span className="text-[#DC2626]">* (บังคับ)</span>
+                          </label>
+                          <label
+                            className={`mt-1 flex h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-3 text-xs font-bold transition-colors ${
+                              slipImageDataUrl
+                                ? 'border-emerald-400 bg-white text-emerald-700 hover:bg-emerald-50'
+                                : 'border-[#D97706] bg-white text-[#92400E] hover:bg-amber-50'
+                            }`}
+                          >
+                            <Upload className="h-4 w-4 shrink-0" />
+                            <span>
+                              {slipImageDataUrl
+                                ? 'แนบสลิปเรียบร้อย ✓ (แตะเปลี่ยนภาพ)'
+                                : `เลือกภาพสลิปโอนเงิน (฿${modalFinalPrice.toLocaleString('th-TH')})`}
+                            </span>
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              onChange={handleSlipFile}
+                              className="hidden"
+                            />
+                          </label>
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-medium text-[#3B1F6B]">
+                            วัน-เวลาที่โอนค่าครู (ไม่บังคับ)
+                          </label>
                           <input
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                            onChange={handleSlipFile}
-                            className="hidden"
+                            type="text"
+                            value={paymentNote}
+                            onChange={(e) => setPaymentNote(e.target.value)}
+                            placeholder="เช่น โอนแล้ว 14:20 น."
+                            className="mt-1 h-11 w-full rounded-xl border border-[#DDD2F4] bg-white px-3 text-xs text-[#241442]"
                           />
-                        </label>
+                        </div>
                       </div>
+
+                      {slipImageDataUrl ? (
+                        <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-white p-2.5">
+                          <img
+                            src={slipImageDataUrl}
+                            alt="ตัวอย่างสลิปโอนเงินที่แนบ"
+                            className="h-16 w-14 shrink-0 rounded-lg border border-emerald-200 object-cover"
+                          />
+                          <div className="min-w-0 flex-1 text-xs">
+                            <p className="font-bold text-emerald-800">
+                              แนบภาพสลิปโอนเงินเรียบร้อยแล้วค่ะ ✓
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[#59487A]">
+                              ภาพสลิปนี้จะส่งตรงไปให้ท่านอาจารย์ตรวจสอบก่อนกดยืนยันเวลาการจองค่ะ
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setSlipImageDataUrl('')}
+                            className="shrink-0 rounded-lg border border-[#FCA5A5] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#B91C1C] hover:bg-[#FEF2F2]"
+                          >
+                            ลบภาพ
+                          </button>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] font-semibold text-[#92400E]">
+                          * กรุณาโอนจองยอด{' '}
+                          <strong>฿{modalFinalPrice.toLocaleString('th-TH')}</strong> ตามรายการ{' '}
+                          <strong>{selectedPkg.title}</strong> และแนบภาพสลิปโอนเงินก่อน จึงจะกดปุ่มยืนยันการจองคิวได้ค่ะ
+                        </p>
+                      )}
                     </div>
                   </>
                 )}
@@ -1386,14 +1455,16 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   </button>
                   <button
                     type="submit"
-                    disabled={submitting || !preferredSlot}
-                    className="h-11 rounded-xl bg-[#F5C542] px-6 text-sm font-semibold text-[#241442] hover:bg-[#EAB62B] disabled:opacity-50"
+                    disabled={submitting || !preferredSlot || (requiresPaymentSlip && !slipImageDataUrl)}
+                    className="h-11 rounded-xl bg-[#F5C542] px-6 text-sm font-semibold text-[#241442] hover:bg-[#EAB62B] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {submitting
                       ? 'กำลังล็อกคิว...'
                       : effectiveUseFreeQuota
                         ? 'ยืนยันจองคิวด้วยสิทธิ์ฟรี (0 บาท)'
-                        : 'ยืนยันการจองคิว'}
+                        : requiresPaymentSlip && !slipImageDataUrl
+                          ? 'กรุณาแนบสลิปโอนเงินก่อนยืนยันคิว'
+                          : 'ยืนยันการจองคิว'}
                   </button>
                 </div>
               </form>

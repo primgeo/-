@@ -2,11 +2,12 @@ import { MIND_PROGRAMMING_CARDS, MindProgrammingCard } from './mindProgrammingCa
 import { DEFAULT_ORACLE_CARDS } from './oracleCardsDatabase';
 import { SOUL_CATEGORIES, SoulCategoryId } from './soulAssessmentCategories';
 import {
+  CHALLENGE_PATTERN_PALETTES,
   COMMUNICATION_LEVELS,
   CommunicationLevelId,
   CommunicationLevelProfile,
+  POSITIVE_ALIGNMENT_PALETTES,
   resolveCommunicationLevel,
-  SITUATIONAL_CHOICE_PALETTES,
   SOUL_VISUAL_BACKDROPS,
 } from './soulCommunicationLevels';
 import {
@@ -14,6 +15,7 @@ import {
   SOUL_QUESTIONS_PART_1,
 } from './soulAssessmentQuestionsPart1';
 import { SOUL_QUESTIONS_PART_2 } from './soulAssessmentQuestionsPart2';
+import { SOUL_QUESTIONS_PART_3 } from './soulAssessmentQuestionsPart3';
 import { OracleCard } from '../types/jitdermtae';
 
 export interface ShuffledSoulChoice {
@@ -69,12 +71,66 @@ export interface SoulAssessmentProgress {
 
 export const TOTAL_SOUL_DAYS = 30;
 export const QUESTIONS_PER_SOUL_DAY = 20;
-export const TOTAL_SOUL_QUESTIONS = TOTAL_SOUL_DAYS * QUESTIONS_PER_SOUL_DAY; // 600
+/** Questions answered in one complete 30-day round (30 days × 20/day = 600) */
+export const TOTAL_SOUL_QUESTIONS = TOTAL_SOUL_DAYS * QUESTIONS_PER_SOUL_DAY;
+/** Full non-repeating bank size across all 10 categories (10 × 100 = 1,000 unique questions) */
+export const TOTAL_SOUL_BANK_QUESTIONS = 1000;
 
-const ALL_RAW_BY_CATEGORY: Record<SoulCategoryId, readonly RawSoulQuestion[]> = {
+const BASE_60_BY_CATEGORY: Record<SoulCategoryId, readonly RawSoulQuestion[]> = {
   ...SOUL_QUESTIONS_PART_1,
   ...SOUL_QUESTIONS_PART_2,
 };
+
+const ALL_RAW_BY_CATEGORY: Record<SoulCategoryId, readonly RawSoulQuestion[]> = {
+  self_worth: [...BASE_60_BY_CATEGORY.self_worth, ...SOUL_QUESTIONS_PART_3.self_worth],
+  emotional: [...BASE_60_BY_CATEGORY.emotional, ...SOUL_QUESTIONS_PART_3.emotional],
+  inner_child: [...BASE_60_BY_CATEGORY.inner_child, ...SOUL_QUESTIONS_PART_3.inner_child],
+  love: [...BASE_60_BY_CATEGORY.love, ...SOUL_QUESTIONS_PART_3.love],
+  family: [...BASE_60_BY_CATEGORY.family, ...SOUL_QUESTIONS_PART_3.family],
+  money: [...BASE_60_BY_CATEGORY.money, ...SOUL_QUESTIONS_PART_3.money],
+  career: [...BASE_60_BY_CATEGORY.career, ...SOUL_QUESTIONS_PART_3.career],
+  health: [...BASE_60_BY_CATEGORY.health, ...SOUL_QUESTIONS_PART_3.health],
+  social: [...BASE_60_BY_CATEGORY.social, ...SOUL_QUESTIONS_PART_3.social],
+  purpose: [...BASE_60_BY_CATEGORY.purpose, ...SOUL_QUESTIONS_PART_3.purpose],
+};
+
+/**
+ * Deterministic Fisher-Yates shuffle for indices [0..length-1] so every 30-day cycle
+ * rotates across all 100 questions per category without repeating within any 30-day round.
+ */
+function buildCycleCategoryIndices(bankLength: number, catOrder: number, cycleNumber: number): number[] {
+  // Create a master shuffled deck of all 100 indices for this category (seeded consistently)
+  const master = Array.from({ length: bankLength }, (_, i) => i);
+  let s = ((catOrder + 1) * 7919 + 42197) >>> 0;
+  for (let i = master.length - 1; i > 0; i--) {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    const tmp = master[i];
+    master[i] = master[j];
+    master[j] = tmp;
+  }
+
+  // Advance cleanly by 60 questions per 30-day cycle so Cycle 2 serves all 400 unseen questions first!
+  const safeCycle = Math.max(1, Math.floor(cycleNumber));
+  const startOffset = ((safeCycle - 1) * 60) % bankLength;
+  const picked: number[] = [];
+  for (let i = 0; i < 60; i++) {
+    picked.push(master[(startOffset + i) % bankLength]);
+  }
+
+  // For cycle 2+, lightly shuffle the 60 picked items deterministically so day order feels brand new too
+  if (safeCycle > 1) {
+    let cs = (safeCycle * 104729 + (catOrder + 1) * 3571) >>> 0;
+    for (let i = picked.length - 1; i > 0; i--) {
+      cs = (cs * 1664525 + 1013904223) >>> 0;
+      const j = cs % (i + 1);
+      const tmp = picked[i];
+      picked[i] = picked[j];
+      picked[j] = tmp;
+    }
+  }
+  return picked;
+}
 
 /**
  * Deterministic Fisher-Yates shuffle for a 4-item array so choice order is completely unpredictable
@@ -102,25 +158,40 @@ function shuffleFourChoices(
 }
 
 /**
- * Converts a raw reflective statement into a crisp neutral topic prompt
- * so it pairs smoothly with any of the 20 situational inner-dialogue choice sets.
+ * Formats each reflective statement cleanly as a natural first-person reflection quote.
  */
 function formatScenarioPrompt(rawText: string): string {
   const clean = rawText.trim();
-  return `ประเด็นสะท้อนใจ: “${clean}”`;
+  return `“${clean}”`;
 }
 
 /**
- * Deterministically builds all 30 daily sets (Day 1..30).
- * Behind the scenes, each day pulls 2 unique prompts from all 10 life domains (= 20/day, 600 total),
- * assigns each of the 20 questions a unique situational 4-choice palette (no repeating choices in a day!),
- * and scrambles choice order uniquely on every single question.
+ * Deterministically builds all 30 daily sets (Day 1..30) for a given cycleNumber.
+ * Behind the scenes, each day pulls 2 unique prompts from all 10 life domains (= 20/day, 600 per 30-day round)
+ * rotating seamlessly through the full 1,000-question bank (10 categories × 100 questions) without repeats,
+ * matches EVERY question with a category-specific AND polarity-aware (+1 vs -1) 4-choice palette,
+ * and shuffles choice order deterministically on every question.
  */
-const BUILT_DAYS: Record<number, SoulQuestionItem[]> = (() => {
+const CYCLE_CACHE = new Map<number, Record<number, SoulQuestionItem[]>>();
+
+function buildCycleDays(cycleNumber: number): Record<number, SoulQuestionItem[]> {
+  const safeCycle = Math.max(1, Math.floor(cycleNumber));
+  const cached = CYCLE_CACHE.get(safeCycle);
+  if (cached) return cached;
+
+  const pickedIndicesByCat = {} as Record<SoulCategoryId, number[]>;
+  SOUL_CATEGORIES.forEach((cat, idx) => {
+    pickedIndicesByCat[cat.id] = buildCycleCategoryIndices(
+      ALL_RAW_BY_CATEGORY[cat.id].length,
+      idx,
+      safeCycle,
+    );
+  });
+
   const byDay: Record<number, SoulQuestionItem[]> = {};
   for (let day = 1; day <= TOTAL_SOUL_DAYS; day++) {
     const items: SoulQuestionItem[] = [];
-    const offset = (day - 1) % SOUL_CATEGORIES.length;
+    const offset = (day - 1 + (safeCycle - 1) * 3) % SOUL_CATEGORIES.length;
     const orderedCategories = [
       ...SOUL_CATEGORIES.slice(offset),
       ...SOUL_CATEGORIES.slice(0, offset),
@@ -129,44 +200,54 @@ const BUILT_DAYS: Record<number, SoulQuestionItem[]> = (() => {
     const rawPairs: Array<{ catId: SoulCategoryId; raw: RawSoulQuestion; suffix: 'a' | 'b' }> = [];
     for (const cat of orderedCategories) {
       const bank = ALL_RAW_BY_CATEGORY[cat.id];
-      rawPairs.push({ catId: cat.id, raw: bank[((day - 1) * 2) % bank.length], suffix: 'a' });
+      const slotIdx = pickedIndicesByCat[cat.id][(day - 1) * 2];
+      rawPairs.push({ catId: cat.id, raw: bank[slotIdx], suffix: 'a' });
     }
     for (const cat of orderedCategories) {
       const bank = ALL_RAW_BY_CATEGORY[cat.id];
-      rawPairs.push({ catId: cat.id, raw: bank[((day - 1) * 2 + 1) % bank.length], suffix: 'b' });
+      const slotIdx = pickedIndicesByCat[cat.id][(day - 1) * 2 + 1];
+      rawPairs.push({ catId: cat.id, raw: bank[slotIdx], suffix: 'b' });
     }
 
     rawPairs.forEach((entry, idx) => {
-      // Pick 1 of the 20 distinct palettes with a daily rotation so Day 1..30 feel fresh
-      const palette =
-        SITUATIONAL_CHOICE_PALETTES[(idx + day * 3) % SITUATIONAL_CHOICE_PALETTES.length];
-      const seed = day * 1009 + idx * 97 + entry.catId.length * 31;
+      const [rawText, polarity] = entry.raw;
+      const palettePair =
+        polarity === 1
+          ? POSITIVE_ALIGNMENT_PALETTES[entry.catId]
+          : CHALLENGE_PATTERN_PALETTES[entry.catId];
+      // Alternate between the 2 variations cleanly so both daily questions in the same domain feel fresh
+      const variantIdx = (entry.suffix === 'b' ? 1 : 0) ^ ((day + safeCycle) % 2);
+      const palette = palettePair[variantIdx % palettePair.length];
+      const seed = safeCycle * 7919 + day * 1009 + idx * 97 + entry.catId.length * 31;
       items.push({
         id: `d${day}-${entry.catId}-${entry.suffix}`,
         day,
         indexInDay: idx + 1,
         hiddenCategoryId: entry.catId,
-        visualImageUrl: SOUL_VISUAL_BACKDROPS[(idx + day) % SOUL_VISUAL_BACKDROPS.length],
+        visualImageUrl: SOUL_VISUAL_BACKDROPS[(idx + day + safeCycle) % SOUL_VISUAL_BACKDROPS.length],
         leadIn: palette.leadIn,
-        prompt: formatScenarioPrompt(entry.raw[0]),
+        prompt: formatScenarioPrompt(rawText),
         choices: shuffleFourChoices(palette.choices, seed),
       });
     });
 
     byDay[day] = items;
   }
-  return byDay;
-})();
 
-export function getSoulQuestionsForDay(day: number): SoulQuestionItem[] {
-  const safeDay = Math.min(TOTAL_SOUL_DAYS, Math.max(1, Math.floor(day)));
-  return BUILT_DAYS[safeDay] ?? [];
+  CYCLE_CACHE.set(safeCycle, byDay);
+  return byDay;
 }
 
-export function getAllSoulQuestions(): SoulQuestionItem[] {
+export function getSoulQuestionsForDay(day: number, cycleNumber = 1): SoulQuestionItem[] {
+  const safeDay = Math.min(TOTAL_SOUL_DAYS, Math.max(1, Math.floor(day)));
+  return buildCycleDays(cycleNumber)[safeDay] ?? [];
+}
+
+export function getAllSoulQuestions(cycleNumber = 1): SoulQuestionItem[] {
+  const days = buildCycleDays(cycleNumber);
   const all: SoulQuestionItem[] = [];
   for (let d = 1; d <= TOTAL_SOUL_DAYS; d++) {
-    all.push(...BUILT_DAYS[d]);
+    all.push(...days[d]);
   }
   return all;
 }
@@ -179,14 +260,17 @@ export function getAllSoulQuestions(): SoulQuestionItem[] {
 export function evaluateSoulCommunication(
   answers: Record<string, 1 | 2 | 3 | 4>,
   filterDay?: number,
+  cycleNumber = 1,
 ): SoulDayResultSummary {
   const questions =
-    typeof filterDay === 'number' ? getSoulQuestionsForDay(filterDay) : getAllSoulQuestions();
+    typeof filterDay === 'number'
+      ? getSoulQuestionsForDay(filterDay, cycleNumber)
+      : getAllSoulQuestions(cycleNumber);
 
   const levelCounts: Record<1 | 2 | 3 | 4, number> = { 1: 0, 2: 0, 3: 0, 4: 0 };
   let sum = 0;
   let answeredCount = 0;
-  let signatureHash = (filterDay ?? 7) * 131;
+  let signatureHash = (filterDay ?? 7) * 131 + cycleNumber * 17;
 
   for (let i = 0; i < questions.length; i++) {
     const q = questions[i];
@@ -226,7 +310,7 @@ export function getCompletedDaySummaries(
   progress: SoulAssessmentProgress,
 ): Array<{ day: number; scorePercent: number; level: CommunicationLevelProfile }> {
   return progress.completedDays.map((day) => {
-    const res = evaluateSoulCommunication(progress.answers, day);
+    const res = evaluateSoulCommunication(progress.answers, day, progress.cycleNumber);
     return {
       day,
       scorePercent: res.scorePercent,

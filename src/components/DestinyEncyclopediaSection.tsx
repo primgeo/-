@@ -27,6 +27,11 @@ import {
   getWeekdayDestinyProfile,
 } from '../data/destinyWeekdayProfiles';
 import {
+  getWeekdayLovePair,
+  getWeekdayLovePairsForDay,
+  WeekdayLovePairProfile,
+} from '../data/destinyWeekdayLovePairsPart2';
+import {
   DESTINY_ZODIAC_PROFILES,
   findThaiZodiacByDayMonth,
   findWeekdayByThaiBirthdate,
@@ -37,7 +42,7 @@ import {
 const SAVED_WEEKDAY_KEY = 'jitdermtae_birth_weekday_v1';
 const SAVED_ZODIAC_KEY = 'jitdermtae_birth_zodiac_v1';
 
-type EncyclopediaMode = 'weekday' | 'zodiac' | 'combined';
+type EncyclopediaMode = 'weekday' | 'love-pairs' | 'zodiac' | 'combined';
 type AspectGroupFilter = 'all' | 'identity' | 'career-wealth' | 'love-life' | 'action';
 
 interface DestinyEncyclopediaSectionProps {
@@ -96,6 +101,9 @@ export const DestinyEncyclopediaSection: React.FC<DestinyEncyclopediaSectionProp
   const [birthYearBE, setBirthYearBE] = useState<number>(2535);
   const [finderNotice, setFinderNotice] = useState<string | null>(null);
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const [selectedPartnerWeekday, setSelectedPartnerWeekday] = useState<WeekdayIndex>(0);
+  const [loveViewScope, setLoveViewScope] = useState<'single' | 'all-seven'>('single');
+  const [copiedLovePairId, setCopiedLovePairId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -124,6 +132,43 @@ export const DestinyEncyclopediaSection: React.FC<DestinyEncyclopediaSectionProp
 
   const activeProfile: DestinyDeepProfile =
     mode === 'zodiac' ? zodiacProfile : weekdayProfile;
+
+  const activeLovePair = useMemo(
+    () => getWeekdayLovePair(selectedWeekday, selectedPartnerWeekday),
+    [selectedWeekday, selectedPartnerWeekday],
+  );
+
+  const allSevenLovePairsForSelectedDay = useMemo(
+    () => getWeekdayLovePairsForDay(selectedWeekday),
+    [selectedWeekday],
+  );
+
+  const handleCopyLovePairGuide = async (pair: WeekdayLovePairProfile) => {
+    const text = [
+      `คลังความรัก 7 วันเกิด จิตเดิมแท้ — ${pair.pairTitle}`,
+      `${pair.harmonyHeadline} (${pair.harmonyBadge})`,
+      '',
+      `• ความรู้สึกและอารมณ์: ${pair.emotionsAndFeelings}`,
+      `• การปรับตัวและเอาใจใส่: ${pair.adaptationAndCare}`,
+      `• สิ่งที่มักซ่อนไว้ในใจ: ${pair.hiddenBehaviors}`,
+      `• ความมั่นคงและโอกาสแต่งงาน: ${pair.stabilitySincerityAndMarriage}`,
+      `• คำแนะนำเมื่อใช้ชีวิตคู่ด้วยกัน: ${pair.livingTogetherAdvice}`,
+      '',
+      `เสริมดวงความรักให้สมปรารถนา:`,
+      `- ไหว้พระขอพร: ${pair.loveWorshipAndPrayers}`,
+      `- ทำบุญเสริมดวง: ${pair.meritMaking}`,
+      `- สวดมนต์เจริญเมตตา: ${pair.mantraPractice}`,
+      `- เลขมงคลชีวิตคู่: ${pair.luckyCoupleNumbers.numbers} (${pair.luckyCoupleNumbers.meaning})`,
+    ].join('\n');
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedLovePairId(pair.id);
+      window.setTimeout(() => setCopiedLovePairId(null), 2200);
+    } catch {
+      setCopiedLovePairId(null);
+    }
+  };
 
   const yearBEOptions = useMemo(() => {
     const years: number[] = [];
@@ -295,54 +340,68 @@ export const DestinyEncyclopediaSection: React.FC<DestinyEncyclopediaSectionProp
             </div>
           )}
 
-          {/* 3-Tab Mode Switcher */}
-          <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          {/* 4-Tab Mode Switcher */}
+          <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             <button
               type="button"
               onClick={() => setMode('weekday')}
-              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-extrabold transition-all ${
+              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm font-extrabold transition-all ${
                 mode === 'weekday'
                   ? 'border-[#FFE89E] bg-[#FFE89E] text-[#2B1557] shadow-sm'
                   : 'border-white/20 bg-white/10 text-white hover:bg-white/18'
               }`}
             >
-              <Sun className="h-4 w-4" />
+              <Sun className="h-4 w-4 shrink-0" />
               <span>คนเกิดทั้ง 7 วัน (อาทิตย์ – เสาร์)</span>
             </button>
             <button
               type="button"
+              onClick={() => setMode('love-pairs')}
+              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm font-extrabold transition-all ${
+                mode === 'love-pairs'
+                  ? 'border-[#FBCFE8] bg-gradient-to-r from-[#FDF2F8] to-[#FFE4E6] text-[#831843] shadow-sm'
+                  : 'border-[#F9A8D4]/50 bg-[#BE185D]/35 text-white hover:bg-[#BE185D]/50'
+              }`}
+            >
+              <Heart className="h-4 w-4 shrink-0" />
+              <span>ความรักจับคู่ 7 วันเกิด (ครบ 49 คู่)</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setMode('zodiac')}
-              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-extrabold transition-all ${
+              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm font-extrabold transition-all ${
                 mode === 'zodiac'
                   ? 'border-[#FFE89E] bg-[#FFE89E] text-[#2B1557] shadow-sm'
                   : 'border-white/20 bg-white/10 text-white hover:bg-white/18'
               }`}
             >
-              <Compass className="h-4 w-4" />
+              <Compass className="h-4 w-4 shrink-0" />
               <span>คนเกิดทั้ง 12 ราศี (เมษ – มีน)</span>
             </button>
             <button
               type="button"
               onClick={() => setMode('combined')}
-              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-4 py-2.5 text-sm font-extrabold transition-all ${
+              className={`flex min-h-[48px] items-center justify-center gap-2 rounded-2xl border px-3.5 py-2.5 text-sm font-extrabold transition-all ${
                 mode === 'combined'
                   ? 'border-[#FFE89E] bg-[#FFE89E] text-[#2B1557] shadow-sm'
                   : 'border-white/20 bg-white/10 text-white hover:bg-white/18'
               }`}
             >
-              <Layers className="h-4 w-4" />
-              <span>ผสานดวงของฉัน ({weekdayProfile.shortTitle} × ราศี{zodiacProfile.shortTitle})</span>
+              <Layers className="h-4 w-4 shrink-0" />
+              <span>ผสานดวง ({weekdayProfile.shortTitle} × {zodiacProfile.shortTitle})</span>
             </button>
           </div>
         </div>
       </div>
 
-      {/* Selector Bar for 7 Weekdays or 12 Zodiac Signs */}
+      {/* Selector Bar for 7 Weekdays, Partner Weekday (Love Pairs), or 12 Zodiac Signs */}
       <div className="mt-5 rounded-3xl border border-[#DDD5F3] bg-white p-4 shadow-2xs sm:p-5">
-        {(mode === 'weekday' || mode === 'combined') && (
+        {(mode === 'weekday' || mode === 'combined' || mode === 'love-pairs') && (
           <div>
             <p className="text-xs font-extrabold text-[#5B21B6]">
-              เลือกวันเกิด (7 วัน)
+              {mode === 'love-pairs'
+                ? 'ขั้นที่ 1 · เลือกวันเกิดของคุณ (เรียงวันอาทิตย์ – วันเสาร์)'
+                : 'เลือกวันเกิด (7 วัน)'}
             </p>
             <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
               {DESTINY_WEEKDAY_PROFILES.map((item) => {
@@ -367,6 +426,72 @@ export const DestinyEncyclopediaSection: React.FC<DestinyEncyclopediaSectionProp
                       aria-hidden="true"
                     />
                     <span>{item.shortTitle}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {mode === 'love-pairs' && (
+          <div className="mt-4 border-t border-[#F4E6F0] pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-extrabold text-[#9D174D]">
+                ขั้นที่ 2 · เลือกวันเกิดของคนรัก (ครบทั้ง 7 วัน × 7 วัน = 49 คู่)
+              </p>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setLoveViewScope('single')}
+                  className={`min-h-[36px] rounded-xl border px-3 text-xs font-extrabold transition-colors ${
+                    loveViewScope === 'single'
+                      ? 'border-[#BE185D] bg-[#BE185D] text-white'
+                      : 'border-[#F3D2E2] bg-[#FFF5F9] text-[#831843] hover:bg-[#FCE7F3]'
+                  }`}
+                >
+                  เจาะลึกทีละคู่
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLoveViewScope('all-seven')}
+                  className={`min-h-[36px] rounded-xl border px-3 text-xs font-extrabold transition-colors ${
+                    loveViewScope === 'all-seven'
+                      ? 'border-[#BE185D] bg-[#BE185D] text-white'
+                      : 'border-[#F3D2E2] bg-[#FFF5F9] text-[#831843] hover:bg-[#FCE7F3]'
+                  }`}
+                >
+                  ดูครบทั้ง 7 คู่ของ{weekdayProfile.shortTitle}
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+              {DESTINY_WEEKDAY_PROFILES.map((item) => {
+                const isActive =
+                  loveViewScope === 'single' && selectedPartnerWeekday === item.weekdayIndex;
+                return (
+                  <button
+                    key={`partner-${item.id}`}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPartnerWeekday(item.weekdayIndex);
+                      setLoveViewScope('single');
+                    }}
+                    className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl border px-3 text-sm font-extrabold transition-all ${
+                      isActive
+                        ? 'border-[#BE185D] bg-[#BE185D] text-white shadow-xs'
+                        : 'border-[#F5D5E4] bg-[#FFF6FA] text-[#831843] hover:border-[#DB2777] hover:bg-[#FCE7F3]'
+                    }`}
+                  >
+                    <span
+                      className="h-3.5 w-3.5 shrink-0 rounded-full"
+                      style={{
+                        backgroundColor: item.accentHex,
+                        border: isActive ? '1.5px solid #FFE89E' : '1px solid rgba(131,24,67,0.2)',
+                      }}
+                      aria-hidden="true"
+                    />
+                    <span>รัก{item.shortTitle}</span>
                   </button>
                 );
               })}
@@ -508,8 +633,168 @@ export const DestinyEncyclopediaSection: React.FC<DestinyEncyclopediaSectionProp
         </div>
       )}
 
+      {/* ==================== 7x7 = 49 WEEKDAY LOVE COMPATIBILITY VIEW ==================== */}
+      {mode === 'love-pairs' && (
+        <div className="mt-6 space-y-6">
+          {(loveViewScope === 'all-seven' && !requiresGuestRegistration
+            ? allSevenLovePairsForSelectedDay
+            : [activeLovePair]
+          ).map((pair) => {
+            const pairNumber = pair.myDay * 7 + pair.partnerDay + 1;
+            const isCopied = copiedLovePairId === pair.id;
+            return (
+              <article
+                key={pair.id}
+                className="overflow-hidden rounded-3xl border-2 border-[#EBC6DB] bg-white shadow-xs"
+              >
+                {/* Pair Header */}
+                <div className="bg-gradient-to-r from-[#581C5C] via-[#831843] to-[#4C1D95] px-5 py-5 text-white sm:px-7 sm:py-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1.5">
+                      <p className="text-xs font-extrabold tracking-wide text-[#FDE68A] tabular-nums">
+                        คู่ที่ {pairNumber} / 49 · {pair.harmonyBadge}
+                      </p>
+                      <h3 className="font-display text-2xl font-extrabold text-white sm:text-3xl">
+                        {pair.pairTitle}
+                      </h3>
+                      <p className="text-sm font-medium leading-relaxed text-[#FCE7F3] sm:text-base">
+                        “{pair.harmonyHeadline}”
+                      </p>
+                    </div>
+
+                    {!requiresGuestRegistration && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyLovePairGuide(pair)}
+                        className="inline-flex min-h-[42px] shrink-0 items-center gap-2 rounded-xl border border-white/30 bg-white/15 px-4 text-xs font-extrabold text-white transition-colors hover:bg-white/25 whitespace-nowrap"
+                      >
+                        {isCopied ? (
+                          <Check className="h-4 w-4 text-[#86EFAC]" />
+                        ) : (
+                          <Copy className="h-4 w-4 text-[#FDE68A]" />
+                        )}
+                        <span>{isCopied ? 'คัดลอกคำแนะนำคู่รักแล้ว ✓' : 'คัดลอกคำแนะนำคู่รัก'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {/* Pair Content */}
+                <div className="space-y-5 p-5 sm:p-7">
+                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                    {/* 01. ความรู้สึก อารมณ์ และการแสดงออก */}
+                    <div className="rounded-2xl border border-[#F3D5E4] bg-[#FFF8FB] p-4 sm:p-5">
+                      <p className="text-xs font-extrabold text-[#9D174D]">
+                        01. ความรู้สึก อารมณ์ และการแสดงออกของทั้งสองฝ่าย
+                      </p>
+                      <p className="mt-2 text-sm leading-relaxed text-[#3B1D3F]">
+                        {pair.emotionsAndFeelings}
+                      </p>
+                    </div>
+
+                    {/* 02. การปรับตัวและการเอาใจใส่กัน */}
+                    <div className="rounded-2xl border border-[#E4D8F8] bg-[#FAF7FF] p-4 sm:p-5">
+                      <p className="text-xs font-extrabold text-[#5B21B6]">
+                        02. การปรับตัวและการเอาใจใส่ซึ่งกันและกัน
+                      </p>
+                      <p className="mt-2 text-sm leading-relaxed text-[#2F2157]">
+                        {pair.adaptationAndCare}
+                      </p>
+                    </div>
+
+                    {!requiresGuestRegistration && (
+                      <>
+                        {/* 03. พฤติกรรมที่ปิดบังซ่อนไว้ */}
+                        <div className="rounded-2xl border border-[#F4DFC1] bg-[#FFFBF2] p-4 sm:p-5">
+                          <p className="text-xs font-extrabold text-[#92400E]">
+                            03. พฤติกรรมที่ปิดบังซ่อนไว้ (ความในใจที่มักไม่พูดออกมา)
+                          </p>
+                          <p className="mt-2 text-sm leading-relaxed text-[#573B12]">
+                            {pair.hiddenBehaviors}
+                          </p>
+                        </div>
+
+                        {/* 04. ความมั่นคง ความจริงใจ ความสำเร็จ และโอกาสแต่งงาน */}
+                        <div className="rounded-2xl border border-[#CBECE0] bg-[#F4FBF8] p-4 sm:p-5">
+                          <p className="text-xs font-extrabold text-[#065F46]">
+                            04. ความมั่นคง ความจริงใจ ความสำเร็จ &amp; โอกาสแต่งงานสร้างครอบครัว
+                          </p>
+                          <p className="mt-2 text-sm leading-relaxed text-[#1B4332]">
+                            {pair.stabilitySincerityAndMarriage}
+                          </p>
+                        </div>
+                      </>
+                    )}
+                  </div>
+
+                  {!requiresGuestRegistration && (
+                    <>
+                      {/* 05. คำแนะนำเมื่อตกลงปลงใจอยู่ด้วยกันแล้ว */}
+                      <div className="rounded-2xl border-2 border-[#E6C770] bg-gradient-to-br from-[#FFFDF4] via-white to-[#FFF7FB] p-5">
+                        <p className="text-xs font-extrabold text-[#92400E]">
+                          05. คำแนะนำเมื่อตกลงปลงใจใช้ชีวิตอยู่ด้วยกันแล้ว (วิธีปรับแก้ไขให้มั่นคง รักกันมากขึ้น และสมปรารถนา)
+                        </p>
+                        <p className="mt-2 text-sm font-medium leading-relaxed text-[#2B1557] sm:text-base">
+                          {pair.livingTogetherAdvice}
+                        </p>
+                      </div>
+
+                      {/* 06. เสริมดวงความรักให้สมปรารถนา 4 แนวทาง */}
+                      <div className="rounded-2xl border border-[#DFD2F6] bg-[#FAF8FF] p-5">
+                        <p className="font-display text-base font-extrabold text-[#4C1D95]">
+                          แนวทางเสริมดวงความรักให้สมปรารถนา ({pair.myDayLabel} × {pair.partnerDayLabel})
+                        </p>
+                        <div className="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2">
+                          <div className="rounded-xl border border-[#EBD8F7] bg-white p-3.5">
+                            <p className="text-xs font-extrabold text-[#7E22CE]">
+                              🙏 การไหว้พระขอพรเรื่องความรัก
+                            </p>
+                            <p className="mt-1.5 text-sm leading-relaxed text-[#382A5E]">
+                              {pair.loveWorshipAndPrayers}
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-[#F3DCBC] bg-white p-3.5">
+                            <p className="text-xs font-extrabold text-[#B45309]">
+                              🪷 การทำบุญเสริมดวงชีวิตคู่
+                            </p>
+                            <p className="mt-1.5 text-sm leading-relaxed text-[#4E3616]">
+                              {pair.meritMaking}
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-[#CBE7EA] bg-white p-3.5">
+                            <p className="text-xs font-extrabold text-[#0F766E]">
+                              ✨ การสวดมนต์เจริญเมตตาเสริมพลังคู่
+                            </p>
+                            <p className="mt-1.5 text-sm leading-relaxed text-[#184B4A]">
+                              {pair.mantraPractice}
+                            </p>
+                          </div>
+                          <div className="rounded-xl border-2 border-[#E6C770] bg-gradient-to-br from-[#FFFBEB] to-[#FAF5FF] p-3.5">
+                            <p className="text-xs font-extrabold text-[#92400E]">
+                              🔢 เลขมงคลสำหรับชีวิตคู่
+                            </p>
+                            <p className="mt-1 font-display text-xl font-extrabold tracking-wide text-[#4C1D95] tabular-nums">
+                              {pair.luckyCoupleNumbers.numbers}
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-[#4C3F74]">
+                              {pair.luckyCoupleNumbers.meaning}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+
+          {requiresGuestRegistration && renderFreeMemberUnlockCard()}
+        </div>
+      )}
+
       {/* ==================== SINGLE PROFILE FULL 12-CHAPTER DOSSIER ==================== */}
-      {mode !== 'combined' && (
+      {(mode === 'weekday' || mode === 'zodiac') && (
         <div className="mt-6 space-y-6">
           {/* Editorial Title Sheet & Aspect Filter */}
           <div className="rounded-3xl border border-[#DDD5F3] bg-white p-5 shadow-2xs sm:p-7">
@@ -779,6 +1064,24 @@ export const DestinyEncyclopediaSection: React.FC<DestinyEncyclopediaSectionProp
                         <p className="text-xs font-extrabold text-[#6D28D9]">ลักษณะเนื้อคู่ที่สมพงษ์กัน</p>
                         <p className="mt-1">{activeProfile.soulmateTraits}</p>
                       </div>
+                      {mode === 'weekday' && (
+                        <div className="border-t border-[#F0EBFC] pt-3.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLoveViewScope('all-seven');
+                              setMode('love-pairs');
+                            }}
+                            className="inline-flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl border border-[#F3B8D3] bg-[#FFF5FA] px-4 text-xs font-extrabold text-[#9D174D] transition-colors hover:bg-[#FCE7F3] sm:text-sm"
+                          >
+                            <Heart className="h-4 w-4 shrink-0" />
+                            <span>
+                              อ่านดวงความรักจับคู่ของคนเกิด{weekdayProfile.shortTitle} ครบทั้ง 7 วันเกิด (รวม 49 คู่)
+                            </span>
+                            <ArrowRight className="h-4 w-4 shrink-0" />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </article>
 

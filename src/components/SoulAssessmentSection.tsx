@@ -31,6 +31,7 @@ import {
   saveSoulAssessmentProgress,
   SoulAssessmentProgress,
   SoulDayResultSummary,
+  TOTAL_SOUL_BANK_QUESTIONS,
   TOTAL_SOUL_DAYS,
   TOTAL_SOUL_QUESTIONS,
 } from '../data/soulAssessmentEngine';
@@ -46,6 +47,108 @@ interface SoulAssessmentSectionProps {
 }
 
 type AssessmentTab = 'overview' | 'quiz' | 'report';
+
+/**
+ * 6 soothing, vivid rotating color themes for the question card (purely visual—never reveals category or score!)
+ */
+const QUIZ_CARD_THEMES = [
+  {
+    emoji: '🪷',
+    cardBorder: 'border-[#C4A1F7]',
+    headerGradient: 'from-[#2E1065]/92 via-[#6D28D9]/84 to-[#4C1D95]/90',
+    promptBox: 'border-[#C4A1F7] bg-gradient-to-br from-[#FAF5FF] via-[#F4ECFF] to-[#EDE3FF]',
+    leadText: 'text-[#6D28D9]',
+    progressGradient: 'from-[#FDE047] via-[#F472B6] to-[#34D399]',
+  },
+  {
+    emoji: '🌸',
+    cardBorder: 'border-[#F5A3C7]',
+    headerGradient: 'from-[#701A4A]/92 via-[#BE185D]/84 to-[#581C87]/90',
+    promptBox: 'border-[#F7B2D0] bg-gradient-to-br from-[#FFF5F9] via-[#FCE7F3] to-[#F8E8FF]',
+    leadText: 'text-[#9D174D]',
+    progressGradient: 'from-[#FDE047] via-[#FB7185] to-[#C084FC]',
+  },
+  {
+    emoji: '🌿',
+    cardBorder: 'border-[#7DD3C0]',
+    headerGradient: 'from-[#064E3B]/92 via-[#0F766E]/84 to-[#155E75]/90',
+    promptBox: 'border-[#86DFCE] bg-gradient-to-br from-[#F0FDFA] via-[#E6FAF5] to-[#ECFEFF]',
+    leadText: 'text-[#0F766E]',
+    progressGradient: 'from-[#FDE047] via-[#34D399] to-[#38BDF8]',
+  },
+  {
+    emoji: '✨',
+    cardBorder: 'border-[#93C5FD]',
+    headerGradient: 'from-[#1E1B4B]/92 via-[#2563EB]/84 to-[#4338CA]/90',
+    promptBox: 'border-[#9BC5FA] bg-gradient-to-br from-[#EFF6FF] via-[#E8F1FF] to-[#EEF2FF]',
+    leadText: 'text-[#1D4ED8]',
+    progressGradient: 'from-[#FDE047] via-[#60A5FA] to-[#A78BFA]',
+  },
+  {
+    emoji: '☀️',
+    cardBorder: 'border-[#FCD34D]',
+    headerGradient: 'from-[#78350F]/92 via-[#B45309]/84 to-[#9D174D]/88',
+    promptBox: 'border-[#F6C86E] bg-gradient-to-br from-[#FFFBEB] via-[#FEF3C7]/75 to-[#FFF7ED]',
+    leadText: 'text-[#B45309]',
+    progressGradient: 'from-[#FDE047] via-[#FB923C] to-[#F472B6]',
+  },
+  {
+    emoji: '💫',
+    cardBorder: 'border-[#A5B4FC]',
+    headerGradient: 'from-[#312E81]/92 via-[#5B21B6]/84 to-[#0F766E]/88',
+    promptBox: 'border-[#B4BFFA] bg-gradient-to-br from-[#EEF2FF] via-[#F3E8FF] to-[#F0FDFA]',
+    leadText: 'text-[#4338CA]',
+    progressGradient: 'from-[#FDE047] via-[#A78BFA] to-[#2DD4BF]',
+  },
+] as const;
+
+/**
+ * Positional pastel styling for choices ก/ข/ค/ง (tied strictly to display letter, NEVER to internal score)
+ */
+const POSITIONAL_CHOICE_STYLES: Record<
+  'ก' | 'ข' | 'ค' | 'ง',
+  {
+    emoji: string;
+    idleCard: string;
+    selectedCard: string;
+    idleBadge: string;
+    selectedBadge: string;
+    selectedCheck: string;
+  }
+> = {
+  ก: {
+    emoji: '🌷',
+    idleCard: 'border-[#DCCDFB] bg-gradient-to-r from-[#FCFAFF] to-white hover:border-[#7C3AED] hover:from-[#F5EEFF] hover:to-[#FAF6FF]',
+    selectedCard: 'border-[#6D28D9] bg-gradient-to-r from-[#F3E8FF] to-[#EDE9FE] text-[#240B52] shadow-md ring-2 ring-[#C4B5FD]',
+    idleBadge: 'bg-[#EDE9FE] text-[#5B21B6]',
+    selectedBadge: 'bg-gradient-to-br from-[#5B21B6] to-[#7C3AED] text-[#FEF08A]',
+    selectedCheck: 'bg-[#6D28D9]',
+  },
+  ข: {
+    emoji: '🌸',
+    idleCard: 'border-[#F8CDE2] bg-gradient-to-r from-[#FFF9FC] to-white hover:border-[#DB2777] hover:from-[#FDF2F8] hover:to-[#FFF5FA]',
+    selectedCard: 'border-[#BE185D] bg-gradient-to-r from-[#FCE7F3] to-[#FDF2F8] text-[#500724] shadow-md ring-2 ring-[#F9A8D4]',
+    idleBadge: 'bg-[#FCE7F3] text-[#9D174D]',
+    selectedBadge: 'bg-gradient-to-br from-[#9D174D] to-[#DB2777] text-[#FEF08A]',
+    selectedCheck: 'bg-[#BE185D]',
+  },
+  ค: {
+    emoji: '🌿',
+    idleCard: 'border-[#BAE6E2] bg-gradient-to-r from-[#F5FEFD] to-white hover:border-[#0D9488] hover:from-[#ECFDF5] hover:to-[#F0FDFA]',
+    selectedCard: 'border-[#0F766E] bg-gradient-to-r from-[#CCFBF1] to-[#ECFDF5] text-[#042F2E] shadow-md ring-2 ring-[#5EEAD4]',
+    idleBadge: 'bg-[#CCFBF1] text-[#0F766E]',
+    selectedBadge: 'bg-gradient-to-br from-[#0F766E] to-[#0D9488] text-[#FEF08A]',
+    selectedCheck: 'bg-[#0F766E]',
+  },
+  ง: {
+    emoji: '☀️',
+    idleCard: 'border-[#F8DDA4] bg-gradient-to-r from-[#FFFDF5] to-white hover:border-[#D97706] hover:from-[#FFFBEB] hover:to-[#FEF3C7]/60',
+    selectedCard: 'border-[#B45309] bg-gradient-to-r from-[#FEF3C7] to-[#FFFBEB] text-[#451A03] shadow-md ring-2 ring-[#FCD34D]',
+    idleBadge: 'bg-[#FEF3C7] text-[#B45309]',
+    selectedBadge: 'bg-gradient-to-br from-[#B45309] to-[#D97706] text-[#FEF08A]',
+    selectedCheck: 'bg-[#B45309]',
+  },
+};
 
 /** Reusable Unified Result & Prescription View (No 10-category clutter) */
 function UnifiedSoulResultCard({
@@ -511,15 +614,18 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
   };
 
   const overallResult = useMemo(
-    () => evaluateSoulCommunication(progress.answers),
-    [progress.answers],
+    () => evaluateSoulCommunication(progress.answers, undefined, progress.cycleNumber),
+    [progress.answers, progress.cycleNumber],
   );
 
-  const dayQuestions = useMemo(() => getSoulQuestionsForDay(selectedDay), [selectedDay]);
+  const dayQuestions = useMemo(
+    () => getSoulQuestionsForDay(selectedDay, progress.cycleNumber),
+    [selectedDay, progress.cycleNumber],
+  );
 
   const dayResult = useMemo(
-    () => evaluateSoulCommunication(progress.answers, selectedDay),
-    [progress.answers, selectedDay],
+    () => evaluateSoulCommunication(progress.answers, selectedDay, progress.cycleNumber),
+    [progress.answers, selectedDay, progress.cycleNumber],
   );
 
   const completedDaySummaries = useMemo(() => getCompletedDaySummaries(progress), [progress]);
@@ -532,7 +638,7 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
   }, [maxAllowedDays, progress.completedDays]);
 
   const getDayAnsweredCount = (day: number): number => {
-    const qs = getSoulQuestionsForDay(day);
+    const qs = getSoulQuestionsForDay(day, progress.cycleNumber);
     return qs.reduce((acc, q) => acc + (progress.answers[q.id] ? 1 : 0), 0);
   };
 
@@ -545,7 +651,7 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
     setJustFinishedDay(null);
     setSelectedDay(day);
 
-    const qs = getSoulQuestionsForDay(day);
+    const qs = getSoulQuestionsForDay(day, progress.cycleNumber);
     const firstUnanswered = qs.findIndex((q) => !progress.answers[q.id]);
     setQuestionIdx(firstUnanswered >= 0 ? firstUnanswered : 0);
     setActiveTab('quiz');
@@ -623,11 +729,11 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
   const completedCount = progress.completedDays.length;
 
   const tierAccessLabel = isAdminUnlocked
-    ? 'โหมดอาจารย์ · ปลดล็อกครบ 30 วัน (600 คำถาม)'
+    ? `โหมดอาจารย์ · ปลดล็อกครบ 30 วัน (คลัง ${TOTAL_SOUL_BANK_QUESTIONS.toLocaleString()} คำถาม สุ่มรอบใหม่ไม่ซ้ำ)`
     : isFullVip
-      ? 'สิทธิ์ VIP · ปลดล็อกครบ 30 วัน (600 คำถาม) + เทียบพัฒนาการก่อน–หลัง'
+      ? `สิทธิ์ VIP · ปลดล็อกครบ 30 วัน (คลัง ${TOTAL_SOUL_BANK_QUESTIONS.toLocaleString()} คำถาม สุ่มรอบใหม่ไม่ซ้ำ) + เทียบพัฒนาการก่อน–หลัง`
       : membershipTierId === 'basic'
-        ? 'สมาชิกพื้นฐาน 99 บ./เดือน · ใช้งานฟรี 3 วัน (วันที่ 1–3) · VIP ปลดล็อกครบ 30 วัน'
+        ? 'สมาชิกพื้นฐาน โปรเปิดตัว 99 บ./เดือน (3 เดือนแรก · ปกติ 299 บ./เดือน) · ใช้งานฟรี 3 วัน (วันที่ 1–3)'
         : 'สมาชิกฟรี · ทดลองใช้ฟรีวันที่ 1 (1 ครั้ง / 20 ข้อ พร้อมชุดคำโปรแกรมจิตทันที)';
 
   return (
@@ -640,7 +746,7 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
         <div className="relative overflow-hidden rounded-3xl border-2 border-[#C4B5FD] bg-[#220E4A] text-white shadow-xl">
           <img
             src={SOUL_ASSESSMENT_BANNER_URL}
-            alt="แบบประเมินเช็กใจ 30 วัน 600 คำถาม จิตเดิมแท้"
+            alt="แบบประเมินเช็กใจ 30 วัน คลัง 1,000 คำถาม จิตเดิมแท้"
             referrerPolicy="no-referrer"
             className="absolute inset-0 h-full w-full object-cover opacity-50"
           />
@@ -650,13 +756,13 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
             <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
               <div className="max-w-2xl space-y-2.5">
                 <p className="text-sm font-extrabold tracking-wide text-[#FFE89E]">
-                  🪷 แบบประเมินตระหนักรู้ตัวตน · โซนโค้ชชิ่ง &amp; ปลดล็อกใจ
+                  🪷 แบบประเมินตระหนักรู้ตัวตน · รอบที่ {progress.cycleNumber} · 10 หมวด คลัง 1,000 คำถาม สุ่มหมุนเวียนไม่ซ้ำ
                 </p>
                 <h2 className="font-display text-2xl font-extrabold leading-tight text-white sm:text-3xl lg:text-4xl">
-                  เช็กใจ 30 วัน · 600 คำถาม จิตเดิมแท้
+                  เช็กใจ 30 วัน · คลัง 1,000 คำถาม จิตเดิมแท้
                 </h2>
                 <p className="text-base font-medium leading-relaxed text-[#F2ECFF] sm:text-lg">
-                  จดจ่อทำสมาธิกับคำถามสะท้อนใจวันละ 20 ข้อ (คำตอบสลับลำดับทุกข้อ) เพื่อประมวลผลสภาวะการสื่อสารภายใน 4 ระดับ พร้อมรับชุดคำโปรแกรมจิตและวิธีดูแลอารมณ์ที่ตรงกับคุณทันที
+                  จดจ่อทำสมาธิกับคำถามสะท้อนใจวันละ 20 ข้อ ตลอด 30 วัน (ครบ 30 วันสุ่มหมุนเวียนชุดคำถามใหม่ไม่ซ้ำเดิมจากคลัง 1,000 คำถาม) เพื่อประมวลผลสภาวะการสื่อสารภายใน 4 ระดับ พร้อมรับชุดคำโปรแกรมจิตทันทีค่ะ
                 </p>
               </div>
 
@@ -696,7 +802,10 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
                     : 'border-white/15 bg-white/10'
                 }`}
               >
-                <p className="text-sm font-extrabold text-[#7DD3FC]">💎 สมาชิกพื้นฐาน 99 บ./เดือน</p>
+                <p className="text-sm font-extrabold text-[#7DD3FC]">
+                  💎 สมาชิกพื้นฐาน 99 บ./เดือน{' '}
+                  <span className="text-xs font-semibold text-[#E0F2FE]">(3 เดือนแรก · ปกติ 299 บ.)</span>
+                </p>
                 <p className="mt-0.5 text-sm font-semibold text-white">
                   ใช้ฟรี <strong>3 วัน</strong> (วันที่ 1–3 · รวม 60 ข้อ + ชุดคำโปรแกรมจิตทุกวัน)
                 </p>
@@ -708,9 +817,13 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
                     : 'border-white/15 bg-white/10'
                 }`}
               >
-                <p className="text-sm font-extrabold text-[#F9A8D4]">👑 VIP รายเดือน 999 / รายปี 6,999</p>
+                <p className="text-sm font-extrabold text-[#F9A8D4]">
+                  👑 VIP รายเดือน 999 บ.{' '}
+                  <span className="text-xs font-semibold text-[#FCE7F3]">(ปกติ 1,500)</span> / รายปี 6,999 บ.{' '}
+                  <span className="text-xs font-semibold text-[#FCE7F3]">(ปกติ 11,988)</span>
+                </p>
                 <p className="mt-0.5 text-sm font-semibold text-white">
-                  ปลดล็อกครบ <strong>30 วัน (600 ข้อ)</strong> + กราฟพัฒนาการ &amp; ทำซ้ำได้
+                  ปลดล็อกครบ <strong>30 วัน (คลัง 1,000 คำถาม สุ่มรอบใหม่ไม่ซ้ำ)</strong> + กราฟพัฒนาการ
                 </p>
               </div>
             </div>
@@ -782,8 +895,8 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
                 </p>
                 <p className="text-sm font-semibold leading-relaxed text-[#78350F] sm:text-base">
                   {lockedDayNotice <= 3
-                    ? 'สมาชิกฟรีใช้งานได้ฟรีวันที่ 1 (1 ครั้ง / 20 ข้อ) · อัปเกรดเป็น สมาชิกพื้นฐาน 99 บ./เดือน เพื่อเปิดใช้ฟรี 3 วัน (วันที่ 1–3) หรือ VIP รายเดือน 999 บ./เดือน เพื่อปลดล็อกครบ 30 วัน (600 คำถาม) ค่ะ'
-                    : 'วันที่ 4 ถึงวันที่ 30 (ครบ 600 คำถาม พร้อมติดตามพัฒนาการ 4 ระดับการสื่อสาร) ปลดล็อกเฉพาะสมาชิก VIP รายเดือน (999 บ./เดือน) หรือ VIP รายปี (6,999 บ./ปี) ค่ะ'}
+                    ? 'สมาชิกฟรีใช้งานได้ฟรีวันที่ 1 (1 ครั้ง / 20 ข้อ) · อัปเกรดเป็น สมาชิกพื้นฐาน โปรเปิดตัว 99 บ./เดือน 3 เดือนแรก (ปกติ 299 บ./เดือน) เพื่อเปิดใช้ฟรี 3 วัน (วันที่ 1–3) หรือ VIP รายเดือน 999 บ./เดือน (จากราคาปกติ 1,500 บ.) เพื่อปลดล็อกครบ 30 วัน (คลัง 1,000 คำถาม) ค่ะ'
+                    : 'วันที่ 4 ถึงวันที่ 30 (สุ่มหมุนเวียนรอบใหม่ไม่ซ้ำจากคลัง 1,000 คำถาม พร้อมติดตามพัฒนาการ 4 ระดับการสื่อสาร) ปลดล็อกเฉพาะสมาชิก VIP รายเดือน 999 บ./เดือน (จากราคาปกติ 1,500 บ.) หรือ VIP รายปี ราคาพิเศษเพียง 6,999 บ./ปี (จากราคาปกติ 11,988 บ.) ค่ะ'}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -849,10 +962,10 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <h3 className="font-display text-xl font-extrabold text-[#1F1047] sm:text-2xl">
-                    🗓️ เลือกชุดเช็กใจประจำวัน (วันที่ 1 – วันที่ 30)
+                    🗓️ เลือกชุดเช็กใจประจำวัน (วันที่ 1 – วันที่ 30 · รอบที่ {progress.cycleNumber})
                   </h3>
                   <p className="mt-1 text-sm font-medium text-[#4C3D7A] sm:text-base">
-                    วันละ 20 คำถาม ใช้เวลาทำสมาธิจดจ่อเพียง 3–5 นาที · จบแต่ละวันรับผลวิเคราะห์และชุดคำโปรแกรมจิตทันทีค่ะ
+                    วันละ 20 คำถาม (สุ่มหมุนเวียนจากคลัง 1,000 คำถาม 10 หมวด รอบใหม่ไม่ซ้ำเดิม) ใช้เวลาเพียง 3–5 นาที · จบแต่ละวันรับผลวิเคราะห์และชุดคำโปรแกรมจิตทันทีค่ะ
                   </p>
                 </div>
                 {overallResult.answeredCount > 0 && (
@@ -997,8 +1110,12 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
                 onStartNewCycle={handleStartNewCycle}
               />
             ) : currentQuestion ? (
-              <div className="mx-auto max-w-[780px] overflow-hidden rounded-3xl border-2 border-[#C4B5FD] bg-white shadow-xl">
-                {/* Serene Illustrated Header — ZERO Category Name Shown */}
+              (() => {
+                const cardTheme =
+                  QUIZ_CARD_THEMES[(questionIdx + selectedDay + progress.cycleNumber) % QUIZ_CARD_THEMES.length];
+                return (
+              <div className={`mx-auto max-w-[780px] overflow-hidden rounded-3xl border-2 ${cardTheme.cardBorder} bg-white shadow-xl`}>
+                {/* Vibrant Rotating Jewel-Tone Header — ZERO Category Name Shown */}
                 <div className="relative overflow-hidden bg-[#220E4A] px-5 py-5 text-white sm:px-7">
                   <img
                     src={currentQuestion.visualImageUrl}
@@ -1006,72 +1123,70 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
                     referrerPolicy="no-referrer"
                     className="absolute inset-0 h-full w-full scale-105 object-cover opacity-35"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-r from-[#230B4E]/90 via-[#3E187C]/82 to-[#19285E]/88" />
+                  <div className={`absolute inset-0 bg-gradient-to-r ${cardTheme.headerGradient}`} />
 
                   <div className="relative z-10">
-                    <div className="flex items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
                       <button
                         type="button"
                         onClick={() => setActiveTab('overview')}
-                        className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-white/18 px-3 text-xs font-extrabold text-white hover:bg-white/28 sm:text-sm"
+                        className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-white/20 px-3 text-xs font-extrabold text-white hover:bg-white/30 sm:text-sm"
                       >
                         <ArrowLeft className="h-4 w-4" />
-                        <span>ตาราง 30 วัน</span>
+                        <span>🗓️ ตาราง 30 วัน</span>
                       </button>
                       <p className="font-display text-sm font-extrabold text-[#FFE89E] tabular-nums sm:text-base">
-                        ชุดวันที่ {selectedDay} · ข้อที่ {questionIdx + 1} / {QUESTIONS_PER_SOUL_DAY}
+                        {cardTheme.emoji} รอบที่ {progress.cycleNumber} · วันที่ {selectedDay} · ข้อที่ {questionIdx + 1} / {QUESTIONS_PER_SOUL_DAY}
                       </p>
                     </div>
 
-                    <div className="mt-3.5 h-2.5 w-full overflow-hidden rounded-full bg-black/30">
+                    <div className="mt-3.5 h-3 w-full overflow-hidden rounded-full bg-black/30 p-0.5">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#FDE047] via-[#F59E0B] to-[#34D399] transition-all duration-200"
+                        className={`h-full rounded-full bg-gradient-to-r ${cardTheme.progressGradient} transition-all duration-200`}
                         style={{
                           width: `${Math.round(((questionIdx + 1) / QUESTIONS_PER_SOUL_DAY) * 100)}%`,
                         }}
                       />
                     </div>
 
-                    <p className="mt-3 text-xs font-bold text-[#EFE7FF] sm:text-sm">
-                      🪷 หยุดนิ่ง หายใจสบายๆ แล้วเลือกคำตอบที่ตรงกับความรู้สึกแรกของคุณที่สุด — ไม่มีข้อถูกหรือผิดนะคะ
+                    <p className="mt-3 text-xs font-bold text-[#FEF9FF] sm:text-sm">
+                      {cardTheme.emoji} หยุดนิ่ง หายใจสบายๆ แล้วเลือกคำตอบที่ตรงกับความรู้สึกแรกของคุณที่สุด — ไม่มีข้อถูกหรือผิดนะคะ ✨
                     </p>
                   </div>
                 </div>
 
-                {/* Question Prompt & 4 Shuffled Non-Guessable Choices */}
-                <div className="p-5 sm:p-7">
-                  <div className="rounded-2xl border-2 border-[#D8CCF7] bg-gradient-to-br from-[#FAF7FF] to-[#F3EEFF] px-5 py-5 sm:px-6 sm:py-6">
-                    <p className="text-sm font-extrabold text-[#5B21B6] sm:text-base">
-                      {currentQuestion.leadIn}
+                {/* Question Prompt & 4 Shuffled Vibrant Pastel Choices */}
+                <div className="bg-gradient-to-b from-white via-[#FEFCFF] to-[#FAF7FF] p-5 sm:p-7">
+                  <div className={`rounded-2xl border-2 ${cardTheme.promptBox} px-5 py-5 shadow-2xs sm:px-6 sm:py-6`}>
+                    <p className={`text-sm font-extrabold ${cardTheme.leadText} sm:text-base`}>
+                      💭 {currentQuestion.leadIn}
                     </p>
-                    <p className="mt-2 font-display text-lg font-extrabold leading-relaxed text-[#140E33] sm:text-2xl">
+                    <p className="mt-2.5 font-display text-lg font-extrabold leading-relaxed text-[#140E33] sm:text-2xl">
                       {currentQuestion.prompt}
                     </p>
                   </div>
 
-                  {/* 4 Shuffled Natural Choices (Neutral Styling so Order/Color Never Hints at Score) */}
+                  {/* 4 Shuffled Natural Choices with Colorful Positional Accents (Order/Color Never Hints at Score) */}
                   <div className="mt-5 space-y-3">
                     {currentQuestion.choices.map((choice) => {
                       const isSelected = currentSelectedLevel === choice.levelScore;
+                      const posStyle = POSITIONAL_CHOICE_STYLES[choice.choiceKey];
                       return (
                         <button
                           key={choice.choiceKey}
                           type="button"
                           onClick={() => handleSelectChoice(choice.levelScore)}
-                          className={`flex min-h-[68px] w-full items-start gap-3.5 rounded-2xl border-2 px-4 py-3.5 text-left transition-all active:scale-[0.99] sm:items-center ${
-                            isSelected
-                              ? 'border-[#5B21B6] bg-[#F3EEFF] text-[#240B52] shadow-sm'
-                              : 'border-[#DDD6F5] bg-white text-[#1C1440] hover:border-[#8B5CF6] hover:bg-[#FAF8FF]'
+                          className={`flex min-h-[70px] w-full items-start gap-3.5 rounded-2xl border-2 px-4 py-3.5 text-left transition-all active:scale-[0.99] sm:items-center ${
+                            isSelected ? posStyle.selectedCard : `${posStyle.idleCard} text-[#1C1440]`
                           }`}
                         >
                           <span
-                            className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl font-display text-base font-extrabold sm:mt-0 ${
-                              isSelected
-                                ? 'bg-[#5B21B6] text-[#FFE89E]'
-                                : 'bg-[#EFEAFD] text-[#4C1D95]'
+                            className={`mt-0.5 flex h-11 min-w-[46px] shrink-0 items-center justify-center gap-1 rounded-xl px-2 font-display text-sm font-extrabold shadow-2xs sm:mt-0 sm:text-base ${
+                              isSelected ? posStyle.selectedBadge : posStyle.idleBadge
                             }`}
                           >
-                            {choice.choiceKey}
+                            <span aria-hidden="true">{posStyle.emoji}</span>
+                            <span>{choice.choiceKey}</span>
                           </span>
                           <span className="min-w-0 flex-1 font-display text-base font-bold leading-relaxed sm:text-lg">
                             {choice.text}
@@ -1079,7 +1194,7 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
                           <span
                             className={`mt-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 sm:mt-0 ${
                               isSelected
-                                ? 'border-transparent bg-[#5B21B6] text-white'
+                                ? `border-transparent ${posStyle.selectedCheck} text-white`
                                 : 'border-[#CFC5EE] bg-white'
                             }`}
                           >
@@ -1131,6 +1246,8 @@ export const SoulAssessmentSection: React.FC<SoulAssessmentSectionProps> = ({
                   </div>
                 </div>
               </div>
+                );
+              })()
             ) : null}
           </div>
         )}

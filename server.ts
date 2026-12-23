@@ -20,9 +20,12 @@ const STORE_FILE = path.resolve(DATA_DIR, 'jitdermtae-store.json');
 const SHARE_CARDS_DIR = path.resolve(os.tmpdir(), 'jitdermtae-share-cards');
 const TTS_CACHE_DIR = path.resolve(os.tmpdir(), 'jitdermtae-tts-cache');
 const TEACHER_YEARLY_PHONE = '0858363555';
+const TEACHER_TEST_PHONE = '0642644446';
 const TEACHER_REFERRAL_CODE = 'JDT0001';
 const TEACHER_PRIVATE_LINE_URL =
   (process.env.TEACHER_PRIVATE_LINE_URL || '').trim() || 'https://line.me/ti/p/3PKg0A5czv';
+const TEACHER_PRIVATE_LINE_ID =
+  (process.env.TEACHER_PRIVATE_LINE_ID || '').trim() || 'geo3555';
 const PAYER_FULL_NAME = 'วนีย์ณัท เจริญพันธ์';
 const PAYER_TAX_ID_ADMIN_ONLY = '3101700230330';
 const PAYER_ENTITY_TYPE = 'individual' as const;
@@ -98,7 +101,7 @@ const SUPPORT_CHAT_SYSTEM_INSTRUCTION = `คุณคือ "ผู้ช่ว�
 • วิธีเข้าสู่ระบบ / สมัครสมาชิกฟรี:
   - สมาชิกฟรีล็อกอินง่ายๆ ด้วย "เบอร์โทรศัพท์" เท่านั้น ไม่ต้องกรอกข้อมูลส่วนตัวมากมาย ระบบจะเปิดบัญชีสมาชิกฟรีให้อัตโนมัติพร้อมแต้มต้อนรับ 300 แต้มทันที
   - สิทธิ์ระดับสมาชิกฟรีใช้งานได้ 7 วันหลังลงทะเบียน
-  - สมาชิกพื้นฐาน (99 บาท/เดือน) และสมาชิก VIP ทุกระดับ จะใช้เบอร์โทรศัพท์ควบคู่กับรหัส PIN 6 หลักเพื่อความปลอดภัย (ตั้งรหัส PIN ครั้งแรกตอนเข้าสู่ระบบ)
+  - สมาชิกพื้นฐาน (โปรเปิดตัว 99 บาท/เดือน นาน 3 เดือน จากนั้นปรับเป็นราคาปกติ 299 บาท/เดือน) และสมาชิก VIP ทุกระดับ จะใช้เบอร์โทรศัพท์ควบคู่กับรหัส PIN 6 หลักเพื่อความปลอดภัย (ตั้งรหัส PIN ครั้งแรกตอนเข้าสู่ระบบ)
 
 • 4 โซนบริการหลักในแอป:
   [โซนที่ 1: ดูดวง & พยากรณ์]
@@ -133,7 +136,7 @@ const SUPPORT_CHAT_SYSTEM_INSTRUCTION = `คุณคือ "ผู้ช่ว�
   [โซนที่ 2: โค้ชชิ่ง & ปลดล็อกใจ]
   1) วงแสงลมหายใจ · สาส์นพลังใจจิตเดิมแท้ (99 ชุดข้อความโปรแกรมจิต):
      - วิธีเล่น: ตั้งจิตหายใจตามลำแสงกรอบสี่เหลี่ยมจัตุรัส ช้าๆ ทีละด้าน (หายใจเข้า 1-2-3-4 / ออก 1-2-3-4 / เข้า 1-2-3-4 / ออก 1-2-3-4) เมื่อใจสงบจะมีช่องแสง 3 ช่องให้เลือก 1 ช่องตามสัญชาตญาณ พร้อมเสียงอ่านโปรแกรมจิต ฝึกอ่านออกเสียงต่อเนื่อง 7–21 วัน และบันทึก/แชร์ภาพได้
-     - สิทธิ์: สมาชิกฟรีลองได้ 3 ครั้ง (ภายใน 7 วัน) · สมาชิกพื้นฐาน 99 ฟรี 7 ครั้ง · VIP รายเดือน 999 บาทขึ้นไป ปลดล็อกครบ 99 ชุดไม่จำกัดทุกวัน
+      - สิทธิ์: สมาชิกฟรีลองได้ 3 ครั้ง (ภายใน 7 วัน) · สมาชิกพื้นฐาน (99 บ./เดือน 3 เดือนแรก · ปกติ 299 บ./เดือน) ฟรี 7 ครั้ง · VIP รายเดือน 999 บาท/เดือน (จากราคาปกติ 1,500 บาท) ขึ้นไป ปลดล็อกครบ 99 ชุดไม่จำกัดทุกวัน
   2) คอร์สรักตัวเอง & หลักสูตรโค้ชชิ่ง (รักตัวเอง / หลักสูตร 3 Day / Private Coach):
      - 01 คอร์สรักตัวเอง (Workshop 6 ชม.): แบบกลุ่ม 4–10 ท่าน 45,000 บาท/ครั้ง | เรียนส่วนตัว 1 ท่าน 29,000 บาท
      - 02 หลักสูตร 3 Day ผ่าน Call LINE (12–15 ชม. ใน 3 วัน + ติดตามผลต่อเนื่องอีก 7 วัน วันละ 1 ชม.): 35,000 บาท
@@ -143,9 +146,9 @@ const SUPPORT_CHAT_SYSTEM_INSTRUCTION = `คุณคือ "ผู้ช่ว�
   [โซนที่ 3: สมาชิก กติกา & แต้มสะสม]
   • ระดับสมาชิกทั้ง 4 ระดับ (ส่วนลด 10% + ค่าแนะนำ 10% + แต้มภารกิจ x2 เท่ากันทุกแผนที่ชำระเงิน):
     1) สมาชิกฟรี (ล็อกอินด้วยเบอร์โทร · ใช้งานได้ 7 วันหลังลงทะเบียน): รับ 300 แต้ม, พลังมงคลวันนี้ & ปฏิทิน 100 ปี ฟรี 7 วันหลังลงทะเบียน, เซียมซีฟรีวันละ 3 ครั้ง (7 วัน), ไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน · เลือกได้เฉพาะหมวดหลัก), วงแสงลมหายใจฟรี 3 ครั้ง (ภายใน 7 วัน), และอ่านคลังความรู้ 2027 บทนำ + บทที่ 1
-    2) สมาชิกพื้นฐาน (โปรเปิดตัวแอป 3 เดือนแรกเพียง 99 บาท/เดือน จากราคาปกติ 199 บาท/เดือน · ครบ 3 เดือนปรับเป็น 199 บาท/เดือน): รับ 1,000 แต้ม, ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, เปิดรหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท + แผน 30 วัน, ปลดล็อกเขย่าเซียมซีไม่จำกัด, ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัด, ไพ่ 1 ใบฟรีวันละ 1 ครั้งทุกวัน (เลือกได้เฉพาะหมวดหลัก คำถามเจาะจงสำหรับ VIP ขึ้นไป), ทดลองไพ่ 3 ใบวันละ 3 ครั้ง (7 วัน) + วงแสงลมหายใจฟรี 7 ครั้ง
-    3) VIP รายเดือน (999 บาท/เดือน): รับ 2,000 แต้ม, สิทธิ์สมาชิกพื้นฐานทั้งหมด, รับฟรี Ebook เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที จองวันเวลาผ่านแอป) ฟรี 1 ครั้ง, ปลดล็อกครบทุกการดูดวงไม่จำกัด (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ พร้อมคำถามเฉพาะเจาะจง), ปลดล็อกวงแสงลมหายใจ 99 ชุดไม่จำกัด + คลังความรู้ครบ 11 บท, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
-    4) VIP รายปี (6,999 บาท/ปี): รับ 5,000 แต้ม, สิทธิ์สมาชิก VIP รายเดือนทั้งหมด, รับฟรี Ebook ครบชุดทั้งเล่ม 1–4 (24 วิธีแก้ปมในใจ), รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (45–60 นาที · รวม 12 ครั้ง/ปี จองวันเวลาผ่านแอป), ปลดล็อกทุกฟีเจอร์ดูดวง (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / ไพ่ 1–3 ใบเจาะจงคำถาม) วงแสงลมหายใจ 99 ชุด และคลังความรู้ 11 บท ตลอดปี, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
+    2) สมาชิกพื้นฐาน (โปรเปิดตัวแอป ลงทะเบียนรับสิทธิ์จ่ายเพียง 99 บาท/เดือน นาน 3 เดือน จากนั้นปรับเป็นราคาปกติ 299 บาท/เดือน เท่านั้น): รับ 1,000 แต้ม, ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, เปิดรหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท + แผน 30 วัน, ปลดล็อกเขย่าเซียมซีไม่จำกัด, ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัด, ไพ่ 1 ใบฟรีวันละ 1 ครั้งทุกวัน (เลือกได้เฉพาะหมวดหลัก คำถามเจาะจงสำหรับ VIP ขึ้นไป), ทดลองไพ่ 3 ใบวันละ 3 ครั้ง (7 วัน) + วงแสงลมหายใจฟรี 7 ครั้ง
+    3) VIP รายเดือน (ราคาพิเศษ 999 บาท/เดือน จากราคาปกติ 1,500 บาท/เดือน): รับ 2,000 แต้ม, สิทธิ์สมาชิกพื้นฐานทั้งหมด, รับฟรี Ebook เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที จองวันเวลาผ่านแอป) ฟรี 1 ครั้ง, ปลดล็อกครบทุกการดูดวงไม่จำกัด (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ พร้อมคำถามเฉพาะเจาะจง), ปลดล็อกวงแสงลมหายใจ 99 ชุดไม่จำกัด + คลังความรู้ครบ 11 บท, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
+    4) VIP รายปี (จากราคาปกติ 11,988 บาท ราคาพิเศษเพียง 6,999 บาท ต่อปี เท่านั้น): รับ 5,000 แต้ม, สิทธิ์สมาชิก VIP รายเดือนทั้งหมด, รับฟรี Ebook ครบชุดทั้งเล่ม 1–4 (24 วิธีแก้ปมในใจ), รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (45–60 นาที · รวม 12 ครั้ง/ปี จองวันเวลาผ่านแอป), ปลดล็อกทุกฟีเจอร์ดูดวง (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / ไพ่ 1–3 ใบเจาะจงคำถาม) วงแสงลมหายใจ 99 ชุด เช็กใจ 30 วัน (คลัง 1,000 คำถาม สุ่มรอบใหม่ไม่ซ้ำ) และคลังความรู้ 11 บท ตลอดปี, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
   • กติกาค่าแนะนำ 10% & ภาษี:
     - ระบบแนะนำเพื่อนเป็นแบบชั้นเดียว (1 ชั้น) ตัดยอดทุกสิ้นเดือน โอนจ่ายทุกวันที่ 10 ของเดือนถัดไป เมื่อยอดสะสมครบ 500 บาท (ยอดไม่ครบ 500 บ. ทบไปรอบถัดไปอัตโนมัติ)
     - จ่ายในนามบุคคลธรรมดา (วนีย์ณัท เจริญพันธ์) โอนจ่ายเต็มจำนวน 100% ไม่มีการหักภาษี ณ ที่จ่าย ผู้รับค่าแนะนำมีหน้าที่นำรายได้ไปยื่นภาษีประจำปี (ภ.ง.ด.90) ด้วยตนเองตามกฎหมาย
@@ -469,7 +472,7 @@ const SEED_ANNOUNCEMENTS: StoredAnnouncement[] = [
     summary:
       'สมาชิกฟรีใช้งานได้ 7 วันหลังลงทะเบียน และปลดล็อกใช้ได้ทุกวันไม่จำกัดตั้งแต่สมาชิกพื้นฐาน 99 บ./เดือนขึ้นไปค่ะ',
     content:
-      'สวัสดีกัลยาณมิตรทุกท่านค่ะ อาจารย์จัดทำหน้า "พลังมงคลประจำวัน & ปฏิทิน 100 ปี" เพื่อช่วยตั้งหลักใจและวางแผนวันดีได้ตั้งแต่เช้าค่ะ\n\n• สมาชิกฟรี (ล็อกอินด้วยเบอร์โทรศัพท์): ใช้งานได้ฟรี 7 วันหลังลงทะเบียน\n• สมาชิกพื้นฐาน (99 บ./เดือน) และ VIP ทุกระดับ: ปลดล็อกใช้งานพลังมงคลวันนี้ คู่มือสีมงคลตามวันเกิด (อาทิตย์–เสาร์) และปฏิทิน 100 ปี ได้ทุกวันไม่จำกัดค่ะ',
+      'สวัสดีกัลยาณมิตรทุกท่านค่ะ อาจารย์จัดทำหน้า "พลังมงคลประจำวัน & ปฏิทิน 100 ปี" เพื่อช่วยตั้งหลักใจและวางแผนวันดีได้ตั้งแต่เช้าค่ะ\n\n• สมาชิกฟรี (ล็อกอินด้วยเบอร์โทรศัพท์): ใช้งานได้ฟรี 7 วันหลังลงทะเบียน\n• สมาชิกพื้นฐาน (โปรเปิดตัว 99 บ./เดือน นาน 3 เดือน · จากนั้นปรับเป็นราคาปกติ 299 บ./เดือน) และ VIP ทุกระดับ: ปลดล็อกใช้งานพลังมงคลวันนี้ คู่มือสีมงคลตามวันเกิด (อาทิตย์–เสาร์) และปฏิทิน 100 ปี ได้ทุกวันไม่จำกัดค่ะ',
     category: 'highlight',
     authorName: 'อาจารย์วนีย์ณัท เจริญพันธ์',
     pinned: true,
@@ -501,7 +504,7 @@ const SEED_ANNOUNCEMENTS: StoredAnnouncement[] = [
     summary:
       'สมาชิก VIP รายเดือนรับสิทธิ์ดูดวงยิปซีโค้ชฟรี 1 ครั้ง และ VIP รายปีรับสิทธิ์ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (รวม 12 ครั้ง/ปี)',
     content:
-      'อาจารย์อัปเดตสิทธิ์พิเศษเพิ่มเติมเพื่อดูแลสมาชิก VIP อย่างต่อเนื่องค่ะ\n\n• สมาชิก VIP รายเดือน (999 บ./เดือน): รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ไพ่ยิปซี 45–60 นาที) ฟรี 1 ครั้ง\n• สมาชิก VIP รายปี (6,999 บ./ปี): รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (45–60 นาที) ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (รวม 12 ครั้ง)\n\nสามารถกดดูตารางคิวว่างและแจ้งนัดเวลาผ่านหน้าดูดวงส่วนตัว หรือทักไลน์แอด @jitdermtae ได้เลยค่ะ',
+      'อาจารย์อัปเดตสิทธิ์พิเศษเพิ่มเติมเพื่อดูแลสมาชิก VIP อย่างต่อเนื่องค่ะ\n\n• สมาชิก VIP รายเดือน (999 บ./เดือน จากราคาปกติ 1,500 บ.): รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ไพ่ยิปซี 45–60 นาที) ฟรี 1 ครั้ง\n• สมาชิก VIP รายปี (จากราคาปกติ 11,988 บ. ราคาพิเศษเพียง 6,999 บ./ปี เท่านั้น): รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (45–60 นาที) ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (รวม 12 ครั้ง)\n\nสามารถกดดูตารางคิวว่างและแจ้งนัดเวลาผ่านหน้าดูดวงส่วนตัว หรือทักไลน์แอด @jitdermtae ได้เลยค่ะ',
     category: 'news',
     authorName: 'อาจารย์วนีย์ณัท เจริญพันธ์',
     pinned: false,
@@ -1076,6 +1079,43 @@ function ensureTeacherYearlyMember(store: ServerStoreData): boolean {
   }
   if ((store.lastReferralSeq ?? 0) < 1) {
     store.lastReferralSeq = 1;
+    changed = true;
+  }
+
+  // Teacher's VIP Yearly test account (0642644446) for testing all features as a full-access member
+  const testNorm = normalizeContactIdentifier(TEACHER_TEST_PHONE);
+  const existingTest = store.members.find(
+    (m) => normalizeContactIdentifier(m.contactChannel) === testNorm,
+  );
+  const testNote = 'บัญชีทดสอบสิทธิ์เต็ม VIP รายปีของอาจารย์ (0642644446) สำหรับทดลองใช้งานทุกฟีเจอร์';
+  if (existingTest) {
+    if (existingTest.tierId !== 'vip-yearly') {
+      existingTest.tierId = 'vip-yearly';
+      changed = true;
+    }
+    if (!existingTest.name || existingTest.name === TEACHER_TEST_PHONE) {
+      existingTest.name = 'อาจารย์ (บัญชีทดสอบ)';
+      changed = true;
+    }
+    if (existingTest.notes !== testNote) {
+      existingTest.notes = testNote;
+      changed = true;
+    }
+  } else {
+    store.members.push({
+      memberId: 'MEM-TEACHER-TEST-0642644446',
+      name: 'อาจารย์ (บัญชีทดสอบ)',
+      email: '',
+      contactChannel: TEACHER_TEST_PHONE,
+      tierId: 'vip-yearly',
+      registeredAt: new Date().toISOString(),
+      referralCode: null,
+      referredByCode: null,
+      payoutBankName: '',
+      payoutAccountName: '',
+      payoutAccountNumber: '',
+      notes: testNote,
+    });
     changed = true;
   }
 
@@ -1803,8 +1843,11 @@ function computeVipRetentionStatus(member: StoredMember, store: ServerStoreData)
   const normalizedMemberEmail = (member.email || '').trim().toLowerCase();
   const normalizedMemberContact = normalizeContactIdentifier(member.contactChannel);
 
-  // Teacher's official yearly account (0858363555 / JDT0001) stays active continuously
-  if (normalizedMemberContact === normalizeContactIdentifier(TEACHER_YEARLY_PHONE)) {
+  // Teacher's official yearly account (0858363555 / JDT0001) & test account (0642644446) stay active continuously
+  if (
+    normalizedMemberContact === normalizeContactIdentifier(TEACHER_YEARLY_PHONE) ||
+    normalizedMemberContact === normalizeContactIdentifier(TEACHER_TEST_PHONE)
+  ) {
     return {
       effectiveTierId: 'vip-yearly',
       lastVipPaidAt: member.registeredAt || new Date().toISOString(),
@@ -3382,6 +3425,14 @@ async function startServer() {
       };
     }
 
+    // Require payment slip upload for all paid private bookings (finalPrice > 0 and not using VIP free quota)
+    if (!usedFreeQuota && finalPrice > 0 && !slipImageDataUrl) {
+      res.status(400).json({
+        error: `กรุณาแนบภาพสลิปโอนเงินตามรายการดูดวงที่เลือก (ยอด ฿${finalPrice.toLocaleString('th-TH')}) ก่อนกดยืนยันการจองคิวค่ะ`,
+      });
+      return;
+    }
+
     const normalizedPreferredSlot = formatBookingSlotLabel(preferredSlot);
     const dayInfo = computeDayAvailability(
       preferredDate,
@@ -4115,6 +4166,7 @@ async function startServer() {
       ``,
       `ช่องทางการติดต่อ กดที่ลิงก์ด้านล่าง แล้วทักท่านอาจารย์นะคะ เพื่อพูดคุยกับท่านอาจารย์ค่ะ👇`,
       TEACHER_PRIVATE_LINE_URL,
+      `ไอดีไลน์ : ${TEACHER_PRIVATE_LINE_ID} (เผื่อกรณีลิงก์กดไม่ได้ สามารถเพิ่มเพื่อนด้วยไอดีไลน์นี้ได้เลยค่ะ)`,
       `ขอบคุณค่ะ`,
     ].join('\n');
 
@@ -4143,10 +4195,11 @@ async function startServer() {
       usedFreeQuota: bk.usedFreeQuota,
       status: bk.status,
       createdAt: bk.createdAt,
-      // Strictly unlock teacher's private LINE link ONLY after teacher confirms the booking
+      // Strictly unlock teacher's private LINE link & LINE ID ONLY after teacher confirms the booking
       ...(isConfirmed
         ? {
             privateContactLink: TEACHER_PRIVATE_LINE_URL,
+            privateContactLineId: TEACHER_PRIVATE_LINE_ID,
             privateContactMessage: buildConfirmedPrivateContactMessage(bk),
           }
         : {}),
@@ -4158,6 +4211,7 @@ async function startServer() {
     ...(bk.status === 'confirmed'
       ? {
           privateContactLink: TEACHER_PRIVATE_LINE_URL,
+          privateContactLineId: TEACHER_PRIVATE_LINE_ID,
           privateContactMessage: buildConfirmedPrivateContactMessage(bk),
         }
       : {}),
@@ -4310,7 +4364,7 @@ async function startServer() {
         senderName: 'อาจารย์วนีย์ณัท เจริญพันธ์',
         highlight: true,
         actionUrl: TEACHER_PRIVATE_LINE_URL,
-        actionLabel: 'กดทักไลน์ส่วนตัวอาจารย์ตอนนี้เลย',
+        actionLabel: 'กดทักไลน์ส่วนตัวอาจารย์ก่อนเวลานัด 5 นาทีนะคะ',
         navTarget: 'private-reading',
         navLabel: 'ดูรายละเอียดคิวของฉัน',
         copyText: confirmedMsg,
@@ -4461,6 +4515,8 @@ async function startServer() {
         finalPrice: bk.finalPrice,
         usedFreeQuota: Boolean(bk.usedFreeQuota),
         hasSlip: Boolean(bk.slipImageDataUrl),
+        slipImageDataUrl: bk.slipImageDataUrl || undefined,
+        paymentNote: bk.paymentNote || undefined,
         createdAt: bk.createdAt,
       })),
       pendingOrders: pendingOrdersRaw.slice(0, 15).map((ord) => ({
@@ -4470,6 +4526,7 @@ async function startServer() {
         finalTotal: ord.finalTotal,
         itemsSummary: ord.items.map((i) => `${i.title} ×${i.quantity}`).join(', '),
         hasSlip: Boolean(ord.slipImageDataUrl),
+        slipImageDataUrl: ord.slipImageDataUrl || undefined,
         createdAt: ord.createdAt,
       })),
       pendingMemberships: pendingMembershipsRaw.slice(0, 15).map((pay) => ({
@@ -4479,6 +4536,7 @@ async function startServer() {
         tierName: pay.tierName,
         amount: pay.amount,
         hasSlip: Boolean(pay.slipImageDataUrl),
+        slipImageDataUrl: pay.slipImageDataUrl || undefined,
         createdAt: pay.createdAt,
       })),
       pendingReviews: pendingReviewsRaw.slice(0, 10).map((rev) => ({
@@ -4546,7 +4604,7 @@ async function startServer() {
             senderName: 'อาจารย์วนีย์ณัท เจริญพันธ์',
             highlight: true,
             actionUrl: TEACHER_PRIVATE_LINE_URL,
-            actionLabel: 'กดทักไลน์ส่วนตัวอาจารย์ตอนนี้เลย',
+            actionLabel: 'กดทักไลน์ส่วนตัวอาจารย์ก่อนเวลานัด 5 นาทีนะคะ',
             navTarget: 'private-reading',
             navLabel: 'ดูรายละเอียดคิวของฉัน',
             copyText: confirmedMsg,

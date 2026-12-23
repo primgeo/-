@@ -322,6 +322,7 @@ export interface PrivateBookingRecord {
   createdAt: string;
   /** Server-populated strictly for admin or confirmed booking owners */
   privateContactLink?: string;
+  privateContactLineId?: string;
   privateContactMessage?: string;
 }
 
@@ -339,6 +340,7 @@ export interface ClientBookingStatusItem {
   createdAt: string;
   /** Strictly unlocked by server ONLY when status === 'confirmed' */
   privateContactLink?: string;
+  privateContactLineId?: string;
   privateContactMessage?: string;
 }
 

@@ -179,7 +179,7 @@ const SECTION_LABELS: Record<string, string> = {
   'single-card': 'ไพ่จิตเดิมแท้ 1 ใบ',
   'three-cards': 'ไพ่จิตเดิมแท้ 3 ใบ',
   'mind-programming': 'วงแสงลมหายใจ 99 ชุด',
-  'soul-assessment': 'เช็กใจ 30 วัน · 600 คำถาม',
+  'soul-assessment': 'เช็กใจ 30 วัน · คลัง 1,000 คำถาม',
   'points-rules': 'กติกาแต้มสะสม',
   missions: 'ภารกิจสะสมแต้ม',
   'knowledge-guide': 'คลังความรู้ 2027',

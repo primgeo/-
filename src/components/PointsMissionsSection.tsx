@@ -354,23 +354,28 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#334155]">
                     <li>• ล็อกอินง่ายๆ ด้วย<strong>เบอร์โทรศัพท์</strong> (ไม่ต้องกรอกข้อมูลเยอะ) ใช้งานระดับนี้ได้ <strong>7 วันหลังลงทะเบียน</strong></li>
                     <li>• ลงทะเบียนครั้งแรกรับทันที <strong>300 แต้ม</strong></li>
-                    <li>• <strong>พลังมงคลวันนี้ &amp; ปฏิทิน 100 ปี</strong> ใช้งานฟรี <strong>7 วันหลังลงทะเบียน</strong> (ครบ 7 วันอัปเกรดตั้งแต่สมาชิกพื้นฐาน 99 บ./เดือนเพื่อใช้ได้ทุกวัน)</li>
+                    <li>• <strong>พลังมงคลวันนี้ &amp; ปฏิทิน 100 ปี</strong> ใช้งานฟรี <strong>7 วันหลังลงทะเบียน</strong> (ครบ 7 วันอัปเกรดสมาชิกพื้นฐาน โปรเปิดตัว 99 บ./เดือน นาน 3 เดือน ปกติ 299 บ./เดือน)</li>
                     <li>• เขย่าเซียมซีเลขศาสตร์ฟรี <strong>วันละ 3 ครั้ง (7 วัน)</strong></li>
                     <li>• เปิดไพ่จิตเดิมแท้ 1 ใบ <strong>ฟรีวันละ 1 ครั้ง (7 วัน)</strong> เลือกหมวดหลักได้ (คำถามเฉพาะเจาะจงสำหรับ VIP ขึ้นไป)</li>
-                    <li>• ทดลองวงแสงลมหายใจฟรี <strong>3 ครั้ง (ภายใน 7 วัน)</strong> จากนั้นอัปเกรด VIP 999 บ./เดือน</li>
+                    <li>• ทดลองวงแสงลมหายใจฟรี <strong>3 ครั้ง (ภายใน 7 วัน)</strong> จากนั้นอัปเกรด VIP 999 บ./เดือน (จากราคาปกติ 1,500 บ.)</li>
                     <li>• <strong>อ่านฟรีไม่จำกัด! คลังดวงเจาะลึก 7 วันเกิด &amp; 12 ราศี ครบ 12 ด้าน</strong> (นิสัยลึกๆ การงาน การเงิน การลงทุน เนื้อคู่ แก้อุปสรรค ครอบครัว และบั้นปลายชีวิต)</li>
                     <li>• อ่านคลังความรู้ 2027 ฟรี (ตาราง 9 รูปแบบ + บทนำ + บทที่ 1) + ทำภารกิจสะสมแต้ม</li>
                   </ul>
                 </div>
 
-                {/* 2. สมาชิกพื้นฐาน 99 */}
+                {/* 2. สมาชิกพื้นฐาน 99 (ปกติ 299) */}
                 <div className="rounded-xl border-2 border-[#7DD3FC] bg-[#F0F9FF] p-4">
-                  <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h4 className="font-display text-base font-extrabold text-[#0C4A6E]">
                       2. สมาชิกพื้นฐาน
                     </h4>
-                    <span className="font-display text-sm font-bold text-[#0369A1] tabular-nums">99 บ./เดือน</span>
+                    <span className="font-display text-sm font-bold text-[#0369A1] tabular-nums">
+                      99 บ./เดือน <span className="text-xs text-[#64748B] line-through">299 บ.</span>
+                    </span>
                   </div>
+                  <p className="mt-1 text-xs font-bold text-[#0369A1]">
+                    โปรเปิดตัวแอป · ลงทะเบียนรับสิทธิ์จ่ายเพียง 99 บ./เดือน นาน 3 เดือน จากนั้นปรับเป็นราคาปกติ 299 บ./เดือน เท่านั้น
+                  </p>
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#0F3D5E]">
                     <li>• สมัครครั้งแรกรับทันที <strong>1,000 แต้ม</strong></li>
                     <li>• <strong>ส่วนลด 10%</strong> สินค้า Ebook / ร้านค้า / ดูดวงส่วนตัว</li>
@@ -383,14 +388,19 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   </ul>
                 </div>
 
-                {/* 3. VIP รายเดือน 999 */}
+                {/* 3. VIP รายเดือน 999 (จากราคาปกติ 1,500) */}
                 <div className="rounded-xl border-2 border-[#C4B5FD] bg-[#F5F3FF] p-4">
-                  <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h4 className="font-display text-base font-extrabold text-[#4C1D95]">
                       3. VIP รายเดือน
                     </h4>
-                    <span className="font-display text-sm font-bold text-[#6D28D9] tabular-nums">999 บ./เดือน</span>
+                    <span className="font-display text-sm font-bold text-[#6D28D9] tabular-nums">
+                      999 บ./เดือน <span className="text-xs text-[#8B7BA8] line-through">1,500 บ.</span>
+                    </span>
                   </div>
+                  <p className="mt-1 text-xs font-bold text-[#6D28D9]">
+                    ราคาพิเศษ 999 บ./เดือน จากราคาปกติ 1,500 บ./เดือน
+                  </p>
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#3B1D73]">
                     <li>• สมัครครั้งแรกรับทันที <strong>2,000 แต้ม</strong></li>
                     <li>• <strong>สิทธิ์สมาชิกพื้นฐานทั้งหมด</strong></li>
@@ -402,20 +412,25 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   </ul>
                 </div>
 
-                {/* 4. VIP รายปี 6,999 */}
+                {/* 4. VIP รายปี 6,999 (จากราคาปกติ 11,988) */}
                 <div className="rounded-xl border-2 border-[#F59E0B] bg-gradient-to-br from-[#FFFBEB] to-[#FEF3C7] p-4">
-                  <div className="flex items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h4 className="font-display text-base font-extrabold text-[#78350F]">
                       4. VIP รายปี (คุ้มค่าที่สุดครบทุกด้าน)
                     </h4>
-                    <span className="font-display text-sm font-extrabold text-[#B45309] tabular-nums">6,999 บ./ปี</span>
+                    <span className="font-display text-sm font-extrabold text-[#B45309] tabular-nums">
+                      6,999 บ./ปี <span className="text-xs text-[#9A7042] line-through">11,988 บ.</span>
+                    </span>
                   </div>
+                  <p className="mt-1 text-xs font-bold text-[#B45309]">
+                    จากราคาปกติ 11,988 บาท ราคาพิเศษเพียง 6,999 บาท ต่อปี เท่านั้น
+                  </p>
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#68300C]">
                     <li>• สมัครครั้งแรกรับทันที <strong>5,000 แต้ม</strong></li>
                     <li>• <strong>สิทธิ์สมาชิก VIP รายเดือนทั้งหมด</strong></li>
                     <li>• <strong>รับฟรี Ebook ครบชุดทั้งเล่ม 1–4</strong> (24 วิธีแก้ปมในใจ)</li>
                     <li>• <strong>รับสิทธิ์ดูดวงแบบที่ 1 “ยิปซีโค้ช” ฟรีเดือนละ 1 ครั้ง นาน 1 ปี</strong> (45–60 นาที · รวม 12 ครั้ง/ปี จองวันเวลาผ่านแอป)</li>
-                    <li>• ปลดล็อกทุกฟีเจอร์ดูดวง (พลังมงคลวันนี้ &amp; ปฏิทิน 100 ปี / 1–3 ใบเจาะจงคำถาม) วงแสงลมหายใจ 99 ชุด และคลังความรู้ 11 บท ตลอดปี</li>
+                    <li>• ปลดล็อกทุกฟีเจอร์ดูดวง (พลังมงคลวันนี้ &amp; ปฏิทิน 100 ปี / 1–3 ใบเจาะจงคำถาม) วงแสงลมหายใจ 99 ชุด เช็กใจ 30 วัน (คลัง 1,000 คำถาม) และคลังความรู้ 11 บท ตลอดปี</li>
                     <li>• <strong>ส่วนลด 10%</strong> สินค้า Ebook / ร้านค้า / ดูดวงส่วนตัว + แต้มภารกิจ <strong>x2 เท่า</strong></li>
                     <li>• เปิดรหัสแนะนำเพื่อนรับ <strong>ค่าแนะนำ 10%</strong> (โอนเต็ม 100% เมื่อครบ 500 บ.)</li>
                   </ul>
