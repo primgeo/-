@@ -38,9 +38,28 @@ export function isRunningInDevPreview(): boolean {
   return window.location.origin.startsWith('https://ais-dev-');
 }
 
+/**
+ * Normalizes numeric referral codes cleanly:
+ * - "1" -> "0001", "23" -> "0023", "599" -> "0599", "0001" -> "0001"
+ * - "10000" -> "10000" (auto-expands past 4 digits)
+ * - Legacy "JDT0001" -> "0001"
+ */
+export function normalizeReferralCodeInput(raw?: string | null): string {
+  const cleaned = (raw || '').trim().replace(/\s+/g, '').toUpperCase().slice(0, 30);
+  if (!cleaned) return '';
+  const match = cleaned.match(/^(?:JDT)?0*(\d+)$/);
+  if (match) {
+    const seq = Number(match[1]);
+    if (Number.isFinite(seq) && seq > 0) {
+      return String(seq).padStart(4, '0');
+    }
+  }
+  return cleaned;
+}
+
 export function buildReferralShareUrl(referralCode?: string | null): string {
   const origin = getPublicAppOrigin().replace(/\/+$/, '');
-  const cleanedCode = (referralCode || '').trim();
+  const cleanedCode = normalizeReferralCodeInput(referralCode);
   if (!cleanedCode) {
     return origin;
   }

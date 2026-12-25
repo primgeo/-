@@ -4,6 +4,7 @@ import { MEMBERSHIP_TIERS } from '../data/catalogData';
 import { readFileAsDataUrl } from '../services/imageStore';
 import { MemberProfile, MembershipTier, ReviewItem } from '../types/jitdermtae';
 import { PaymentInfoCard } from './PaymentInfoCard';
+import { normalizeReferralCodeInput } from '../services/shareLink';
 import { DIGITAL_NO_REFUND_TEXT } from './LegalTermsModal';
 import { VerifiedReviewsShowcase } from './VerifiedReviewsShowcase';
 import { YouTubeReviewCard } from './YouTubeReviewCard';
@@ -151,13 +152,15 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
     if (!payingTier) return;
     setVipError('');
 
-    if (!vipName.trim() || !vipContact.trim()) {
-      setVipError('กรุณากรอกชื่อ-นามสกุลจริง และเบอร์โทรศัพท์หรือ LINE ID ให้ครบถ้วนค่ะ');
+    const phoneDigits = vipContact.replace(/\D/g, '');
+    if (!vipName.trim() || phoneDigits.length < 9) {
+      setVipError('กรุณากรอกชื่อ-นามสกุลจริง และเบอร์โทรศัพท์ให้ครบถ้วน (อย่างน้อย 9 หลัก) ค่ะ');
       return;
     }
 
-    if (isPaidReferralTier && !vipEmail.trim().includes('@')) {
-      setVipError('กรุณากรอกอีเมลให้ถูกต้อง เพื่อเก็บข้อมูลหลังบ้านและแจ้งสรุปสิทธิ์สมาชิกค่ะ');
+    const trimmedEmail = vipEmail.trim();
+    if (trimmedEmail && !trimmedEmail.includes('@')) {
+      setVipError('รูปแบบอีเมลไม่ถูกต้อง (หากไม่มีอีเมลสามารถเว้นว่างไว้ได้เลยค่ะ)');
       return;
     }
 
@@ -191,9 +194,9 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
         body: JSON.stringify({
           tierId: payingTier.id,
           memberName: vipName.trim(),
-          memberEmail: isPaidReferralTier ? vipEmail.trim().toLowerCase() : '',
-          memberContact: vipContact.trim(),
-          referredByCode: (lockedRefCode || vipRefCode.trim()).toUpperCase(),
+          memberEmail: trimmedEmail ? trimmedEmail.toLowerCase() : '',
+          memberContact: phoneDigits,
+          referredByCode: normalizeReferralCodeInput(lockedRefCode || vipRefCode),
           payoutBankName: isPaidReferralTier ? vipPayoutBankName.trim() : '',
           payoutAccountName: isPaidReferralTier ? vipPayoutAccountName.trim() : '',
           payoutAccountNumber: isPaidReferralTier ? vipPayoutAccountNumber.trim() : '',
@@ -548,7 +551,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                 <form onSubmit={handleSubmitVipPayment} className="mt-4 space-y-4">
                   <PaymentInfoCard amount={TIER_NUMERIC_PRICES[payingTier.id]} compact />
 
-                  {/* Full Member Details for Back-Office (Required for Basic 99, VIP 999, VIP 6,999) */}
+                  {/* Full Member Details for Back-Office (Phone Required; Email Optional) */}
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-medium text-[#3B1F6B]">
@@ -564,13 +567,14 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-[#3B1F6B]">
-                        อีเมล *
+                        เบอร์โทรศัพท์ (ใช้ยืนยันตัวตนและเข้าระบบ) *
                       </label>
                       <input
-                        type="email"
-                        value={vipEmail}
-                        onChange={(e) => setVipEmail(e.target.value)}
-                        placeholder="name@example.com"
+                        type="tel"
+                        inputMode="tel"
+                        value={vipContact}
+                        onChange={(e) => setVipContact(e.target.value)}
+                        placeholder="เช่น 081-234-5678"
                         className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
                       />
                     </div>
@@ -579,13 +583,13 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
                       <label className="block text-xs font-medium text-[#3B1F6B]">
-                        เบอร์โทรศัพท์ หรือ LINE ID *
+                        อีเมล (ไม่บังคับ · สำหรับรับเอกสารหรือข้อมูลสำคัญ)
                       </label>
                       <input
-                        type="text"
-                        value={vipContact}
-                        onChange={(e) => setVipContact(e.target.value)}
-                        placeholder="เช่น 081-234-5678 หรือ @lineid"
+                        type="email"
+                        value={vipEmail}
+                        onChange={(e) => setVipEmail(e.target.value)}
+                        placeholder="name@example.com (ไม่มีเว้นว่างได้ค่ะ)"
                         className="mt-1 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3 text-xs text-[#241442]"
                       />
                     </div>
@@ -596,7 +600,7 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                           <span>
                             {isRefLocked
                               ? 'รหัสผู้แนะนำ (ผูกติดจากลิงก์แชร์)'
-                              : 'รหัสผู้แนะนำจากเพื่อน (ถ้ามี · เว้นว่างได้)'}
+                              : 'รหัสผู้แนะนำจากเพื่อน (ตัวเลข · เว้นว่างได้)'}
                           </span>
                         </span>
                         {isRefLocked && (
@@ -605,23 +609,28 @@ export const MembershipAndReviewsSection: React.FC<MembershipAndReviewsSectionPr
                       </label>
                       <input
                         type="text"
+                        inputMode="numeric"
                         value={isRefLocked ? lockedRefCode : vipRefCode}
                         readOnly={isRefLocked}
                         aria-readonly={isRefLocked || undefined}
                         onChange={(e) => {
                           if (isRefLocked) return;
-                          setVipRefCode(e.target.value.toUpperCase());
+                          setVipRefCode(e.target.value.trim().toUpperCase());
                         }}
-                        placeholder={isRefLocked ? lockedRefCode : 'เช่น JDT0001 (กรอกเพิ่มได้)'}
+                        placeholder={isRefLocked ? lockedRefCode : 'เช่น 0001 หรือ 23, 599 (กรอกเพิ่มได้)'}
                         className={`mt-1 h-10 w-full rounded-xl border px-3 text-xs uppercase ${
                           isRefLocked
                             ? 'cursor-not-allowed border-[#C8B5F2] bg-[#F3EEFC] font-display font-bold tracking-wider text-[#3B1578]'
                             : 'border-[#DDD2F4] bg-[#FAF8FF] text-[#241442]'
                         }`}
                       />
-                      {isRefLocked && (
+                      {isRefLocked ? (
                         <p className="mt-1 text-[10px] text-[#5B4B80]">
                           ผูกติดอัตโนมัติจากลิงก์แนะนำ/บัญชีของคุณ ไม่สามารถลบหรือแก้ไขได้ค่ะ
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-[10px] text-[#5B4B80]">
+                          พิมพ์เฉพาะตัวเลขได้ เช่น พิมพ์ 23 ระบบจะจับคู่เป็น 0023 ให้อัตโนมัติค่ะ
                         </p>
                       )}
                     </div>

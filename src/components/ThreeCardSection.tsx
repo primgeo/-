@@ -13,6 +13,7 @@ import {
   HeartPulse,
   Lock,
   MessageSquareHeart,
+  PenLine,
   RotateCcw,
   Share2,
   Sparkles,
@@ -67,6 +68,16 @@ interface CategoryMeta {
 }
 
 const THREE_CARD_POINTS_COST = 100;
+const MAX_CUSTOM_QUESTION_LENGTH = 200;
+
+const CUSTOM_QUESTION_PLACEHOLDERS: Record<ThreeCardCategory, string> = {
+  study: 'เช่น ผลสอบหรือการเรียนต่อที่ตั้งใจไว้จะมีพัฒนาการจากอดีตถึงอนาคตอย่างไร?',
+  work: 'เช่น งานที่ทำอยู่หรือโอกาสเปลี่ยนงานใหม่ในช่วง 3 เดือนข้างหน้าจะเป็นอย่างไร?',
+  finance: 'เช่น รายรับ โชคลาภ หรือการเจรจา/ขายทรัพย์สินที่วางแผนไว้จะมีแนวโน้มอย่างไร?',
+  love: 'เช่น ความสัมพันธ์กับคนที่นึกถึงในใจมีที่มาเป็นอย่างไร และอนาคตจะพัฒนาไปทางไหน?',
+  health: 'เช่น สภาวะกายและใจในตอนนี้มีต้นเหตุจากอะไร และควรดูแลฟื้นฟูอย่างไรในอนาคต?',
+  advice: 'เช่น เรื่องที่กำลังติดค้างในใจตอนนี้ จิตเดิมแท้ต้องการสื่อสารและแนะนำแนวทางใด?',
+};
 
 const CATEGORY_ICONS: Record<ThreeCardCategory, React.FC<{ className?: string }>> = {
   study: GraduationCap,
@@ -141,11 +152,14 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
     membershipTierId === 'vip-lifetime';
   const isBasic = membershipTierId === 'basic';
   const isFree = membershipTierId === 'free';
+  const hasBasicSpecificTrial = isBasic && !isBasicThreeCardTrialExpired;
+  const canUseSpecificQuestions = isVip || hasBasicSpecificTrial;
 
   const [selectedCategory, setSelectedCategory] = useState<ThreeCardCategory | null>('work');
   const [selectedSubTopicId, setSelectedSubTopicId] = useState<string>(() =>
     isVip ? (CATEGORIES.find((c) => c.id === 'work')?.subTopics[0]?.id ?? '') : '',
   );
+  const [customQuestion, setCustomQuestion] = useState<string>('');
   const [shuffledIds, setShuffledIds] = useState<number[]>(() => shuffleCardIds(cards));
   const [deckPhase, setDeckPhase] = useState<DeckPhase>('idle');
   const [drawnCardIds, setDrawnCardIds] = useState<number[]>([]);
@@ -158,12 +172,15 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
   } | null>(null);
   const shuffleIntervalRef = useRef<number | null>(null);
 
-  // Ensure non-VIP users stay on category overview rather than a locked specific topic
+  // Ensure users without specific-question access stay on category overview
   useEffect(() => {
-    if (!isVip && selectedSubTopicId !== '') {
+    if (!canUseSpecificQuestions && selectedSubTopicId !== '') {
       setSelectedSubTopicId('');
     }
-  }, [isVip, selectedSubTopicId]);
+    if (!canUseSpecificQuestions && customQuestion !== '') {
+      setCustomQuestion('');
+    }
+  }, [canUseSpecificQuestions, selectedSubTopicId, customQuestion]);
 
   const hasFreeThreeCardRight =
     isVip || (isBasic && !isBasicThreeCardTrialExpired && basicThreeCardsLeft > 0);
@@ -188,8 +205,9 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
   );
 
   const activeCategoryMeta = CATEGORIES.find((c) => c.id === selectedCategory) ?? null;
+  const trimmedCustomQuestion = canUseSpecificQuestions ? customQuestion.trim() : '';
   const activeSubTopic =
-    isVip && selectedSubTopicId
+    canUseSpecificQuestions && !trimmedCustomQuestion && selectedSubTopicId
       ? (activeCategoryMeta?.subTopics.find((st) => st.id === selectedSubTopicId) ?? null)
       : null;
 
@@ -213,6 +231,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
     const meta = CATEGORIES.find((c) => c.id === cat);
     setSelectedCategory(cat);
     setSelectedSubTopicId(isVip ? (meta?.subTopics[0]?.id ?? '') : '');
+    setCustomQuestion('');
     setDrawnCardIds([]);
     setQuotaAlert(null);
     setShuffledIds(shuffleCardIds(cards));
@@ -220,7 +239,7 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
   };
 
   const handleSelectSubTopic = (subTopicId: string, topic?: QuestionSubTopic) => {
-    if (subTopicId !== '' && !isVip) {
+    if (subTopicId !== '' && !canUseSpecificQuestions) {
       setVipSpecificModal({
         categoryLabel: activeCategoryMeta?.label ?? 'หมวดคำถาม',
         topicLabel: topic?.label ?? 'คำถามแบบเจาะจง',
@@ -232,10 +251,19 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
     }
     stopShuffleTimer();
     setSelectedSubTopicId(subTopicId);
+    setCustomQuestion('');
     setDrawnCardIds([]);
     setQuotaAlert(null);
     setShuffledIds(shuffleCardIds(cards));
     setDeckPhase('idle');
+  };
+
+  const handleCustomQuestionChange = (value: string) => {
+    const nextValue = value.slice(0, MAX_CUSTOM_QUESTION_LENGTH);
+    setCustomQuestion(nextValue);
+    if (nextValue.trim().length > 0 && selectedSubTopicId !== '') {
+      setSelectedSubTopicId('');
+    }
   };
 
   const handleUnlockWithPoints = () => {
@@ -349,11 +377,13 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
   const readingField: ThreeCardCategory =
     activeSubTopic?.readingFieldOverride ?? activeCategoryMeta?.id ?? 'work';
 
-  const topicHeadingLabel = activeSubTopic
-    ? activeSubTopic.label
-    : activeCategoryMeta
-      ? `ภาพรวม${activeCategoryMeta.label}`
-      : 'ภาพรวมชีวิต';
+  const topicHeadingLabel = trimmedCustomQuestion
+    ? trimmedCustomQuestion
+    : activeSubTopic
+      ? activeSubTopic.label
+      : activeCategoryMeta
+        ? `ภาพรวม${activeCategoryMeta.label}`
+        : 'ภาพรวมชีวิต';
 
   return (
     <section
@@ -387,14 +417,14 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
               </span>
             ) : isBasic && !isBasicThreeCardTrialExpired ? (
               <span>
-                สมาชิกพื้นฐาน 99 บ. (ทดลอง 3 ใบฟรี 7 วัน — วันที่{' '}
-                <strong className="text-[#3948B3]">{basicThreeCardTrialDaysUsed}/7</strong>): เปิดภาพรวมหมวดวันละ 3 ครั้ง (วันนี้คงเหลือ{' '}
-                <strong className="text-[#3948B3]">{basicThreeCardsLeft} ครั้ง</strong> · เจาะจงคำถามเฉพาะ{' '}
-                <strong className="text-[#A83BB6]">VIP ขึ้นไป</strong>)
+                สมาชิกพื้นฐาน 99 บ. (ทดลอง 3 ใบ + คำถามเจาะจง/พิมพ์ถามเองฟรี 7 วัน — วันที่{' '}
+                <strong className="text-[#3948B3]">{basicThreeCardTrialDaysUsed}/7</strong>): วันนี้คงเหลือ{' '}
+                <strong className="text-[#3948B3]">{basicThreeCardsLeft} ครั้ง</strong> · หลังครบ 7 วันอัปเกรด{' '}
+                <strong className="text-[#A83BB6]">VIP ขึ้นไป</strong> เพื่อใช้ต่อไม่จำกัด
               </span>
             ) : isBasic && isBasicThreeCardTrialExpired ? (
               <span className="font-semibold text-[#92400E]">
-                สมาชิกพื้นฐาน: ครบสิทธิ์ทดลองเปิดไพ่ 3 ใบฟรี 7 วันแล้ว · สมัคร VIP เพื่อเปิดและเจาะจงคำถามไม่จำกัด หรือใช้ {THREE_CARD_POINTS_COST} แต้ม/ครั้ง
+                สมาชิกพื้นฐาน: ครบสิทธิ์ทดลองเปิดไพ่ 3 ใบและคำถามเจาะจง/พิมพ์ถามเอง 7 วันแล้ว · สมัคร VIP เพื่อใช้ต่อไม่จำกัด หรือใช้ {THREE_CARD_POINTS_COST} แต้ม/ครั้งสำหรับภาพรวมหมวด
               </span>
             ) : (
               <span>
@@ -475,7 +505,11 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                 <p className="text-xs font-bold text-[#A83BB6]">
                   ขั้นตอนที่ 2 · เลือกหัวข้อคำถามใน{activeCategoryMeta.label}
                 </p>
-                {activeSubTopic ? (
+                {trimmedCustomQuestion ? (
+                  <p className="mt-1 text-xs leading-relaxed text-[#4B4376]">
+                    ✍️ คำถามที่ตั้งจิตถามเอง: “<strong className="text-[#1F1947]">{trimmedCustomQuestion}</strong>” — อ่านคำตอบผ่านไพ่ 3 ใบ (อดีต · ปัจจุบัน · อนาคต)
+                  </p>
+                ) : activeSubTopic ? (
                   <p className="mt-1 text-xs leading-relaxed text-[#4B4376]">
                     ✨ เจาะลึกเรื่อง “<strong className="text-[#1F1947]">{activeSubTopic.label}</strong>” —{' '}
                     {activeSubTopic.promptHint}
@@ -484,17 +518,33 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                   <p className="mt-1 text-xs leading-relaxed text-[#4B4376]">
                     {activeCategoryMeta.emoji} กำลังเลือก{' '}
                     <strong className="text-[#1F1947]">ภาพรวม{activeCategoryMeta.label}</strong>{' '}
-                    {!isVip &&
-                      '· หากต้องการเลือกคำถามแบบเจาะจงรายหัวข้อ สงวนสิทธิ์เฉพาะสมาชิก VIP ขึ้นไป (999 บ./เดือน) ค่ะ'}
+                    {hasBasicSpecificTrial
+                      ? `· สมาชิกพื้นฐานทดลองเลือกคำถามเจาะจงหรือพิมพ์คำถามเองได้ฟรี 7 วัน (วันที่ ${basicThreeCardTrialDaysUsed}/7)`
+                      : isBasic
+                        ? '· ครบสิทธิ์ทดลองคำถามเจาะจงและพิมพ์คำถามเอง 7 วันแล้ว หากต้องการใช้ต่อกรุณาอัปเกรดเป็น VIP ขึ้นไปค่ะ'
+                        : !isVip &&
+                          '· หากต้องการเลือกคำถามแบบเจาะจงรายหัวข้อหรือพิมพ์คำถามเอง สงวนสิทธิ์เฉพาะสมาชิก VIP ขึ้นไป (999 บ./เดือน) ค่ะ'}
                   </p>
                 )}
               </div>
 
-              {!isVip && (
-                <span className="inline-flex items-center gap-1 rounded-lg border border-[#E6C7F5] bg-[#FDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#8E24AA] shrink-0">
-                  <Crown className="h-3 w-3 text-[#D97706]" />
-                  <span>หัวข้อเจาะจงเฉพาะ VIP ขึ้นไป</span>
+              {hasBasicSpecificTrial ? (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-[#C7D2FE] bg-[#EEF2FF] px-2.5 py-1 text-[11px] font-bold text-[#3730A3] shrink-0">
+                  <Sparkles className="h-3 w-3 text-[#4F46E5]" />
+                  <span>พื้นฐาน · ทดลองใช้ 7 วัน ({basicThreeCardTrialDaysUsed}/7)</span>
                 </span>
+              ) : isBasic ? (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-[#E6C7F5] bg-[#FDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#8E24AA] shrink-0">
+                  <Lock className="h-3 w-3 text-[#A83BB6]" />
+                  <span>ครบ 7 วันแล้ว · อัปเกรด VIP</span>
+                </span>
+              ) : (
+                !isVip && (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#E6C7F5] bg-[#FDF5FF] px-2.5 py-1 text-[11px] font-bold text-[#8E24AA] shrink-0">
+                    <Crown className="h-3 w-3 text-[#D97706]" />
+                    <span>หัวข้อเจาะจงเฉพาะ VIP ขึ้นไป</span>
+                  </span>
+                )
               )}
             </div>
 
@@ -503,12 +553,14 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                 type="button"
                 onClick={() => handleSelectSubTopic('')}
                 className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all duration-150 ${
-                  !activeSubTopic
+                  !activeSubTopic && !trimmedCustomQuestion
                     ? 'border-[#2E98A6] bg-[#E6F7F9] text-[#175C68] shadow-2xs'
                     : 'border-[#DCD7F2] bg-[#FAF9FE] text-[#352C68] hover:border-[#B69CE9] hover:bg-[#F3EEFC]'
                 }`}
               >
-                {!activeSubTopic && <Check className="h-3.5 w-3.5 text-[#248999]" />}
+                {!activeSubTopic && !trimmedCustomQuestion && (
+                  <Check className="h-3.5 w-3.5 text-[#248999]" />
+                )}
                 <span>
                   {activeCategoryMeta.emoji} ภาพรวม{activeCategoryMeta.label}
                 </span>
@@ -522,14 +574,14 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                     type="button"
                     onClick={() => handleSelectSubTopic(topic.id, topic)}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all duration-150 ${
-                      !isVip
+                      !canUseSpecificQuestions
                         ? 'border-dashed border-[#D3C2EA] bg-[#FCF9FF] text-[#5B4D84] hover:border-[#A83BB6] hover:bg-[#F8ECFE] hover:text-[#7E2296]'
                         : isActive
                           ? 'border-[#2E98A6] bg-[#E6F7F9] text-[#175C68] shadow-2xs'
                           : 'border-[#DCD7F2] bg-[#FAF9FE] text-[#352C68] hover:border-[#B69CE9] hover:bg-[#F3EEFC]'
                     }`}
                   >
-                    {!isVip ? (
+                    {!canUseSpecificQuestions ? (
                       <Lock className="h-3 w-3 shrink-0 text-[#A83BB6]" />
                     ) : (
                       isActive && <Check className="h-3.5 w-3.5 text-[#248999]" />
@@ -538,6 +590,110 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Custom Free-Text Question Input (VIP+ unlimited, Basic 7-day trial, then locked to VIP+) */}
+            <div className="mt-4 border-t border-[#EAE6F7] pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label
+                  htmlFor="three-custom-question-input"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#2E2563]"
+                >
+                  <PenLine className="h-3.5 w-3.5 shrink-0 text-[#A83BB6]" />
+                  <span>
+                    พิมพ์คำถามของคุณเองใน{activeCategoryMeta.label} (ตั้งจิตถามเฉพาะเรื่องได้ทุกหมวด)
+                  </span>
+                </label>
+                {isVip ? (
+                  <span className="text-[11px] font-medium tabular-nums text-[#6B6394]">
+                    {customQuestion.length}/{MAX_CUSTOM_QUESTION_LENGTH} ตัวอักษร
+                  </span>
+                ) : hasBasicSpecificTrial ? (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#3730A3]">
+                    <span className="rounded-md bg-[#EEF2FF] px-2 py-0.5">
+                      พื้นฐาน · ทดลองใช้ 7 วัน ({basicThreeCardTrialDaysUsed}/7)
+                    </span>
+                    <span className="tabular-nums text-[#6B6394]">
+                      {customQuestion.length}/{MAX_CUSTOM_QUESTION_LENGTH}
+                    </span>
+                  </span>
+                ) : isBasic ? (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#E6C7F5] bg-[#FDF5FF] px-2 py-0.5 text-[11px] font-bold text-[#8E24AA]">
+                    <Lock className="h-3 w-3" />
+                    <span>ครบ 7 วันแล้ว · อัปเกรด VIP</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#E6C7F5] bg-[#FDF5FF] px-2 py-0.5 text-[11px] font-bold text-[#8E24AA]">
+                    <Lock className="h-3 w-3" />
+                    <span>เฉพาะ VIP ขึ้นไป</span>
+                  </span>
+                )}
+              </div>
+
+              {canUseSpecificQuestions ? (
+                <div className="relative mt-2">
+                  <input
+                    id="three-custom-question-input"
+                    type="text"
+                    value={customQuestion}
+                    maxLength={MAX_CUSTOM_QUESTION_LENGTH}
+                    onChange={(e) => handleCustomQuestionChange(e.target.value)}
+                    placeholder={CUSTOM_QUESTION_PLACEHOLDERS[activeCategoryMeta.id]}
+                    className="h-11 w-full rounded-xl border border-[#CFC6EE] bg-[#FDFCFE] pl-3.5 pr-10 text-sm text-[#1F1947] placeholder:text-[#8A82B0] transition-colors focus:border-[#2E98A6] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2E98A6]/20"
+                  />
+                  {customQuestion.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setCustomQuestion('')}
+                      aria-label="ล้างคำถามที่พิมพ์"
+                      className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-[#6A6294] transition-colors hover:bg-[#F3EEFC] hover:text-[#1F1947]"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  id="three-custom-question-input"
+                  onClick={() =>
+                    setVipSpecificModal({
+                      categoryLabel: activeCategoryMeta.label,
+                      topicLabel: 'พิมพ์คำถามเฉพาะเจาะจงของคุณเอง',
+                      promptHint: isBasic
+                        ? `ครบสิทธิ์ทดลองพิมพ์คำถามเอง 7 วันสำหรับสมาชิกพื้นฐานแล้วค่ะ อัปเกรดเป็นสมาชิก VIP ขึ้นไปเพื่อตั้งจิตพิมพ์คำถามเองใน${activeCategoryMeta.label}ได้ไม่จำกัดค่ะ`
+                        : `ตั้งจิตพิมพ์คำถามที่ต้องการรู้ใน${activeCategoryMeta.label}ด้วยตัวคุณเอง เพื่อเปิดไพ่ 3 ใบ (อดีต · ปัจจุบัน · อนาคต) ได้ไม่จำกัดคำถามค่ะ`,
+                    })
+                  }
+                  className="mt-2 flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-dashed border-[#D3C2EA] bg-[#FCF9FF] px-3.5 text-left text-xs text-[#6B6394] transition-colors hover:border-[#A83BB6] hover:bg-[#F8ECFE] hover:text-[#7E2296]"
+                >
+                  <span className="truncate">
+                    {CUSTOM_QUESTION_PLACEHOLDERS[activeCategoryMeta.id]}
+                  </span>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#FDF3FF] px-2 py-1 text-[11px] font-bold text-[#8E24AA]">
+                    <Crown className="h-3 w-3 text-[#D97706]" />
+                    <span>{isBasic ? 'อัปเกรด VIP' : 'ปลดล็อก VIP'}</span>
+                  </span>
+                </button>
+              )}
+
+              {canUseSpecificQuestions && trimmedCustomQuestion && (
+                <div className="mt-2.5 flex items-start justify-between gap-2 rounded-xl border border-[#BFE2E8] bg-[#F2FAFB] px-3.5 py-2.5 text-xs leading-relaxed text-[#175C68]">
+                  <div>
+                    <p className="font-bold text-[#145866]">
+                      ✍️ คำถามที่คุณตั้งจิตถามเอง ({activeCategoryMeta.label}):
+                    </p>
+                    <p className="mt-0.5 font-medium text-[#1F1947]">“{trimmedCustomQuestion}”</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCustomQuestion('')}
+                    className="shrink-0 rounded-lg border border-[#BFE2E8] bg-white px-2 py-1 text-[11px] font-semibold text-[#185B68] hover:bg-[#E6F7F9]"
+                  >
+                    ล้างข้อความ
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -739,7 +895,11 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
                               <p className="mb-2 text-xs font-bold text-[#3948B3]">
                                 {activeCategoryMeta.emoji} คำทำนายช่วง{pos.short} ·{' '}
                                 {activeCategoryMeta.label}
-                                {activeSubTopic ? ` (${activeSubTopic.label})` : ''}
+                                {trimmedCustomQuestion
+                                  ? ` (“${trimmedCustomQuestion}”)`
+                                  : activeSubTopic
+                                    ? ` (${activeSubTopic.label})`
+                                    : ''}
                               </p>
                               <FormattedOracleText
                                 text={getCardReadingByCategory(card, readingField)}
@@ -1019,13 +1179,15 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
             <div className="mt-4 text-center">
               <span className="inline-flex items-center gap-1 rounded-lg bg-[#FDF3FF] px-3 py-1 text-xs font-bold text-[#9C27B0]">
                 <Lock className="h-3 w-3" />
-                <span>เฉพาะสมาชิก VIP ขึ้นไป</span>
+                <span>{isBasic ? 'ครบสิทธิ์ทดลอง 7 วัน · อัปเกรด VIP' : 'เฉพาะสมาชิก VIP ขึ้นไป'}</span>
               </span>
               <h3
                 id="three-vip-specific-title"
                 className="mt-2.5 text-lg font-bold text-[#1F1947]"
               >
-                คำถามแบบเจาะจง สำหรับสมาชิก VIP ขึ้นไปค่ะ
+                {isBasic
+                  ? 'ครบสิทธิ์ทดลอง 7 วันแล้ว · อัปเกรดเป็น VIP เพื่อใช้ต่อค่ะ'
+                  : 'คำถามเฉพาะเจาะจงและพิมพ์คำถามเอง สำหรับสมาชิก VIP ขึ้นไปค่ะ'}
               </h3>
             </div>
 
@@ -1042,16 +1204,26 @@ export const ThreeCardSection: React.FC<ThreeCardSectionProps> = ({
             </div>
 
             <div className="mt-4 space-y-2.5 text-sm leading-relaxed text-[#3C3568]">
-              <p>
-                👑 การเลือกเจาะจงคำถามรายหัวข้อในโหมดเปิดไพ่ 3 ใบ สงวนสิทธิ์เฉพาะ{' '}
-                <strong className="text-[#1F1947]">
-                  สมาชิก VIP ขึ้นไป (เริ่มต้น 999 บ./เดือน)
-                </strong>{' '}
-                เพื่อรับสิทธิ์เปิดไพ่ 3 ใบเจาะลึกได้ไม่จำกัดคำถามค่ะ
-              </p>
+              {isBasic ? (
+                <p>
+                  👑 สิทธิ์ทดลองเลือกคำถามเฉพาะเจาะจงและพิมพ์คำถามเพิ่มเติม 7 วันสำหรับสมาชิกพื้นฐานครบกำหนดแล้วค่ะ กรุณาอัปเกรดเป็น{' '}
+                  <strong className="text-[#1F1947]">
+                    สมาชิก VIP ขึ้นไป (เริ่มต้น 999 บ./เดือน)
+                  </strong>{' '}
+                  เพื่อเปิดไพ่ 3 ใบและเจาะจงคำถามได้ไม่จำกัดค่ะ
+                </p>
+              ) : (
+                <p>
+                  👑 การเลือกเจาะจงคำถามรายหัวข้อและการพิมพ์คำถามเพิ่มเติมเองในโหมดเปิดไพ่ 3 ใบ สงวนสิทธิ์เฉพาะ{' '}
+                  <strong className="text-[#1F1947]">
+                    สมาชิก VIP ขึ้นไป (เริ่มต้น 999 บ./เดือน)
+                  </strong>{' '}
+                  เพื่อรับสิทธิ์เปิดไพ่ 3 ใบเจาะลึกได้ไม่จำกัดคำถามค่ะ
+                </p>
+              )}
               <p className="rounded-xl border border-[#D4EBF0] bg-[#F2FAFB] px-3.5 py-2.5 text-xs leading-relaxed text-[#18525E]">
-                🃏 สมาชิกพื้นฐาน (99 บ./เดือน) และสมาชิกฟรี สามารถเปิดดูแบบ{' '}
-                <strong>ภาพรวมหมวด</strong> ได้ตามปกติ และโหมดเปิดไพ่ 1 ใบก็มีคำทำนายละเอียดครบทุกด้านอยู่แล้วค่ะ ✨
+                🃏 สมาชิกพื้นฐาน (99 บ./เดือน) และสมาชิกฟรี สามารถเลือกดูตาม{' '}
+                <strong>หมวดหลัก</strong> ได้ตามปกติ และโหมดเปิดไพ่ 1 ใบก็มีคำทำนายละเอียดครบทุกด้านอยู่แล้วค่ะ ✨
               </p>
             </div>
 

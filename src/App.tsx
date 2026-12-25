@@ -42,6 +42,11 @@ const AdminBackofficeModal = lazy(() =>
 const AuthModal = lazy(() =>
   import('./components/AuthModal').then((m) => ({ default: m.AuthModal })),
 );
+const AuspiciousChantsSection = lazy(() =>
+  import('./components/AuspiciousChantsSection').then((m) => ({
+    default: m.AuspiciousChantsSection,
+  })),
+);
 const CartDrawer = lazy(() =>
   import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer })),
 );
@@ -114,6 +119,7 @@ const ThreeCardSection = lazy(() =>
 import {
   buildReferralShareUrl,
   copyTextReliably,
+  normalizeReferralCodeInput,
   setConfiguredPublicAppUrl,
 } from './services/shareLink';
 import {
@@ -183,6 +189,7 @@ const SECTION_LABELS: Record<string, string> = {
   'points-rules': 'กติกาแต้มสะสม',
   missions: 'ภารกิจสะสมแต้ม',
   'knowledge-guide': 'คลังความรู้ 2027',
+  'chant-library': 'คลังบทสวดมนต์เสริมดวง 10 หมวด',
   'referral-program': 'แชร์รับค่าแนะนำ',
   ebooks: 'Ebook',
   'card-shop': 'ร้านค้า',
@@ -610,12 +617,12 @@ export default function App() {
   const [capturedRefCode] = useState<string>(() => {
     try {
       const params = new URLSearchParams(window.location.search);
-      const fromUrl = (params.get('ref') || '').trim().toUpperCase().slice(0, 30);
+      const fromUrl = normalizeReferralCodeInput(params.get('ref'));
       if (fromUrl) {
         localStorage.setItem(REF_CODE_KEY, fromUrl);
         return fromUrl;
       }
-      return (localStorage.getItem(REF_CODE_KEY) || '').trim().toUpperCase().slice(0, 30);
+      return normalizeReferralCodeInput(localStorage.getItem(REF_CODE_KEY));
     } catch {
       return '';
     }
@@ -2175,6 +2182,8 @@ export default function App() {
                 freeCardsLeft={isVip ? 99 : freeCardsLeft}
                 freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
                 isFreeTrialExpired={isFreeTrialExpired}
+                basicTrialDaysUsed={Math.min(7, basicThreeCardTrialDaysUsed)}
+                isBasicTrialExpired={isBasicThreeCardTrialExpired}
                 points={points}
                 requiresGuestRegistration={isUnregisteredGuest}
                 onPromptRegister={(reason) => openAuthModal(reason)}
@@ -2359,6 +2368,19 @@ export default function App() {
             )}
 
             {/* Zone 4: คลังความรู้ & ร้านค้า */}
+            {activeZone === 'knowledge' && activeSubTab === 'chant-library' && (
+              <AuspiciousChantsSection
+                membershipTierId={membershipTierId}
+                isUnlocked={membershipTierId !== 'free' || isAdminAuthenticated}
+                requiresGuestRegistration={isUnregisteredGuest}
+                freeTrialDaysUsed={Math.min(7, freeTrialDaysUsed)}
+                isFreeTrialExpired={isFreeTrialExpired}
+                onPromptRegister={(reason) => openAuthModal(reason)}
+                onNavigateSection={scrollToSection}
+                onNotify={(msg) => showToast(msg)}
+              />
+            )}
+
             {activeZone === 'knowledge' && activeSubTab === 'knowledge-guide' && (
               <KnowledgeGuideSection
                 logoUrl={siteImages.logo}

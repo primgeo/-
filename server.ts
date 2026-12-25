@@ -21,7 +21,8 @@ const SHARE_CARDS_DIR = path.resolve(os.tmpdir(), 'jitdermtae-share-cards');
 const TTS_CACHE_DIR = path.resolve(os.tmpdir(), 'jitdermtae-tts-cache');
 const TEACHER_YEARLY_PHONE = '0858363555';
 const TEACHER_TEST_PHONE = '0642644446';
-const TEACHER_REFERRAL_CODE = 'JDT0001';
+const TEACHER_REFERRAL_CODE = '0001';
+const TEACHER_TEST_REFERRAL_CODE = '0002';
 const TEACHER_PRIVATE_LINE_URL =
   (process.env.TEACHER_PRIVATE_LINE_URL || '').trim() || 'https://line.me/ti/p/3PKg0A5czv';
 const TEACHER_PRIVATE_LINE_ID =
@@ -145,10 +146,10 @@ const SUPPORT_CHAT_SYSTEM_INSTRUCTION = `คุณคือ "ผู้ช่ว�
 
   [โซนที่ 3: สมาชิก กติกา & แต้มสะสม]
   • ระดับสมาชิกทั้ง 4 ระดับ (ส่วนลด 10% + ค่าแนะนำ 10% + แต้มภารกิจ x2 เท่ากันทุกแผนที่ชำระเงิน):
-    1) สมาชิกฟรี (ล็อกอินด้วยเบอร์โทร · ใช้งานได้ 7 วันหลังลงทะเบียน): รับ 300 แต้ม, พลังมงคลวันนี้ & ปฏิทิน 100 ปี ฟรี 7 วันหลังลงทะเบียน, เซียมซีฟรีวันละ 3 ครั้ง (7 วัน), ไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน · เลือกได้เฉพาะหมวดหลัก), วงแสงลมหายใจฟรี 3 ครั้ง (ภายใน 7 วัน), และอ่านคลังความรู้ 2027 บทนำ + บทที่ 1
-    2) สมาชิกพื้นฐาน (โปรเปิดตัวแอป ลงทะเบียนรับสิทธิ์จ่ายเพียง 99 บาท/เดือน นาน 3 เดือน จากนั้นปรับเป็นราคาปกติ 299 บาท/เดือน เท่านั้น): รับ 1,000 แต้ม, ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, เปิดรหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, ปลดล็อกคลังความรู้ 2027 ครบทั้ง 11 บท + แผน 30 วัน, ปลดล็อกเขย่าเซียมซีไม่จำกัด, ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัด, ไพ่ 1 ใบฟรีวันละ 1 ครั้งทุกวัน (เลือกได้เฉพาะหมวดหลัก คำถามเจาะจงสำหรับ VIP ขึ้นไป), ทดลองไพ่ 3 ใบวันละ 3 ครั้ง (7 วัน) + วงแสงลมหายใจฟรี 7 ครั้ง
-    3) VIP รายเดือน (ราคาพิเศษ 999 บาท/เดือน จากราคาปกติ 1,500 บาท/เดือน): รับ 2,000 แต้ม, สิทธิ์สมาชิกพื้นฐานทั้งหมด, รับฟรี Ebook เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที จองวันเวลาผ่านแอป) ฟรี 1 ครั้ง, ปลดล็อกครบทุกการดูดวงไม่จำกัด (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ พร้อมคำถามเฉพาะเจาะจง), ปลดล็อกวงแสงลมหายใจ 99 ชุดไม่จำกัด + คลังความรู้ครบ 11 บท, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
-    4) VIP รายปี (จากราคาปกติ 11,988 บาท ราคาพิเศษเพียง 6,999 บาท ต่อปี เท่านั้น): รับ 5,000 แต้ม, สิทธิ์สมาชิก VIP รายเดือนทั้งหมด, รับฟรี Ebook ครบชุดทั้งเล่ม 1–4 (24 วิธีแก้ปมในใจ), รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (45–60 นาที · รวม 12 ครั้ง/ปี จองวันเวลาผ่านแอป), ปลดล็อกทุกฟีเจอร์ดูดวง (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / ไพ่ 1–3 ใบเจาะจงคำถาม) วงแสงลมหายใจ 99 ชุด เช็กใจ 30 วัน (คลัง 1,000 คำถาม สุ่มรอบใหม่ไม่ซ้ำ) และคลังความรู้ 11 บท ตลอดปี, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
+    1) สมาชิกฟรี (ล็อกอินด้วยเบอร์โทร · ใช้งานได้ 7 วันหลังลงทะเบียน): รับ 300 แต้ม, พลังมงคลวันนี้ & ปฏิทิน 100 ปี และคลังความรู้บทสวดมนต์เสริมดวง 10 หมวด ฟรี 7 วันหลังลงทะเบียน (ครบ 7 วันระบบแจ้งเตือนให้อัปเกรด), เซียมซีฟรีวันละ 3 ครั้ง (7 วัน), ไพ่ 1 ใบวันละ 1 ครั้ง (7 วัน · เลือกได้เฉพาะหมวดหลัก), วงแสงลมหายใจฟรี 3 ครั้ง (ภายใน 7 วัน), และอ่านคลังความรู้ 2027 บทนำ + บทที่ 1
+    2) สมาชิกพื้นฐาน (โปรเปิดตัวแอป ลงทะเบียนรับสิทธิ์จ่ายเพียง 99 บาท/เดือน นาน 3 เดือน จากนั้นปรับเป็นราคาปกติ 299 บาท/เดือน เท่านั้น): รับ 1,000 แต้ม, ส่วนลด 10% สินค้า Ebook/ร้านค้า/ดูดวงส่วนตัว, เปิดรหัสแนะนำเพื่อนรับค่าแนะนำ 10%, รับแต้มภารกิจรายวัน x2 เท่า, ปลดล็อกคลังบทสวดมนต์เสริมดวง 10 หมวด + คลังความรู้ 2027 ครบทั้ง 11 บท + แผน 30 วัน, ปลดล็อกเขย่าเซียมซีไม่จำกัด, ปลดล็อกพลังมงคลวันนี้ & ปฏิทิน 100 ปี ใช้งานได้ทุกวันไม่จำกัด, ไพ่ 1 ใบฟรีวันละ 1 ครั้งทุกวัน (เลือกได้เฉพาะหมวดหลัก คำถามเจาะจงสำหรับ VIP ขึ้นไป), ทดลองไพ่ 3 ใบวันละ 3 ครั้ง (7 วัน) + วงแสงลมหายใจฟรี 7 ครั้ง
+    3) VIP รายเดือน (ราคาพิเศษ 999 บาท/เดือน จากราคาปกติ 1,500 บาท/เดือน): รับ 2,000 แต้ม, สิทธิ์สมาชิกพื้นฐานทั้งหมด, รับฟรี Ebook เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" (ดูดวงพื้นฐานด้วยไพ่ยิปซี 45–60 นาที จองวันเวลาผ่านแอป) ฟรี 1 ครั้ง, ปลดล็อกครบทุกการดูดวงไม่จำกัด (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / เซียมซี / ไพ่ 1 ใบ / ไพ่ 3 ใบ พร้อมคำถามเฉพาะเจาะจง), ปลดล็อกวงแสงลมหายใจ 99 ชุดไม่จำกัด + คลังบทสวดมนต์เสริมดวง 10 หมวด + คลังความรู้ครบ 11 บท, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
+    4) VIP รายปี (จากราคาปกติ 11,988 บาท ราคาพิเศษเพียง 6,999 บาท ต่อปี เท่านั้น): รับ 5,000 แต้ม, สิทธิ์สมาชิก VIP รายเดือนทั้งหมด, รับฟรี Ebook ครบชุดทั้งเล่ม 1–4 (24 วิธีแก้ปมในใจ), รับสิทธิ์ดูดวงแบบที่ 1 "ยิปซีโค้ช" ฟรีเดือนละ 1 ครั้ง นาน 1 ปี (45–60 นาที · รวม 12 ครั้ง/ปี จองวันเวลาผ่านแอป), ปลดล็อกทุกฟีเจอร์ดูดวง (พลังมงคลวันนี้ & ปฏิทิน 100 ปี / ไพ่ 1–3 ใบเจาะจงคำถาม) คลังบทสวดมนต์เสริมดวง 10 หมวด วงแสงลมหายใจ 99 ชุด เช็กใจ 30 วัน (คลัง 1,000 คำถาม สุ่มรอบใหม่ไม่ซ้ำ) และคลังความรู้ 11 บท ตลอดปี, ส่วนลด 10% + แต้ม x2 + ค่าแนะนำ 10%
   • กติกาค่าแนะนำ 10% & ภาษี:
     - ระบบแนะนำเพื่อนเป็นแบบชั้นเดียว (1 ชั้น) ตัดยอดทุกสิ้นเดือน โอนจ่ายทุกวันที่ 10 ของเดือนถัดไป เมื่อยอดสะสมครบ 500 บาท (ยอดไม่ครบ 500 บ. ทบไปรอบถัดไปอัตโนมัติ)
     - จ่ายในนามบุคคลธรรมดา (วนีย์ณัท เจริญพันธ์) โอนจ่ายเต็มจำนวน 100% ไม่มีการหักภาษี ณ ที่จ่าย ผู้รับค่าแนะนำมีหน้าที่นำรายได้ไปยื่นภาษีประจำปี (ภ.ง.ด.90) ด้วยตนเองตามกฎหมาย
@@ -161,9 +162,10 @@ const SUPPORT_CHAT_SYSTEM_INSTRUCTION = `คุณคือ "ผู้ช่ว�
     - สิทธิ์สมาชิกแอปและ Ebook เป็นสินค้าดิจิทัล เมื่ออนุมัติเปิดใช้งานแล้วไม่สามารถขอคืนเงินได้ สำหรับคิวดูดวงส่วนตัวสามารถแจ้งเลื่อนคิวล่วงหน้าอย่างน้อย 24 ชั่วโมงผ่านไลน์แอด @jitdermtae ค่ะ
 
   [โซนที่ 4: คลังความรู้ & ร้านค้า]
-  1) คู่มือ "หาเงินกับแพลตฟอร์มสมัยใหม่ 2027" ครบ 11 บท + ตาราง 9 รูปแบบ + แผน 30 วัน (ฟรีอ่านบทนำ+บทที่ 1, สมาชิก 99+ อ่านครบทั้ง 11 บท)
-  2) Ebook 24 วิธีแก้ปมปัญหาในใจ: เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, เล่ม 2 เปลี่ยนมุมมอง…ปลดล็อกความคิด, เล่ม 3 โอบกอดทุกความรู้สึก…ด้วยความเมตตา, เล่ม 4 ก้าวไปข้างหน้า…สร้างชีวิตที่ปรารถนา — ราคาเล่มละ 290 บาท (ปกติ 390 บาท) หรือชุดรวมครบ 4 เล่ม 890 บาท (ปกติ 1,160 บาท)
-  3) ร้านค้าชุดไพ่ + เรียนส่วนตัว:
+  1) คลังความรู้บทสวดมนต์เสริมดวง 10 หมวด (ภาพรวมประจำเดือน-ปี, การงาน-ลงทุน-หัวหน้า, ปัดเป่าศัตรู, การเงิน-ปลดหนี้-ลูกหนี้, ความรักคนมีคู่-ครอบครัว-รักรีเทิร์น, ความรักคนโสด-เนื้อคู่-แต่งงาน, สุขภาพ, เดินทางปลอดภัย-ปัดเป่าอัปมงคล, สติปัญญา-สมาธิ-ผู้ใหญ่เมตตา, อุทิศบุญพ่อแม่บรรพบุรุษ-เทวดาประจำตัว-แผ่เมตตาสิ่งที่มองไม่เห็น-ขออนุญาตเจ้าที่เจ้าป่าเจ้าเขา-ขอขมากรรม) — สมาชิกฟรีใช้งานได้ 7 วัน จากนั้นแจ้งเตือนให้อัปเกรด (สมาชิกพื้นฐาน 99+ และ VIP ใช้งานได้ทุกวันไม่จำกัด)
+  2) คู่มือ "หาเงินกับแพลตฟอร์มสมัยใหม่ 2027" ครบ 11 บท + ตาราง 9 รูปแบบ + แผน 30 วัน (ฟรีอ่านบทนำ+บทที่ 1, สมาชิก 99+ อ่านครบทั้ง 11 บท)
+  3) Ebook 24 วิธีแก้ปมปัญหาในใจ: เล่ม 1 หยุดนิ่ง…ฟังเสียงข้างใน, เล่ม 2 เปลี่ยนมุมมอง…ปลดล็อกความคิด, เล่ม 3 โอบกอดทุกความรู้สึก…ด้วยความเมตตา, เล่ม 4 ก้าวไปข้างหน้า…สร้างชีวิตที่ปรารถนา — ราคาเล่มละ 290 บาท (ปกติ 390 บาท) หรือชุดรวมครบ 4 เล่ม 890 บาท (ปกติ 1,160 บาท)
+  4) ร้านค้าชุดไพ่ + เรียนส่วนตัว:
      - ชุดไพ่ยิปซี 78 ใบ + Ebook 4 เล่ม + สอนส่วนตัวทาง LINE Call (3–4 ครั้ง ครั้งละ 2–3 ชม.) จัดส่งฟรี: 15,000 บาท
      - ชุดไพ่จิตเดิมแท้ 99 ใบ (ลิขสิทธิ์แท้) + Ebook ครบชุด + เรียนส่วนตัว 3–4 ครั้ง จัดส่งฟรี: 25,000 บาท
 
@@ -1027,27 +1029,102 @@ function normalizeMindProgrammingOverrides(
 function ensureTeacherYearlyMember(store: ServerStoreData): boolean {
   let changed = false;
   const teacherNorm = normalizeContactIdentifier(TEACHER_YEARLY_PHONE);
+  const testNorm = normalizeContactIdentifier(TEACHER_TEST_PHONE);
+
+  // Migrate any legacy JDT0001 / JDT0002 / numeric-only referral codes to canonical 4-digit+ sequential format (0001, 0002, ..., 9999, 10000+)
+  for (const m of store.members) {
+    if (m.referralCode) {
+      const normalized = normalizeReferralCode(m.referralCode);
+      if (normalized && normalized !== m.referralCode) {
+        m.referralCode = normalized;
+        changed = true;
+      }
+    }
+    if (m.referredByCode) {
+      const normalizedRef = normalizeReferralCode(m.referredByCode);
+      if (normalizedRef && normalizedRef !== m.referredByCode) {
+        m.referredByCode = normalizedRef;
+        changed = true;
+      }
+    }
+  }
+  for (const mp of store.membershipPayments) {
+    if (mp.referredByCode) {
+      const normalizedRef = normalizeReferralCode(mp.referredByCode);
+      if (normalizedRef && normalizedRef !== mp.referredByCode) {
+        mp.referredByCode = normalizedRef;
+        changed = true;
+      }
+    }
+  }
+  for (const ord of store.orders) {
+    if (ord.referredByCode) {
+      const normalizedRef = normalizeReferralCode(ord.referredByCode);
+      if (normalizedRef && normalizedRef !== ord.referredByCode) {
+        ord.referredByCode = normalizedRef;
+        changed = true;
+      }
+    }
+  }
+  for (const com of store.referralCommissions) {
+    if (com.referrerCode) {
+      const normalizedRef = normalizeReferralCode(com.referrerCode);
+      if (normalizedRef && normalizedRef !== com.referrerCode) {
+        com.referrerCode = normalizedRef;
+        changed = true;
+      }
+    }
+  }
+  for (const rw of store.referralPointRewards) {
+    if (rw.referrerCode) {
+      const normalizedRef = normalizeReferralCode(rw.referrerCode);
+      if (normalizedRef && normalizedRef !== rw.referrerCode) {
+        rw.referrerCode = normalizedRef;
+        changed = true;
+      }
+    }
+  }
+
+  // Ensure sequence counter starts at least at 2 so 0001 & 0002 remain reserved for Teacher accounts
+  if ((store.lastReferralSeq ?? 0) < 2) {
+    store.lastReferralSeq = 2;
+    changed = true;
+  }
+
+  // Reserve 0001 exclusively for Teacher's account (0858363555)
+  const conflictingTeacherHolder = store.members.find(
+    (m) =>
+      m.referralCode &&
+      normalizeReferralCode(m.referralCode) === TEACHER_REFERRAL_CODE &&
+      normalizeContactIdentifier(m.contactChannel) !== teacherNorm,
+  );
+  if (conflictingTeacherHolder) {
+    conflictingTeacherHolder.referralCode = generateUniqueReferralCode(store);
+    changed = true;
+  }
+
+  // Reserve 0002 exclusively for Teacher's full-access test account (0642644446)
+  const conflictingTestHolder = store.members.find(
+    (m) =>
+      m.referralCode &&
+      normalizeReferralCode(m.referralCode) === TEACHER_TEST_REFERRAL_CODE &&
+      normalizeContactIdentifier(m.contactChannel) !== testNorm,
+  );
+  if (conflictingTestHolder) {
+    conflictingTestHolder.referralCode = generateUniqueReferralCode(store);
+    changed = true;
+  }
+
   const existing = store.members.find(
     (m) => normalizeContactIdentifier(m.contactChannel) === teacherNorm,
   );
-
-  // Reserve JDT0001 exclusively for the teacher account (0858363555)
-  const conflictingHolder = store.members.find(
-    (m) =>
-      m.referralCode?.toUpperCase() === TEACHER_REFERRAL_CODE &&
-      normalizeContactIdentifier(m.contactChannel) !== teacherNorm,
-  );
-  if (conflictingHolder) {
-    conflictingHolder.referralCode = generateUniqueReferralCode(store);
-    changed = true;
-  }
 
   if (existing) {
     if (existing.tierId !== 'vip-yearly') {
       existing.tierId = 'vip-yearly';
       changed = true;
     }
-    if (existing.referralCode?.toUpperCase() !== TEACHER_REFERRAL_CODE) {
+    if (existing.referralCode !== TEACHER_REFERRAL_CODE) {
       existing.referralCode = TEACHER_REFERRAL_CODE;
       changed = true;
     }
@@ -1055,7 +1132,7 @@ function ensureTeacherYearlyMember(store: ServerStoreData): boolean {
       existing.name = 'อาจารย์วนีย์ณัท เจริญพันธ์';
       changed = true;
     }
-    const desiredNote = 'สิทธิ์ VIP รายปีของอาจารย์วนีย์ณัท (เบอร์ 0858363555 · รหัส JDT0001)';
+    const desiredNote = 'สิทธิ์เต็มทุกฟีเจอร์ของอาจารย์วนีย์ณัท (เบอร์ 0858363555 · รหัส 0001)';
     if (existing.notes !== desiredNote) {
       existing.notes = desiredNote;
       changed = true;
@@ -1073,24 +1150,23 @@ function ensureTeacherYearlyMember(store: ServerStoreData): boolean {
       payoutBankName: 'ธนาคารไทยพาณิชย์ (SCB)',
       payoutAccountName: 'วนีย์ณัท เจริญพันธ์',
       payoutAccountNumber: '',
-      notes: 'สิทธิ์ VIP รายปีของอาจารย์วนีย์ณัท (เบอร์ 0858363555 · รหัส JDT0001)',
+      notes: 'สิทธิ์เต็มทุกฟีเจอร์ของอาจารย์วนีย์ณัท (เบอร์ 0858363555 · รหัส 0001)',
     });
     changed = true;
   }
-  if ((store.lastReferralSeq ?? 0) < 1) {
-    store.lastReferralSeq = 1;
-    changed = true;
-  }
 
-  // Teacher's VIP Yearly test account (0642644446) for testing all features as a full-access member
-  const testNorm = normalizeContactIdentifier(TEACHER_TEST_PHONE);
+  // Teacher's full-access test account (0642644446 · code 0002) for testing all features
   const existingTest = store.members.find(
     (m) => normalizeContactIdentifier(m.contactChannel) === testNorm,
   );
-  const testNote = 'บัญชีทดสอบสิทธิ์เต็ม VIP รายปีของอาจารย์ (0642644446) สำหรับทดลองใช้งานทุกฟีเจอร์';
+  const testNote = 'บัญชีทดสอบสิทธิ์เต็มทุกฟีเจอร์ของอาจารย์ (เบอร์ 0642644446 · รหัส 0002)';
   if (existingTest) {
     if (existingTest.tierId !== 'vip-yearly') {
       existingTest.tierId = 'vip-yearly';
+      changed = true;
+    }
+    if (existingTest.referralCode !== TEACHER_TEST_REFERRAL_CODE) {
+      existingTest.referralCode = TEACHER_TEST_REFERRAL_CODE;
       changed = true;
     }
     if (!existingTest.name || existingTest.name === TEACHER_TEST_PHONE) {
@@ -1109,7 +1185,7 @@ function ensureTeacherYearlyMember(store: ServerStoreData): boolean {
       contactChannel: TEACHER_TEST_PHONE,
       tierId: 'vip-yearly',
       registeredAt: new Date().toISOString(),
-      referralCode: null,
+      referralCode: TEACHER_TEST_REFERRAL_CODE,
       referredByCode: null,
       payoutBankName: '',
       payoutAccountName: '',
@@ -1761,10 +1837,13 @@ function findMemberByIdentity(
       );
       if (byIdContact) return byIdContact;
     }
+    const normalizedIdCode = normalizeReferralCode(idUpper);
     const byCode = store.members.find(
       (m) =>
         m.memberId.toUpperCase() === idUpper ||
-        (m.referralCode && m.referralCode.toUpperCase() === idUpper),
+        (m.referralCode &&
+          normalizedIdCode &&
+          normalizeReferralCode(m.referralCode) === normalizedIdCode),
     );
     if (byCode) return byCode;
   }
@@ -1772,14 +1851,44 @@ function findMemberByIdentity(
 }
 
 /**
- * Generates clean, easy-to-remember sequential referral codes: JDT0001, JDT0002, JDT0003...
- * Always keeps older JDT-XXXXXX codes valid for existing members.
+ * Normalizes referral code input into canonical numeric sequential format:
+ * - "1" -> "0001", "23" -> "0023", "599" -> "0599", "0001" -> "0001"
+ * - Auto-expands past 9999: "10000" -> "10000", "10001" -> "10001"
+ * - Also maps legacy "JDT0001" / "JDT23" -> "0001" / "0023"
+ */
+function normalizeReferralCode(raw: unknown): string {
+  const cleaned = cleanText(raw, 30).replace(/\s+/g, '').toUpperCase();
+  if (!cleaned) return '';
+  const match = cleaned.match(/^(?:JDT)?0*(\d+)$/);
+  if (match) {
+    const seq = Number(match[1]);
+    if (Number.isFinite(seq) && seq > 0) {
+      return String(seq).padStart(4, '0');
+    }
+  }
+  return cleaned;
+}
+
+function findMemberByReferralCode(
+  store: ServerStoreData,
+  rawCode: unknown,
+): StoredMember | undefined {
+  const normalized = normalizeReferralCode(rawCode);
+  if (!normalized) return undefined;
+  return store.members.find(
+    (m) => m.referralCode && normalizeReferralCode(m.referralCode) === normalized,
+  );
+}
+
+/**
+ * Generates clean, numeric-only sequential referral codes:
+ * 0001 (Teacher 0858363555), 0002 (Teacher Test 0642644446), 0003..9999, then auto-expands to 10000, 10001...
  */
 function generateUniqueReferralCode(store: ServerStoreData): string {
-  let maxSeq = Math.max(0, Math.floor(Number(store.lastReferralSeq) || 0));
+  let maxSeq = Math.max(2, Math.floor(Number(store.lastReferralSeq) || 0));
   for (const m of store.members) {
     if (!m.referralCode) continue;
-    const match = m.referralCode.toUpperCase().match(/^JDT(\d+)$/);
+    const match = m.referralCode.trim().toUpperCase().match(/^(?:JDT)?0*(\d+)$/);
     if (match) {
       const n = Number(match[1]);
       if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
@@ -1787,8 +1896,12 @@ function generateUniqueReferralCode(store: ServerStoreData): string {
   }
   let nextSeq = maxSeq + 1;
   while (true) {
-    const candidate = `JDT${String(nextSeq).padStart(4, '0')}`;
-    if (!store.members.some((m) => m.referralCode?.toUpperCase() === candidate)) {
+    const candidate = String(nextSeq).padStart(4, '0');
+    if (
+      !store.members.some(
+        (m) => m.referralCode && normalizeReferralCode(m.referralCode) === candidate,
+      )
+    ) {
       store.lastReferralSeq = nextSeq;
       return candidate;
     }
@@ -1943,8 +2056,11 @@ function computeMemberProfile(member: StoredMember, store: ServerStoreData) {
     .filter((p) => p.referrerMemberId === member.memberId)
     .reduce((sum, p) => sum + (typeof p.grossAmount === 'number' ? p.grossAmount : p.amount), 0);
 
-  const referredCount = member.referralCode
-    ? store.members.filter((m) => m.referredByCode === member.referralCode).length
+  const canonicalMemberRef = member.referralCode ? normalizeReferralCode(member.referralCode) : '';
+  const referredCount = canonicalMemberRef
+    ? store.members.filter(
+        (m) => m.referredByCode && normalizeReferralCode(m.referredByCode) === canonicalMemberRef,
+      ).length
     : 0;
 
   const totalEarnedCommission = roundBaht(earnedTotal);
@@ -2041,7 +2157,7 @@ function creditInviteSignupPointsIfEligible(
     referredMemberName: string;
   },
 ): void {
-  const cleanCode = (params.referredByCode ?? '').trim().toUpperCase();
+  const cleanCode = normalizeReferralCode(params.referredByCode);
   if (!cleanCode) return;
 
   // Idempotent guard: each newly registered friend triggers +100 points at most once
@@ -2049,9 +2165,7 @@ function creditInviteSignupPointsIfEligible(
     return;
   }
 
-  const referrer = store.members.find(
-    (m) => m.referralCode && m.referralCode.toUpperCase() === cleanCode,
-  );
+  const referrer = findMemberByReferralCode(store, cleanCode);
   if (!referrer) return;
   if (referrer.memberId === params.referredMemberId) return; // Block self-referral
   // Note: Even if a VIP member is temporarily paused (downgraded to free), their preserved referral code still earns +100 invite points like any free member.
@@ -2078,7 +2192,7 @@ function creditReferralCommissionIfEligible(
     paidAmount: number;
   },
 ): void {
-  const cleanCode = (params.referredByCode ?? '').trim().toUpperCase();
+  const cleanCode = normalizeReferralCode(params.referredByCode);
   if (!cleanCode || params.paidAmount <= 0) return;
 
   // Idempotent guard: never double-credit the same sourceRef
@@ -2086,9 +2200,7 @@ function creditReferralCommissionIfEligible(
     return;
   }
 
-  const referrer = store.members.find(
-    (m) => m.referralCode && m.referralCode.toUpperCase() === cleanCode,
-  );
+  const referrer = findMemberByReferralCode(store, cleanCode);
   if (!referrer) return;
   if (referrer.memberId === params.referredMemberId) return; // Block self-referral
   if (!isPaidReferralTierId(referrer.tierId)) return; // Paid plans (Basic 99 / VIP 999 / VIP 6,999) earn 10% cash commission
@@ -2524,24 +2636,23 @@ async function startServer() {
 
   // --- Public Member Registration, Profile & Referral Code Validation ---
   app.get('/api/referrals/validate', (req, res) => {
-    const code = cleanText(req.query.code, 30).toUpperCase();
+    const code = normalizeReferralCode(req.query.code);
     if (!code) {
       res.json({ valid: false });
       return;
     }
     const store = loadStore();
-    const referrer = store.members.find(
-      (m) => m.referralCode && m.referralCode.toUpperCase() === code,
-    );
+    const referrer = findMemberByReferralCode(store, code);
     if (!referrer) {
       res.json({ valid: false });
       return;
     }
     const retention = computeVipRetentionStatus(referrer, store);
     // Original referral code is never permanently cancelled; only 10% VIP cash commission pauses until renewed.
-    // Only expose first display name, never email/contact PII.
+    // Only expose first display name & canonical code, never email/contact PII.
     res.json({
       valid: true,
+      normalizedCode: referrer.referralCode,
       referrerName: referrer.name,
       vipPaused: retention.vipRenewalStatus === 'paused',
     });
@@ -2579,7 +2690,7 @@ async function startServer() {
     const email = normalizeEmail(req.body?.email);
     const name = cleanText(req.body?.name, 120);
     const contactChannel = cleanText(req.body?.contactChannel, 160);
-    const rawRefCode = cleanText(req.body?.referredByCode, 30).toUpperCase();
+    const rawRefCode = normalizeReferralCode(req.body?.referredByCode);
     const payoutBankName = cleanText(req.body?.payoutBankName, 80);
     const payoutAccountName = cleanText(req.body?.payoutAccountName, 120);
     const payoutAccountNumber = cleanText(req.body?.payoutAccountNumber, 40);
@@ -2590,7 +2701,7 @@ async function startServer() {
     const hasValidContact = Boolean(normalizeContactIdentifier(contactChannel));
 
     if (!hasValidContact && !hasValidEmail) {
-      res.status(400).json({ error: 'กรุณากรอกเบอร์โทรศัพท์ หรือ LINE ID ให้ถูกต้องค่ะ' });
+      res.status(400).json({ error: 'กรุณากรอกเบอร์โทรศัพท์ให้ถูกต้องค่ะ' });
       return;
     }
 
@@ -2600,12 +2711,10 @@ async function startServer() {
       contactChannel: hasValidContact ? contactChannel : undefined,
     });
 
-    // Validate referral code (any registered member can earn +100 invite points!)
+    // Validate referral code (supports numeric shortcuts e.g. 1 -> 0001, 23 -> 0023, 599 -> 0599)
     let validReferredByCode: string | null = null;
     if (rawRefCode) {
-      const referrer = store.members.find(
-        (m) => m.referralCode && m.referralCode.toUpperCase() === rawRefCode,
-      );
+      const referrer = findMemberByReferralCode(store, rawRefCode);
       if (referrer && (!member || referrer.memberId !== member.memberId)) {
         validReferredByCode = referrer.referralCode;
       }
@@ -2928,7 +3037,7 @@ async function startServer() {
     const memberEmail = normalizeEmail(req.body?.memberEmail);
     const memberContact = cleanText(req.body?.memberContact, 160);
     const paymentNote = cleanText(req.body?.paymentNote, 300);
-    const rawRefCode = cleanText(req.body?.referredByCode, 30).toUpperCase();
+    const rawRefCode = normalizeReferralCode(req.body?.referredByCode);
     const slipImageDataUrl = sanitizeImageDataUrl(req.body?.slipImageDataUrl);
     const payoutBankName = cleanText(req.body?.payoutBankName, 80);
     const payoutAccountName = cleanText(req.body?.payoutAccountName, 120);
@@ -2936,8 +3045,9 @@ async function startServer() {
 
     const isPaidPlan = isPaidReferralTierId(tierId);
 
-    if (!memberName || !memberContact) {
-      res.status(400).json({ error: 'กรุณากรอกชื่อ-นามสกุล และเบอร์โทรศัพท์ หรือ LINE ID ให้ครบถ้วนค่ะ' });
+    const phoneDigits = memberContact.replace(/\D/g, '');
+    if (!memberName || phoneDigits.length < 9) {
+      res.status(400).json({ error: 'กรุณากรอกชื่อ-นามสกุลจริง และเบอร์โทรศัพท์ให้ครบถ้วน (อย่างน้อย 9 หลัก) ค่ะ' });
       return;
     }
 
@@ -2953,14 +3063,12 @@ async function startServer() {
     const validEmail = memberEmail && memberEmail.includes('@') ? memberEmail : '';
     let member = findMemberByIdentity(store, {
       email: validEmail || undefined,
-      contactChannel: memberContact,
+      contactChannel: phoneDigits,
     });
 
     let validRefCode: string | null = null;
     if (rawRefCode) {
-      const referrer = store.members.find(
-        (m) => m.referralCode && m.referralCode.toUpperCase() === rawRefCode,
-      );
+      const referrer = findMemberByReferralCode(store, rawRefCode);
       if (referrer && (!member || referrer.memberId !== member.memberId)) {
         validRefCode = referrer.referralCode;
       }
@@ -3136,7 +3244,7 @@ async function startServer() {
     const customerName = cleanText(req.body?.customerName, 120);
     const customerContact = cleanText(req.body?.customerContact, 160);
     const customerEmail = normalizeEmail(req.body?.customerEmail);
-    const rawRefCode = cleanText(req.body?.referredByCode, 30).toUpperCase();
+    const rawRefCode = normalizeReferralCode(req.body?.referredByCode);
     const paymentNote = cleanText(req.body?.paymentNote, 300);
     const slipImageDataUrl = sanitizeImageDataUrl(req.body?.slipImageDataUrl);
     const rawItems = Array.isArray(req.body?.items) ? req.body.items : [];
@@ -3173,6 +3281,12 @@ async function startServer() {
         contactChannel: customerContact,
       });
 
+    const resolvedOrderReferrer = rawRefCode ? findMemberByReferralCode(store, rawRefCode) : undefined;
+    const validOrderRefCode =
+      resolvedOrderReferrer && (!matchedMember || resolvedOrderReferrer.memberId !== matchedMember.memberId)
+        ? resolvedOrderReferrer.referralCode
+        : rawRefCode || null;
+
     const retention = matchedMember ? computeVipRetentionStatus(matchedMember, store) : null;
     const isEligiblePaidMember = Boolean(retention && retention.effectiveTierId !== 'free');
 
@@ -3201,7 +3315,7 @@ async function startServer() {
       customerName,
       customerContact,
       customerEmail: customerEmail || matchedMember?.email || undefined,
-      referredByCode: matchedMember?.referredByCode || rawRefCode || null,
+      referredByCode: matchedMember?.referredByCode || validOrderRefCode,
       paymentNote,
       slipImageDataUrl,
       items,

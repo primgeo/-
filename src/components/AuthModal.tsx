@@ -18,7 +18,11 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { buildReferralShareUrl, copyTextReliably } from '../services/shareLink';
+import {
+  buildReferralShareUrl,
+  copyTextReliably,
+  normalizeReferralCodeInput,
+} from '../services/shareLink';
 import { MemberProfile } from '../types/jitdermtae';
 
 interface PendingPinPrompt {
@@ -296,7 +300,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             name: isLoginEmail ? normalizedIdentifier.split('@')[0] : normalizedIdentifier,
             email: isLoginEmail ? normalizedIdentifier.toLowerCase() : '',
             contactChannel: isLoginEmail ? '-' : normalizedIdentifier,
-            referredByCode: (lockedLinkRefCode || refInput.trim()).toUpperCase(),
+            referredByCode: normalizeReferralCodeInput(lockedLinkRefCode || refInput),
           }),
         });
         data = (await regRes.json()) as {
@@ -1057,15 +1061,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 ) : showRefField ? (
                   <div>
                     <label className="block text-xs font-medium text-[#3B1F6B]">
-                      รหัสผู้แนะนำจากเพื่อน (ไม่บังคับ · เว้นว่างได้)
+                      รหัสผู้แนะนำจากเพื่อน (ตัวเลข · ไม่บังคับ)
                     </label>
                     <input
                       type="text"
+                      inputMode="numeric"
                       value={refInput}
-                      onChange={(e) => setRefInput(e.target.value.toUpperCase())}
-                      placeholder="กรอกรหัสผู้แนะนำ เช่น JDT0001 (ถ้ามี)"
+                      onChange={(e) => setRefInput(e.target.value.trim().toUpperCase())}
+                      placeholder="กรอกรหัสตัวเลข เช่น 0001 หรือ 23, 599 (ถ้ามี)"
                       className="mt-1.5 h-10 w-full rounded-xl border border-[#DDD2F4] bg-[#FAF8FF] px-3.5 text-sm uppercase text-[#241442] focus:border-[#5B21B6] focus:bg-white focus:outline-none"
                     />
+                    <p className="mt-1 text-[11px] text-[#645382]">
+                      พิมพ์เฉพาะตัวเลขได้เลย เช่น พิมพ์ 23 ระบบจะเข้าใจตรงกันว่าเป็นรหัส 0023 ค่ะ
+                    </p>
                   </div>
                 ) : (
                   <button

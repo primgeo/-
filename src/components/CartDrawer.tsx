@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Check, Coins, Lock, Minus, PhoneCall, Plus, ShoppingBag, Trash2, Upload, X } from 'lucide-react';
 import { readFileAsDataUrl } from '../services/imageStore';
+import { normalizeReferralCodeInput } from '../services/shareLink';
 import { CartItem, MemberProfile, MembershipTier } from '../types/jitdermtae';
 import { PaymentInfoCard } from './PaymentInfoCard';
 import { DIGITAL_NO_REFUND_TEXT } from './LegalTermsModal';
@@ -120,7 +121,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           customerName: resolvedName,
           customerContact: resolvedContact,
           customerEmail: member?.email || undefined,
-          referredByCode: (lockedRefCode || manualRefCode.trim()).toUpperCase() || undefined,
+          referredByCode: normalizeReferralCodeInput(lockedRefCode || manualRefCode) || undefined,
           paymentNote: paymentNote.trim(),
           slipImageDataUrl: slipDataUrl || undefined,
           items: items.map((it) => ({
@@ -372,9 +373,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   ) : (
                     <input
                       type="text"
+                      inputMode="numeric"
                       value={manualRefCode}
-                      onChange={(e) => setManualRefCode(e.target.value.toUpperCase())}
-                      placeholder="รหัสผู้แนะนำจากเพื่อน (ถ้ามี · เว้นว่างได้)"
+                      onChange={(e) => setManualRefCode(e.target.value.trim().toUpperCase())}
+                      placeholder="รหัสผู้แนะนำเป็นตัวเลข เช่น 0001 หรือ 23 (เว้นว่างได้)"
                       className="h-9 w-full rounded-lg border border-[#DDD2F4] bg-white px-3 text-xs uppercase text-[#241442] focus:border-[#5B21B6] focus:outline-none"
                     />
                   )}

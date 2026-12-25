@@ -49,6 +49,7 @@ export type AppSubTabId =
   | 'membership'
   | 'reviews'
   | 'knowledge-guide'
+  | 'chant-library'
   | 'ebooks'
   | 'card-shop';
 
@@ -225,7 +226,7 @@ export const APP_ZONES: ZoneDefinition[] = [
     numberLabel: 'โซนที่ 4',
     title: 'คลังความรู้ & ร้านค้า',
     shortTitle: 'ความรู้ & ร้านค้า',
-    tagline: 'คู่มือหาเงินแพลตฟอร์มสมัยใหม่ 2027 ครบ 11 บท Ebook 4 เล่ม และชุดไพ่ลิขสิทธิ์',
+    tagline: 'คลังบทสวดมนต์เสริมดวง 10 หมวด (ฟรี 7 วัน) คู่มือหาเงิน 2027 ครบ 11 บท Ebook 4 เล่ม และชุดไพ่ลิขสิทธิ์',
     defaultSubTab: 'knowledge-guide',
     headerGradient: 'from-[#0F766E] via-[#0E7490] to-[#1D4ED8]',
     cardBorder: 'border-[#8AD1D4]',
@@ -235,6 +236,13 @@ export const APP_ZONES: ZoneDefinition[] = [
     activeTabBg: 'bg-gradient-to-r from-[#0F766E] to-[#1D4ED8] text-white border-[#0F766E] shadow-sm',
     icon: BookOpen,
     subItems: [
+      {
+        id: 'chant-library',
+        label: 'คลังบทสวดมนต์เสริมดวง 10 หมวด',
+        shortLabel: 'บทสวดมนต์เสริมดวง',
+        subtitle: 'สมาชิกฟรี 7 วัน · งาน เงิน รัก สุขภาพ อุทิศบุญ เจ้าที่ & ขอขมากรรม',
+        icon: Sparkles,
+      },
       {
         id: 'knowledge-guide',
         label: 'คลังความรู้ · คู่มือ 2027',
@@ -310,6 +318,8 @@ export function resolveSectionTarget(sectionId: string): {
     case 'zone-knowledge':
     case 'knowledge-guide':
       return { zone: 'knowledge', subTab: 'knowledge-guide', anchorId: 'knowledge-guide' };
+    case 'chant-library':
+      return { zone: 'knowledge', subTab: 'chant-library', anchorId: 'chant-library' };
     case 'ebooks':
       return { zone: 'knowledge', subTab: 'ebooks', anchorId: 'ebooks' };
     case 'card-shop':
@@ -535,10 +545,10 @@ export const HomeZoneSelectorHub: React.FC<HomeZoneSelectorHubProps> = ({
             </span>
             <div>
               <p className="font-display text-base font-extrabold text-[#6E2E04]">
-                สมาชิกฟรีล็อกอินด้วยเบอร์โทรศัพท์: พลังมงคลวันนี้ &amp; ปฏิทิน 100 ปี · เซียมซีวันละ 3 ครั้ง · ไพ่ 1 ใบวันละ 1 ครั้ง (ฟรี 7 วัน)
+                สมาชิกฟรีล็อกอินด้วยเบอร์โทรศัพท์: พลังมงคลวันนี้ &amp; ปฏิทิน 100 ปี · คลังบทสวดมนต์เสริมดวง 10 หมวด · เซียมซีวันละ 3 ครั้ง · ไพ่ 1 ใบวันละ 1 ครั้ง (ฟรี 7 วัน)
               </p>
               <p className="mt-0.5 text-sm font-medium text-[#7C4110]">
-                รับแต้มต้อนรับ 300 แต้มทันที และอัปเกรดตั้งแต่สมาชิกพื้นฐาน 99 บ./เดือน เพื่อปลดล็อกพลังมงคลวันนี้ &amp; ปฏิทิน 100 ปีใช้ได้ทุกวันค่ะ
+                รับแต้มต้อนรับ 300 แต้มทันที และอัปเกรดตั้งแต่สมาชิกพื้นฐาน 99 บ./เดือน เพื่อปลดล็อกคลังบทสวดมนต์ 10 หมวด และพลังมงคลวันนี้ใช้ได้ทุกวันค่ะ
               </p>
             </div>
           </div>
