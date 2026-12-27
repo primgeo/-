@@ -4,7 +4,7 @@
  */
 
 import { Component, Suspense, lazy, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Bell, Check, Copy, Crown, Link2, Lock, Share2 } from 'lucide-react';
+import { Bell, Check, Copy, Crown, Link2, Lock, MessageCircle, Share2 } from 'lucide-react';
 import type { AdminTab } from './components/AdminBackofficeModal';
 import { AmbientTwinkleStars } from './components/AmbientTwinkleStars';
 import { AppLaunchSplash } from './components/AppLaunchSplash';
@@ -34,6 +34,7 @@ import {
   TeacherInboxModal,
   TeacherOwnerInboxBox,
   TeacherPendingAlertsData,
+  TeacherStickyRedAlertBar,
 } from './components/TeacherOwnerInboxBox';
 
 const DAILY_POPUP_SEEN_STORAGE_KEY = 'jitdermtae_daily_popup_seen_v1';
@@ -1834,7 +1835,11 @@ export default function App() {
         inboxUnreadCount={inboxUnreadCount}
         isTeacherOwner={teacherPendingAlerts.isTeacher}
         teacherPendingCount={
-          teacherPendingAlerts.isTeacher ? teacherPendingAlerts.totalPendingCount : 0
+          teacherPendingAlerts.isTeacher
+            ? teacherPendingAlerts.totalPendingCount > 0
+              ? teacherPendingAlerts.totalPendingCount
+              : inboxUnreadCount
+            : 0
         }
         onOpenInbox={() => {
           setIsInboxOpen(true);
@@ -1846,6 +1851,7 @@ export default function App() {
           setIsTeacherInboxOpen(true);
           if (memberTokenRef.current) {
             void fetchTeacherPendingAlerts();
+            void fetchMemberInbox();
           }
         }}
         onOpenCart={() => setIsCartOpen(true)}
@@ -1866,53 +1872,102 @@ export default function App() {
         }}
       />
 
-      {/* Teacher-Only Executive Inbox & Pending Approvals Box (Strictly for 0858363555 — Hidden for all other members) */}
-      <TeacherOwnerInboxBox
+      {/* Sticky Full-Width Red Blinking Alert Bar for Teacher (Identical Clarity on Mobile & Desktop) */}
+      <TeacherStickyRedAlertBar
         alerts={teacherPendingAlerts}
-        onRefresh={() => {
+        unreadMessageCount={inboxUnreadCount}
+        onOpenTeacherInbox={() => {
+          setIsTeacherInboxOpen(true);
           void fetchTeacherPendingAlerts();
           void fetchMemberInbox();
         }}
         onOpenBackofficeTab={openAdminBackofficeAt}
       />
 
-      {/* Always-Visible Unread Notification Alert Strip (Regular Members Only — Teacher uses Crimson-Gold Box above) */}
-      {!teacherPendingAlerts.isTeacher && memberToken && inboxUnreadCount > 0 && inboxMessages[0] && (
-        <div className="border-b-2 border-[#059669] bg-gradient-to-r from-[#065F46] via-[#0F766E] to-[#0E7490] px-4 py-2.5 text-white shadow-xs sm:px-6">
-          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setIsInboxOpen(true);
-                void fetchMemberInbox();
-              }}
-              className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#FDE047] text-[#1F1947]">
-                <Bell className="h-4 w-4 animate-bounce" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs font-extrabold text-[#FEF08A]">
-                  แจ้งเตือนใหม่ ({inboxUnreadCount} ข้อความยังไม่อ่าน) · แตะเพื่อเปิดดู
-                </p>
-                <p className="truncate text-xs sm:text-sm font-bold text-white">
-                  {inboxMessages.find((m) => !m.isRead)?.title ?? inboxMessages[0].title}
-                </p>
+      {/* Teacher-Only Executive Inbox & Pending Approvals Box (Strictly for 0858363555 — Hidden for all other members) */}
+      <TeacherOwnerInboxBox
+        alerts={teacherPendingAlerts}
+        unreadMessageCount={inboxUnreadCount}
+        onRefresh={() => {
+          void fetchTeacherPendingAlerts();
+          void fetchMemberInbox();
+        }}
+        onOpenTeacherInbox={() => {
+          setIsTeacherInboxOpen(true);
+          void fetchTeacherPendingAlerts();
+          void fetchMemberInbox();
+        }}
+        onOpenBackofficeTab={openAdminBackofficeAt}
+      />
+
+      {/* Always-Visible Sticky Unread Notification Alert Strip (Regular Members Only — High-Visibility on Mobile & Desktop) */}
+      {!teacherPendingAlerts.isTeacher &&
+        memberToken &&
+        inboxUnreadCount > 0 &&
+        inboxMessages[0] &&
+        (() => {
+          const latestUnread = inboxMessages.find((m) => !m.isRead) ?? inboxMessages[0];
+          const latestLineUrl =
+            latestUnread.actionUrl &&
+            /^https?:\/\//i.test(latestUnread.actionUrl) &&
+            (latestUnread.actionUrl.includes('line.me') ||
+              latestUnread.actionUrl.includes('lin.ee'))
+              ? latestUnread.actionUrl
+              : null;
+          return (
+            <div className="sticky top-[88px] sm:top-[102px] z-[35] border-b-2 border-[#34D399] bg-gradient-to-r from-[#065F46] via-[#0F766E] to-[#0E7490] px-3 py-2.5 text-white shadow-md sm:px-6">
+              <div className="mx-auto flex max-w-[1280px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsInboxOpen(true);
+                    void fetchMemberInbox();
+                  }}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+                >
+                  <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDE047] text-[#1F1947] shadow-xs">
+                    <Bell className="h-4 w-4 animate-bounce" />
+                    <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444]" />
+                      <span className="relative inline-flex h-3 w-3 rounded-full bg-[#DC2626] border border-white" />
+                    </span>
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-extrabold text-[#FEF08A]">
+                      ข้อความใหม่ถึงคุณ ({inboxUnreadCount} ข้อความยังไม่อ่าน) · แตะเพื่อเปิดอ่าน
+                    </p>
+                    <p className="truncate text-xs sm:text-sm font-bold text-white">
+                      {latestUnread.title}
+                    </p>
+                  </div>
+                </button>
+                <div className="flex items-center gap-2">
+                  {latestLineUrl && (
+                    <a
+                      href={latestLineUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex min-h-[38px] flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl bg-[#06C755] hover:bg-[#05B14B] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs"
+                    >
+                      <MessageCircle className="h-4 w-4 shrink-0" />
+                      <span>ทักไลน์อาจารย์</span>
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsInboxOpen(true);
+                      void fetchMemberInbox();
+                    }}
+                    className="inline-flex min-h-[38px] flex-1 sm:flex-initial items-center justify-center shrink-0 rounded-xl bg-[#FDE047] hover:bg-[#FACC15] px-3.5 py-1.5 text-xs font-extrabold text-[#1F1947] shadow-xs cursor-pointer"
+                  >
+                    เปิดอ่านทันที
+                  </button>
+                </div>
               </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsInboxOpen(true);
-                void fetchMemberInbox();
-              }}
-              className="shrink-0 rounded-xl bg-[#FDE047] hover:bg-[#FACC15] px-3.5 py-2 text-xs font-extrabold text-[#1F1947] shadow-xs cursor-pointer"
-            >
-              เปิดอ่านทันที
-            </button>
-          </div>
-        </div>
-      )}
+            </div>
+          );
+        })()}
 
       {/* Prominent Paid Member Referral Code Showcase Bar (Basic 99 / VIP Monthly 999 / VIP Yearly 6,999) */}
       {hasPaidPerks && !isVipPaused && member?.referralCode && (

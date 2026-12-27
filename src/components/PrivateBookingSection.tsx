@@ -1125,64 +1125,113 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
             </div>
 
             {confirmedInfo ? (
-              <div className="py-6 text-center">
-                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#F1FBF4] text-[#1E6B3C]">
-                  <Check className="h-6 w-6" />
+              <div className="py-5 text-center space-y-4">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D] ring-4 ring-[#BBF7D0]">
+                  <Check className="h-7 w-7" />
                 </div>
-                <h4 className="mt-4 text-lg font-bold text-[#241442]">
-                  ล็อกคิวและส่งคำขอจองเรียบร้อยแล้วค่ะ
-                </h4>
-                <p className="mt-1 text-sm text-[#59487A]">
-                  รหัสอ้างอิงการจอง:{' '}
-                  <span className="font-semibold tabular-nums text-[#4C1D95]">
-                    {confirmedInfo.ref}
-                  </span>
-                </p>
-                <div className="mx-auto mt-3 max-w-sm rounded-xl border border-[#BCE5CB] bg-[#F2FCF5] px-4 py-3 text-xs text-[#14532D]">
-                  <p className="font-bold">
+                <div className="space-y-1">
+                  <h4 className="text-lg sm:text-xl font-extrabold text-[#1F1947]">
+                    ล็อกคิวและส่งคำขอจองเรียบร้อยแล้วค่ะ
+                  </h4>
+                  <p className="text-sm font-semibold text-[#59487A]">
+                    รหัสอ้างอิงการจอง:{' '}
+                    <span className="inline-block rounded-lg bg-[#F3EEFF] px-2.5 py-0.5 font-extrabold tabular-nums text-[#4C1D95]">
+                      {confirmedInfo.ref}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="mx-auto max-w-md rounded-2xl border-2 border-[#34D399] bg-[#ECFDF5] px-4 py-3.5 text-left text-sm text-[#064E3B] space-y-1.5 shadow-xs">
+                  <p className="font-extrabold text-[#065F46]">
                     วันนัด: {formatThaiDateReadable(confirmedInfo.preferredDate)}
                   </p>
-                  <p className="mt-0.5 font-semibold">
+                  <p className="font-bold">
                     เวลา: {confirmedInfo.preferredSlot} (ระบบล็อกเวลานี้ให้คุณแล้ว)
                   </p>
-                  <p className="mt-0.5 font-semibold text-[#0F5963]">
+                  <p className="font-semibold text-[#0F5963]">
                     ช่องทาง: สนทนาส่วนตัวผ่าน LINE Call เสียง
                   </p>
-                  <p className="mt-1 tabular-nums">
+                  <p className="tabular-nums font-bold">
                     ยอดค่าครูสุทธิ:{' '}
-                    <strong>
+                    <strong className="text-[#065F46]">
                       {confirmedInfo.usedFreeQuota
                         ? '฿0 (ใช้สิทธิ์ดูดวงส่วนตัวฟรี VIP)'
                         : `฿${confirmedInfo.finalPrice.toLocaleString('th-TH')}`}
                     </strong>
                   </p>
                   {confirmedInfo.usedFreeQuota && typeof confirmedInfo.freeTotal === 'number' && (
-                    <p className="mt-1 font-semibold text-[#166534]">
+                    <p className="text-xs font-semibold text-[#166534]">
                       บันทึกสิทธิ์ฟรีในระบบแล้ว: ใช้ไป {confirmedInfo.freeUsed}/{confirmedInfo.freeTotal} ครั้ง · คงเหลือ {confirmedInfo.freeRemaining} ครั้ง
                     </p>
                   )}
                 </div>
-                {!confirmedInfo.usedFreeQuota && confirmedInfo.finalPrice > 0 ? (
-                  <>
-                    <p className="mt-3 text-xs leading-relaxed text-[#645382]">
-                      หากยังไม่ได้แนบสลิปโอนเงิน สามารถโอนผ่านบัญชีไทยพาณิชย์/QR ด้านล่างแล้วแจ้งรหัสจอง{' '}
-                      <strong className="text-[#4C1D95]">{confirmedInfo.ref}</strong> ทาง LINE เพื่อยืนยันคิวค่ะ
-                    </p>
-                    <div className="mt-4 text-left">
-                      <PaymentInfoCard amount={confirmedInfo.finalPrice} compact />
-                    </div>
-                  </>
-                ) : (
-                  <p className="mt-3 text-xs leading-relaxed text-[#59487A]">
-                    ระบบบันทึกการใช้สิทธิ์ดูดวงส่วนตัวฟรีของคุณเรียบร้อยแล้วค่ะ เมื่ออาจารย์กด <strong>“ยืนยันคิวแล้ว”</strong> ช่องทางและลิงก์ไลน์ส่วนตัวสำหรับทักท่านอาจารย์จะแสดงขึ้นอัตโนมัติในกล่องสถานะคิวหน้าดูดวงส่วนตัวค่ะ
+
+                {/* Direct High-Visibility LINE Contact CTA Right After Booking */}
+                <div className="mx-auto max-w-md rounded-2xl border-2 border-[#06C755] bg-gradient-to-b from-[#F0FDF4] to-white p-4 text-center space-y-3 shadow-sm">
+                  <p className="text-sm font-extrabold text-[#065F46]">
+                    ขั้นตอนต่อไป · กดทักไลน์ติดต่ออาจารย์ได้เลยค่ะ
                   </p>
+                  <p className="text-xs leading-relaxed text-[#374151]">
+                    แตะปุ่มสีเขียวด้านล่างเพื่อทัก LINE <strong>@jitdermtae</strong> แจ้งรหัสจอง{' '}
+                    <strong className="text-[#4C1D95]">{confirmedInfo.ref}</strong>{' '}
+                    และเมื่ออาจารย์ยืนยันคิวแล้ว ระบบจะส่งลิงก์ไลน์ส่วนตัวอาจารย์แจ้งเตือนอีกครั้งในกล่องข้อความค่ะ
+                  </p>
+                  <a
+                    href="https://lin.ee/5DMZK1r"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#06C755] hover:bg-[#05B14B] px-4 py-3 text-sm sm:text-base font-extrabold text-white shadow-md transition-transform active:scale-[0.99]"
+                  >
+                    <MessageCircle className="h-5 w-5 shrink-0" />
+                    <span>ทักไลน์ติดต่ออาจารย์ (@jitdermtae) ทันที</span>
+                    <ExternalLink className="h-4 w-4 shrink-0" />
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const summaryText = [
+                        `แจ้งจองคิวดูดวงส่วนตัว (${confirmedInfo.ref})`,
+                        `แพ็กเกจ: ${selectedPkg.title}`,
+                        `วันนัด: ${formatThaiDateReadable(confirmedInfo.preferredDate)} เวลา ${confirmedInfo.preferredSlot}`,
+                        confirmedInfo.usedFreeQuota
+                          ? 'สิทธิ์: ใช้สิทธิ์ดูดวงส่วนตัวฟรี VIP'
+                          : `ยอดค่าครูสุทธิ: ฿${confirmedInfo.finalPrice.toLocaleString('th-TH')}`,
+                      ].join('\n');
+                      void navigator.clipboard?.writeText(summaryText);
+                      setCopiedLinkRef(confirmedInfo.ref);
+                      window.setTimeout(() => setCopiedLinkRef(null), 2200);
+                    }}
+                    className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#A7F3D0] bg-white hover:bg-[#ECFDF5] px-4 py-2 text-xs sm:text-sm font-bold text-[#065F46] cursor-pointer"
+                  >
+                    {copiedLinkRef === confirmedInfo.ref ? (
+                      <>
+                        <Check className="h-4 w-4 text-[#059669]" />
+                        <span>คัดลอกรหัสจองเรียบร้อยแล้ว วางส่งใน LINE ได้เลยค่ะ</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4" />
+                        <span>คัดลอกรหัสจอง &amp; รายละเอียดนัด เพื่อส่งใน LINE</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {!confirmedInfo.usedFreeQuota && confirmedInfo.finalPrice > 0 && (
+                  <div className="mx-auto max-w-md text-left space-y-2">
+                    <p className="text-center text-xs leading-relaxed text-[#645382]">
+                      หากยังไม่ได้แนบสลิปโอนเงิน สามารถโอนผ่านบัญชีไทยพาณิชย์/QR ด้านล่างแล้วส่งสลิปทาง LINE ด้านบนได้เลยค่ะ
+                    </p>
+                    <PaymentInfoCard amount={confirmedInfo.finalPrice} compact />
+                  </div>
                 )}
+
                 <button
                   type="button"
                   onClick={closeModal}
-                  className="mt-6 inline-flex h-10 items-center justify-center rounded-xl bg-[#4C1D95] px-6 text-sm font-semibold text-white hover:bg-[#3B1578]"
+                  className="mt-2 inline-flex min-h-[46px] w-full max-w-md items-center justify-center rounded-xl bg-[#4C1D95] px-6 text-sm font-bold text-white hover:bg-[#3B1578] cursor-pointer"
                 >
-                  กลับสู่หน้าหลัก
+                  รับทราบ · ปิดหน้าต่างนี้
                 </button>
               </div>
             ) : (

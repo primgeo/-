@@ -225,10 +225,10 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Prismatic Top Accent Strip matching reference palette */}
       <div className="prism-accent-bar h-[3px] w-full" aria-hidden="true" />
 
-      {/* Top Row: Brand Identity + Points + Cart + Auth */}
-      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3 px-3 py-2 sm:px-6">
+      {/* Top Row: Brand Identity + Points + Cart + Inbox/Teacher Alert + Auth */}
+      <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-2 px-2.5 py-2 sm:gap-3 sm:px-6">
         {/* Left: Circular Logo + Brand Title */}
-        <div className="flex min-w-0 items-center gap-2.5 text-left">
+        <div className="flex min-w-0 items-center gap-2 text-left sm:gap-2.5">
           <button
             type="button"
             onClick={() => onNavigate('home')}
@@ -249,13 +249,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigate('home')}
-                className="font-display text-base font-bold tracking-tight text-[#1F1947] sm:text-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4]"
+                className="font-display text-sm font-bold tracking-tight text-[#1F1947] sm:text-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#5846B4]"
               >
                 {siteConfig.brandThai}
               </button>
               <span
                 onClick={handleSecretBrandTap}
-                className="select-none font-serif-en text-xs font-semibold tracking-wider text-[#5846B4] sm:text-sm"
+                className="hidden select-none font-serif-en text-xs font-semibold tracking-wider text-[#5846B4] sm:inline sm:text-sm"
               >
                 {siteConfig.brandEn}
               </span>
@@ -266,8 +266,8 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Right: Quick Install + Paid Referral Code Chip + Points + Cart + Auth */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* Right: Quick Install + Paid Referral Code Chip (md+) + Points + Cart + Inbox + Auth */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <PWAInstallButton />
 
           {paidReferralCode && (
@@ -279,10 +279,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                 window.setTimeout(() => setCopiedNavCode(false), 2000);
               }}
               title="แตะเพื่อคัดลอกรหัสแนะนำส่วนตัวของคุณ (รับค่าแนะนำ 10%)"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border-2 border-[#E4BA47] bg-gradient-to-r from-[#26145A] to-[#4A1D96] px-2.5 text-xs font-extrabold tracking-wider text-[#FFE89E] shadow-xs transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0 sm:px-3"
+              className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-xl border-2 border-[#E4BA47] bg-gradient-to-r from-[#26145A] to-[#4A1D96] px-2.5 text-xs font-extrabold tracking-wider text-[#FFE89E] shadow-xs transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0 sm:px-3"
             >
               <Crown className="h-3.5 w-3.5 shrink-0 text-[#FFE89E]" />
-              <span className="hidden md:inline text-[11px] font-semibold text-[#EADFFF]">รหัสคุณ:</span>
+              <span className="hidden lg:inline text-[11px] font-semibold text-[#EADFFF]">รหัสคุณ:</span>
               <span className="font-display tabular-nums">{paidReferralCode}</span>
               {copiedNavCode ? (
                 <Check className="h-3.5 w-3.5 text-[#7CF0B0]" />
@@ -296,7 +296,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenPointsHistory}
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#CBE7EC] bg-[#EEF9FA] px-2.5 text-xs font-semibold text-[#185B68] transition-colors hover:border-[#2E98A6] hover:bg-[#DFF3F6] whitespace-nowrap shrink-0 sm:px-3 sm:text-sm"
+              className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#CBE7EC] bg-[#EEF9FA] px-2 text-xs font-semibold text-[#185B68] transition-colors hover:border-[#2E98A6] hover:bg-[#DFF3F6] whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3 sm:text-sm"
               title="ดูแต้มสะสม กติกา และประวัติการใช้งาน"
             >
               <Coins className="h-3.5 w-3.5 text-[#248999] sm:h-4 sm:w-4" />
@@ -310,7 +310,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={onOpenCart}
               aria-label="เปิดตะกร้าสินค้า"
-              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#D8D3F0] bg-[#F7F5FD] px-2.5 text-xs font-semibold text-[#2A225A] transition-colors hover:border-[#5846B4] hover:bg-[#EFEBFD] whitespace-nowrap shrink-0 sm:px-3 sm:text-sm"
+              className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#D8D3F0] bg-[#F7F5FD] px-2 text-xs font-semibold text-[#2A225A] transition-colors hover:border-[#5846B4] hover:bg-[#EFEBFD] whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3 sm:text-sm"
             >
               <ShoppingBag className="h-3.5 w-3.5 text-[#5846B4] sm:h-4 sm:w-4" />
               <span className="hidden sm:inline">ตะกร้า</span>
@@ -336,7 +336,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               }
               className={`inline-flex h-9 items-center gap-1.5 rounded-xl border-2 px-2.5 text-xs font-extrabold shadow-sm transition-transform hover:scale-[1.03] whitespace-nowrap shrink-0 sm:px-3 cursor-pointer ${
                 teacherPendingCount > 0
-                  ? 'border-[#FDE047] bg-gradient-to-r from-[#991B1B] via-[#DC2626] to-[#B45309] text-white hover:from-[#7F1D1D] hover:to-[#92400E]'
+                  ? 'animate-teacher-red-blink border-[#FDE047] bg-[#DC2626] text-white'
                   : 'border-[#F5C542] bg-[#3B1F6B] text-[#FEF08A] hover:bg-[#4C1D95]'
               }`}
             >
@@ -344,14 +344,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <>
                   <Bell className="h-3.5 w-3.5 text-[#FEF08A] animate-bounce shrink-0" />
                   <span>กล่องอาจารย์</span>
-                  <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#FEF08A] px-1 text-[11px] font-extrabold text-[#991B1B] tabular-nums animate-pulse">
+                  <span className="inline-flex min-w-[20px] h-[20px] items-center justify-center rounded-full bg-[#FEF08A] px-1 text-[11px] font-extrabold text-[#991B1B] tabular-nums">
                     {teacherPendingCount > 99 ? '99+' : teacherPendingCount}
                   </span>
                 </>
               ) : (
                 <>
                   <Check className="h-3.5 w-3.5 text-[#6EE7B7] shrink-0" />
-                  <span className="hidden sm:inline">กล่องอาจารย์</span>
+                  <span>กล่องอาจารย์</span>
                 </>
               )}
             </button>
@@ -363,7 +363,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={onOpenInbox}
               aria-label={`เปิดกล่องข้อความและแจ้งเตือน${inboxUnreadCount > 0 ? ` (${inboxUnreadCount} ข้อความใหม่)` : ''}`}
               title="กล่องข้อความ & แจ้งเตือน (คิวดูดวง · คำสั่งซื้อ · ข้อความจากอาจารย์)"
-              className={`relative inline-flex h-9 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold transition-all whitespace-nowrap shrink-0 sm:px-3 sm:text-sm cursor-pointer ${
+              className={`relative inline-flex h-9 items-center gap-1 rounded-xl border-2 px-2 text-xs font-extrabold transition-all whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3 sm:text-sm cursor-pointer ${
                 inboxUnreadCount > 0
                   ? 'border-[#059669] bg-[#ECFDF5] text-[#065F46] shadow-xs hover:bg-[#D1FAE5]'
                   : 'border-[#D8D3F0] bg-[#F7F5FD] text-[#2A225A] hover:border-[#5846B4] hover:bg-[#EFEBFD]'
@@ -371,12 +371,12 @@ export const Navbar: React.FC<NavbarProps> = ({
             >
               <Bell
                 className={`h-4 w-4 shrink-0 ${
-                  inboxUnreadCount > 0 ? 'text-[#059669] animate-pulse' : 'text-[#5846B4]'
+                  inboxUnreadCount > 0 ? 'text-[#059669] animate-bounce' : 'text-[#5846B4]'
                 }`}
               />
-              <span className="hidden md:inline">ข้อความ</span>
+              <span className={inboxUnreadCount > 0 ? 'inline' : 'hidden md:inline'}>ข้อความ</span>
               {inboxUnreadCount > 0 && (
-                <span className="inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-extrabold text-white tabular-nums">
+                <span className="inline-flex min-w-[19px] h-[19px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-extrabold text-white tabular-nums animate-pulse">
                   {inboxUnreadCount > 9 ? '9+' : inboxUnreadCount}
                 </span>
               )}
@@ -387,10 +387,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="prism-gradient-btn inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-white shadow-xs transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0 sm:px-4 sm:text-sm"
+              className="prism-gradient-btn inline-flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-white shadow-xs transition-transform hover:scale-[1.02] whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-4 sm:text-sm"
             >
-              <User className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              <span className="max-w-[90px] truncate sm:max-w-[140px]">
+              <User className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
+              <span className="max-w-[64px] truncate sm:max-w-[140px]">
                 {userName ? userName : 'เข้าสู่ระบบ'}
               </span>
             </button>

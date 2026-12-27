@@ -675,10 +675,28 @@
   animation: breathBeamIdlePulse 2.8s ease-in-out infinite;
 }
 
+/* High-visibility Red Blinking Alert Bar for Teacher Incoming Member Messages */
+@keyframes teacherRedAlertBlink {
+  0%,
+  100% {
+    background-color: #b91c1c;
+    box-shadow: 0 4px 18px rgba(220, 38, 38, 0.45);
+  }
+  50% {
+    background-color: #ef4444;
+    box-shadow: 0 4px 26px rgba(239, 68, 68, 0.78);
+  }
+}
+
+.animate-teacher-red-blink {
+  animation: teacherRedAlertBlink 1.05s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
+  .animate-teacher-red-blink,
   .animate-shuffle-lr,
   .animate-shuffle-rl,
   .animate-shuffle-lr-delayed,

@@ -115,7 +115,9 @@ export const MemberInboxPopupBanner: React.FC<MemberInboxPopupBannerProps> = ({
   const meta = CATEGORY_META[message.category] ?? CATEGORY_META.general;
   const Icon = meta.icon;
   const safeExternalUrl = isSafeHttpUrl(message.actionUrl) ? message.actionUrl : null;
-  const isLineLink = Boolean(safeExternalUrl && safeExternalUrl.includes('line.me'));
+  const isLineLink = Boolean(
+    safeExternalUrl && (safeExternalUrl.includes('line.me') || safeExternalUrl.includes('lin.ee')),
+  );
 
   const handleCopy = async () => {
     if (!message.copyText) return;
@@ -130,105 +132,139 @@ export const MemberInboxPopupBanner: React.FC<MemberInboxPopupBannerProps> = ({
 
   return (
     <div
-      role="status"
-      aria-live="polite"
-      className="fixed bottom-4 left-3 right-3 z-50 mx-auto max-w-lg sm:bottom-6 sm:left-auto sm:right-6"
+      role="dialog"
+      aria-modal="true"
+      aria-live="assertive"
+      aria-label={`แจ้งเตือนใหม่: ${message.title}`}
+      className="fixed inset-0 z-[65] flex items-center justify-center bg-[#120926]/70 p-3.5 sm:p-6 backdrop-blur-xs"
     >
-      <div className="overflow-hidden rounded-3xl border-2 border-[#059669] bg-white shadow-2xl">
-        {/* Vivid Top Strip */}
-        <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#065F46] via-[#0F766E] to-[#4C1D95] px-4 py-3 text-white">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#FDE047] text-[#1F1947]">
-              <Bell className="h-4 w-4 animate-bounce" />
+      <div className="w-full max-w-lg overflow-hidden rounded-3xl border-2 border-[#059669] bg-white shadow-2xl animate-welcome-expand">
+        {/* High-Contrast Emerald-Indigo Header */}
+        <div className="flex items-center justify-between gap-2.5 bg-gradient-to-r from-[#065F46] via-[#0F766E] to-[#4C1D95] px-4 py-3.5 sm:px-5 text-white">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FDE047] text-[#1F1947] shadow-xs">
+              <Bell className="h-5 w-5 animate-bounce" />
+              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444]" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#DC2626] border border-white" />
+              </span>
             </span>
-            <p className="truncate text-xs sm:text-sm font-extrabold">
-              แจ้งเตือนใหม่ · {meta.label}
-            </p>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold text-[#FEF08A]">
+                ข้อความแจ้งเตือนสำคัญถึงคุณ
+              </p>
+              <p className="truncate text-sm sm:text-base font-extrabold text-white">
+                {meta.label}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => onDismiss(message.id)}
-            aria-label="ปิดแถบแจ้งเตือน"
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 text-white cursor-pointer"
+            aria-label="ปิดหน้าต่างแจ้งเตือน"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/18 hover:bg-white/28 text-white cursor-pointer"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Message Content */}
-        <div className="p-4 sm:p-5 space-y-3">
+        {/* Crystal-Clear Readable Message Content */}
+        <div className="max-h-[75vh] overflow-y-auto p-4 sm:p-6 space-y-4">
           <div className="flex items-start gap-3">
             <div
-              className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${meta.accentBg} ${meta.accentText}`}
+              className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${meta.accentBg} ${meta.accentText}`}
             >
               <Icon className="h-5 w-5" />
             </div>
             <div className="min-w-0 flex-1 space-y-1">
-              <h4 className="text-sm sm:text-base font-extrabold text-[#1F1947] leading-snug">
+              <p className="text-xs font-semibold text-[#645382]">
+                จาก: {message.senderName}
+              </p>
+              <h4 className="text-base sm:text-lg font-extrabold text-[#1F1947] leading-snug">
                 {message.title}
               </h4>
-              <p className="whitespace-pre-line text-xs sm:text-sm text-[#3F3560] leading-relaxed max-h-40 overflow-y-auto">
-                {message.body}
-              </p>
             </div>
           </div>
 
-          {/* Primary Actions */}
-          <div className="flex flex-wrap items-center gap-2 pt-1">
+          <div className="rounded-2xl border-2 border-[#D1FAE5] bg-[#F4FDF8] p-4 text-sm sm:text-base text-[#1F1947] whitespace-pre-line leading-relaxed">
+            {message.body}
+          </div>
+
+          {/* High-Contrast Full-Width Mobile-First Actions */}
+          <div className="flex flex-col gap-2.5 pt-1">
             {safeExternalUrl && (
               <a
                 href={safeExternalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => onMarkRead(message.id)}
-                className={`flex-1 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-4 py-2 text-xs sm:text-sm font-extrabold text-white shadow-sm transition-transform hover:scale-[1.01] ${
+                className={`flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm sm:text-base font-extrabold text-white shadow-md transition-transform active:scale-[0.99] ${
                   isLineLink
                     ? 'bg-[#06C755] hover:bg-[#05B14B]'
                     : 'bg-[#4C1D95] hover:bg-[#3B1578]'
                 }`}
               >
-                <MessageCircle className="h-4 w-4 shrink-0" />
-                <span>{message.actionLabel || 'เปิดลิงก์ติดต่ออาจารย์'}</span>
-                <ExternalLink className="h-3.5 w-3.5 shrink-0" />
+                <MessageCircle className="h-5 w-5 shrink-0" />
+                <span>{message.actionLabel || 'ทักไลน์ติดต่ออาจารย์ทันที'}</span>
+                <ExternalLink className="h-4 w-4 shrink-0" />
               </a>
             )}
 
-            {message.copyText && (
-              <button
-                type="button"
-                onClick={() => void handleCopy()}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#D8D3F0] bg-[#F7F5FD] hover:bg-[#ECE7FA] px-3.5 text-xs font-bold text-[#3B2A5A] cursor-pointer"
-              >
-                {copied ? <Check className="h-4 w-4 text-[#059669]" /> : <Copy className="h-4 w-4" />}
-                <span>{copied ? 'คัดลอกแล้ว' : 'คัดลอก'}</span>
-              </button>
-            )}
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {message.copyText && (
+                <button
+                  type="button"
+                  onClick={() => void handleCopy()}
+                  className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#D8D3F0] bg-[#F7F5FD] hover:bg-[#ECE7FA] px-4 text-xs sm:text-sm font-bold text-[#3B2A5A] cursor-pointer"
+                >
+                  {copied ? (
+                    <Check className="h-4 w-4 text-[#059669]" />
+                  ) : (
+                    <Copy className="h-4 w-4" />
+                  )}
+                  <span>{copied ? 'คัดลอกข้อความแล้วค่ะ' : 'คัดลอกรายละเอียดจอง'}</span>
+                </button>
+              )}
 
-            {!safeExternalUrl && message.navTarget && onNavigate && (
+              {!safeExternalUrl && message.navTarget && onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onMarkRead(message.id);
+                    onDismiss(message.id);
+                    onNavigate(message.navTarget!);
+                  }}
+                  className="inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl bg-[#4C1D95] hover:bg-[#3B1578] px-4 text-xs sm:text-sm font-bold text-white cursor-pointer"
+                >
+                  <span>{message.navLabel || 'เปิดดูรายละเอียด'}</span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
                   onMarkRead(message.id);
                   onDismiss(message.id);
-                  onNavigate(message.navTarget!);
+                  onOpenInbox();
                 }}
-                className="flex-1 inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#4C1D95] hover:bg-[#3B1578] px-4 text-xs sm:text-sm font-bold text-white cursor-pointer"
+                className={`inline-flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#DDD6F3] bg-white hover:bg-[#F5F2FD] px-4 text-xs sm:text-sm font-bold text-[#4C1D95] cursor-pointer ${
+                  !message.copyText && (safeExternalUrl || !message.navTarget) ? 'sm:col-span-2' : ''
+                }`}
               >
-                <span>{message.navLabel || 'เปิดดูรายละเอียด'}</span>
+                <MailOpen className="h-4 w-4" />
+                <span>เปิดกล่องข้อความทั้งหมด</span>
               </button>
-            )}
+            </div>
 
             <button
               type="button"
               onClick={() => {
                 onMarkRead(message.id);
                 onDismiss(message.id);
-                onOpenInbox();
               }}
-              className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#DDD6F3] bg-white hover:bg-[#F5F2FD] px-3.5 text-xs font-bold text-[#4C1D95] cursor-pointer"
+              className="w-full py-2 text-center text-xs sm:text-sm font-semibold text-[#645382] hover:text-[#1F1947] cursor-pointer"
             >
-              <MailOpen className="h-4 w-4" />
-              <span>กล่องข้อความทั้งหมด</span>
+              รับทราบแล้ว · ปิดหน้าต่างนี้
             </button>
           </div>
         </div>
@@ -439,7 +475,10 @@ export const MemberInboxModal: React.FC<MemberInboxModalProps> = ({
                   const meta = CATEGORY_META[msg.category] ?? CATEGORY_META.general;
                   const Icon = meta.icon;
                   const safeExternalUrl = isSafeHttpUrl(msg.actionUrl) ? msg.actionUrl : null;
-                  const isLineLink = Boolean(safeExternalUrl && safeExternalUrl.includes('line.me'));
+                  const isLineLink = Boolean(
+                    safeExternalUrl &&
+                      (safeExternalUrl.includes('line.me') || safeExternalUrl.includes('lin.ee')),
+                  );
 
                   return (
                     <article

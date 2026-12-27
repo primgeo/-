@@ -124,9 +124,111 @@ export const EMPTY_TEACHER_PENDING_ALERTS: TeacherPendingAlertsData = {
   pinAlertMembers: [],
 };
 
+export interface TeacherStickyRedAlertBarProps {
+  alerts: TeacherPendingAlertsData;
+  unreadMessageCount?: number;
+  onOpenTeacherInbox: () => void;
+  onOpenBackofficeTab: (
+    tab: TeacherBackofficeTargetTab,
+    scheduleSubView?: 'schedule' | 'bookings',
+  ) => void;
+}
+
+export const TeacherStickyRedAlertBar: React.FC<TeacherStickyRedAlertBarProps> = ({
+  alerts,
+  unreadMessageCount = 0,
+  onOpenTeacherInbox,
+  onOpenBackofficeTab,
+}) => {
+  const totalIncoming = alerts.totalPendingCount > 0 ? alerts.totalPendingCount : unreadMessageCount;
+  if (!alerts.isTeacher || totalIncoming <= 0) return null;
+
+  const firstBooking = alerts.pendingBookings[0];
+  const firstOrder = alerts.pendingOrders[0];
+  const firstMembership = alerts.pendingMemberships[0];
+
+  const primaryTarget: { tab: TeacherBackofficeTargetTab; subView?: 'bookings' } =
+    alerts.pendingBookingsCount > 0
+      ? { tab: 'schedule', subView: 'bookings' }
+      : alerts.pendingOrdersCount > 0
+        ? { tab: 'orders' }
+        : alerts.pendingMembershipsCount > 0
+          ? { tab: 'overview' }
+          : alerts.pendingReviewsCount > 0
+            ? { tab: 'reviews' }
+            : alerts.pinAlertCount > 0
+              ? { tab: 'members' }
+              : { tab: 'schedule', subView: 'bookings' };
+
+  const latestText = firstBooking
+    ? `คิวดูดวงใหม่: คุณ${firstBooking.customerName} (${firstBooking.preferredDateLabel} ${firstBooking.preferredSlot})`
+    : firstOrder
+      ? `สั่งซื้อใหม่: คุณ${firstOrder.customerName} · ฿${firstOrder.finalTotal.toLocaleString('th-TH')}`
+      : firstMembership
+        ? `แจ้งโอนสมัครสมาชิก: คุณ${firstMembership.memberName} (${firstMembership.tierName})`
+        : alerts.pendingReviewsCount > 0
+          ? `มีรีวิวใหม่รอตรวจ ${alerts.pendingReviewsCount} รายการ`
+          : alerts.pinAlertCount > 0
+            ? `มีสมาชิกขอปลดล็อก/รีเซ็ต PIN ${alerts.pinAlertCount} รายการ`
+            : `มีข้อความแจ้งเตือนจากสมาชิกเข้าใหม่ ${unreadMessageCount} ข้อความ`;
+
+  return (
+    <div
+      role="alert"
+      aria-live="assertive"
+      className="sticky top-[88px] sm:top-[102px] z-[35] animate-teacher-red-blink border-y-2 border-[#FDE047] bg-[#DC2626] px-3 py-2.5 text-white shadow-lg sm:px-6"
+    >
+      <div className="mx-auto flex max-w-[1280px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <button
+          type="button"
+          onClick={onOpenTeacherInbox}
+          className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+        >
+          <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FEF08A] text-[#991B1B] shadow-xs">
+            <BellRing className="h-5 w-5 animate-bounce" />
+            <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-90" />
+              <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-[#FEF08A] border-2 border-[#991B1B]" />
+            </span>
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-xs sm:text-sm font-extrabold text-[#FEF08A] leading-tight">
+              แจ้งเตือนด่วนอาจารย์ · มีข้อความ/รายการจากสมาชิกเข้าใหม่ {totalIncoming} รายการ!
+            </p>
+            <p className="truncate text-xs sm:text-sm font-bold text-white mt-0.5">
+              {latestText}
+            </p>
+          </div>
+        </button>
+
+        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:items-center">
+          <button
+            type="button"
+            onClick={onOpenTeacherInbox}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl border-2 border-[#FEF08A] bg-white px-3 py-1.5 text-xs font-extrabold text-[#991B1B] hover:bg-[#FEF2F2] shadow-xs cursor-pointer"
+          >
+            <BellRing className="h-3.5 w-3.5 shrink-0" />
+            <span>เปิดกล่องข้อความ ({totalIncoming})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenBackofficeTab(primaryTarget.tab, primaryTarget.subView)}
+            className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-xl bg-[#FEF08A] hover:bg-[#FDE047] px-3 py-1.5 text-xs font-extrabold text-[#7F1D1D] shadow-xs cursor-pointer"
+          >
+            <span>เข้าหลังบ้านอนุมัติ</span>
+            <ArrowRight className="h-3.5 w-3.5 shrink-0" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 interface TeacherOwnerInboxBoxProps {
   alerts: TeacherPendingAlertsData;
+  unreadMessageCount?: number;
   onRefresh: () => void;
+  onOpenTeacherInbox?: () => void;
   onOpenBackofficeTab: (
     tab: TeacherBackofficeTargetTab,
     scheduleSubView?: 'schedule' | 'bookings',
@@ -135,7 +237,9 @@ interface TeacherOwnerInboxBoxProps {
 
 export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
   alerts,
+  unreadMessageCount = 0,
   onRefresh,
+  onOpenTeacherInbox,
   onOpenBackofficeTab,
 }) => {
   const [userCollapsed, setUserCollapsed] = useState(false);
@@ -144,7 +248,9 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
 
   if (!alerts.isTeacher) return null;
 
-  const hasPending = alerts.totalPendingCount > 0;
+  const hasPending = alerts.totalPendingCount > 0 || unreadMessageCount > 0;
+  const totalAlertDisplayCount =
+    alerts.totalPendingCount > 0 ? alerts.totalPendingCount : unreadMessageCount;
   // Auto-open whenever there are pending tasks unless teacher explicitly collapsed
   const isExpanded = hasPending ? !userCollapsed : !userCollapsed;
 
@@ -226,11 +332,11 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
               : 'border-[#F5C542]/60 bg-white/95'
           }`}
         >
-          {/* Executive Header Row — Visually Distinct from Member Green Inbox */}
+          {/* Executive Header Row — Visually Distinct Red Blinking Header matching Desktop & Mobile */}
           <div
-            className={`flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 sm:px-5 ${
+            className={`flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-5 ${
               hasPending
-                ? 'bg-gradient-to-r from-[#991B1B] via-[#B91C1C] to-[#B45309] text-white'
+                ? 'animate-teacher-red-blink bg-[#DC2626] text-white'
                 : 'bg-gradient-to-r from-[#31165C] via-[#4C1D95] to-[#1E3A5F] text-white'
             }`}
           >
@@ -246,23 +352,23 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
                   <>
                     <BellRing className="h-5 w-5 animate-bounce" />
                     <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5">
-                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444] opacity-85" />
-                      <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-[#DC2626] border border-white" />
+                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-90" />
+                      <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-[#FEF08A] border-2 border-[#991B1B]" />
                     </span>
                   </>
                 ) : (
                   <CheckCircle2 className="h-5 w-5" />
                 )}
               </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-md bg-black/25 px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#FEF08A]">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-black/30 px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#FEF08A]">
                     <ShieldCheck className="h-3 w-3" />
                     เฉพาะอาจารย์ (0858363555)
                   </span>
                   {hasPending ? (
-                    <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF08A] px-2 py-0.5 text-[11px] font-extrabold text-[#991B1B] animate-pulse">
-                      ● รออาจารย์อนุมัติ {alerts.totalPendingCount} รายการ
+                    <span className="inline-flex items-center gap-1 rounded-md bg-[#FEF08A] px-2 py-0.5 text-[11px] font-extrabold text-[#991B1B]">
+                      ● มีข้อความ/รายการเข้าใหม่ {totalAlertDisplayCount} รายการ
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-md bg-[#10B981]/25 px-2 py-0.5 text-[11px] font-bold text-[#A7F3D0]">
@@ -270,7 +376,7 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
                     </span>
                   )}
                 </div>
-                <h2 className="mt-0.5 font-display text-sm font-extrabold sm:text-base">
+                <h2 className="mt-0.5 font-display text-sm font-extrabold sm:text-base leading-snug">
                   {hasPending
                     ? 'กล่องข้อความสมาชิกที่ติดต่อเข้ามา / รออาจารย์กดอนุมัติ'
                     : 'กล่องงานอาจารย์ — รายการจากสมาชิกทั้งหมดอนุมัติครบแล้วค่ะ'}
@@ -278,29 +384,40 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleRefresh}
-                className="inline-flex h-9 items-center gap-1 rounded-xl border border-white/25 bg-white/12 px-2.5 text-xs font-bold text-white hover:bg-white/22 cursor-pointer"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-white/30 bg-white/15 px-3 text-xs font-bold text-white hover:bg-white/25 cursor-pointer"
                 title="เช็กรายการใหม่ล่าสุด"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
-                <span className="hidden sm:inline">เช็กใหม่</span>
+                <span>เช็กใหม่</span>
               </button>
+
+              {onOpenTeacherInbox && (
+                <button
+                  type="button"
+                  onClick={onOpenTeacherInbox}
+                  className="inline-flex min-h-[40px] flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl border border-[#FEF08A] bg-white px-3.5 text-xs font-extrabold text-[#991B1B] hover:bg-[#FEF2F2] shadow-xs cursor-pointer"
+                >
+                  <BellRing className="h-3.5 w-3.5" />
+                  <span>เปิดกล่องข้อความเต็มจอ</span>
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={() =>
                   onOpenBackofficeTab(primaryPendingTarget.tab, primaryPendingTarget.subView)
                 }
-                className={`inline-flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold shadow-xs cursor-pointer ${
+                className={`inline-flex min-h-[40px] flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl px-3.5 text-xs font-extrabold shadow-xs cursor-pointer ${
                   hasPending
                     ? 'bg-[#FEF08A] text-[#7F1D1D] hover:bg-[#FDE047]'
                     : 'bg-white text-[#3B1F6B] hover:bg-[#F5F0FF]'
                 }`}
               >
-                <span>{hasPending ? 'เข้าหลังบ้านกดอนุมัติทันที' : 'เปิดหลังบ้านอาจารย์'}</span>
+                <span>{hasPending ? 'เข้าหลังบ้านอนุมัติทันที' : 'เปิดหลังบ้านอาจารย์'}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
 
@@ -308,7 +425,7 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
                 type="button"
                 onClick={() => setUserCollapsed((prev) => !prev)}
                 aria-label={isExpanded ? 'ย่อกล่องงานอาจารย์' : 'ขยายกล่องงานอาจารย์'}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-white/25 bg-white/12 text-white hover:bg-white/22 cursor-pointer"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/30 bg-white/15 text-white hover:bg-white/25 cursor-pointer"
               >
                 {isExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
               </button>
@@ -458,7 +575,7 @@ export const TeacherOwnerInboxBox: React.FC<TeacherOwnerInboxBoxProps> = ({
                         <button
                           type="button"
                           onClick={() => onOpenBackofficeTab('schedule', 'bookings')}
-                          className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] px-4 text-xs font-extrabold text-white shadow-sm cursor-pointer"
+                          className="inline-flex min-h-[44px] w-full sm:w-auto shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#059669] hover:bg-[#047857] px-4 text-xs sm:text-sm font-extrabold text-white shadow-sm cursor-pointer"
                         >
                           <CheckCircle2 className="h-4 w-4" />
                           <span>เปิดตรวจสลิป &amp; ยืนยันคิว</span>
@@ -685,18 +802,18 @@ export const TeacherFloatingAlertPopup: React.FC<TeacherFloatingAlertPopupProps>
   return (
     <div
       role="status"
-      aria-live="polite"
-      className="fixed bottom-4 left-3 right-3 z-50 mx-auto max-w-lg sm:bottom-6 sm:left-auto sm:right-6"
+      aria-live="assertive"
+      className="fixed bottom-3 left-3 right-3 z-[60] mx-auto max-w-lg sm:bottom-6 sm:left-auto sm:right-6"
     >
-      <div className="overflow-hidden rounded-3xl border-2 border-[#F5C542] bg-white shadow-2xl">
-        {/* Distinct Royal Crimson-Gold Strip (Completely different from member's teal/green box) */}
-        <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-[#7F1D1D] via-[#B91C1C] to-[#B45309] px-4 py-3 text-white">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FEF08A] text-[#991B1B]">
+      <div className="overflow-hidden rounded-3xl border-2 border-[#FDE047] bg-white shadow-2xl">
+        {/* Distinct Flashing Crimson-Gold Strip (Identical High-Visibility on Mobile & Desktop) */}
+        <div className="animate-teacher-red-blink flex items-center justify-between gap-2 bg-[#DC2626] px-4 py-3 text-white">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FEF08A] text-[#991B1B]">
               <BellRing className="h-4 w-4 animate-bounce" />
               <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444]" />
-                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#DC2626] border border-white" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#FEF08A] border border-[#991B1B]" />
               </span>
             </span>
             <div className="min-w-0">

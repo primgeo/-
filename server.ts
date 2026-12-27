@@ -3617,6 +3617,17 @@ async function startServer() {
 
     store.bookings.unshift(record);
     if (!Array.isArray(store.memberMessages)) store.memberMessages = [];
+    const thaiBookingDateLabel = formatThaiBookingDateServer(record.preferredDate);
+    const postBookingCopySummary = [
+      `แจ้งจองคิวดูดวงส่วนตัว (${record.bookingRef})`,
+      `ชื่อ: คุณ${record.customerName} (${record.customerContact})`,
+      `แพ็กเกจ: ${record.packageTitle}`,
+      `วันนัด: ${thaiBookingDateLabel} เวลา ${record.preferredSlot}`,
+      record.usedFreeQuota
+        ? 'สิทธิ์: ใช้สิทธิ์ดูดวงส่วนตัวฟรี VIP'
+        : `ยอดค่าครูสุทธิ: ฿${record.finalPrice.toLocaleString('th-TH')}`,
+    ].join('\n');
+
     store.memberMessages.unshift({
       id: `MSG-${crypto.randomInt(100000, 999999)}`,
       targetMemberId: record.memberId,
@@ -3625,9 +3636,13 @@ async function startServer() {
       targetMemberName: record.customerName,
       category: 'booking',
       title: `ได้รับคำขอจองคิวดูดวงแล้ว (${record.bookingRef})`,
-      body: `แพ็กเกจ: ${record.packageTitle}\nวันนัด: ${record.preferredDate} · เวลา ${record.preferredSlot}\nสถานะ: รออาจารย์ตรวจสอบและยืนยันคิว เมื่ออาจารย์กดยืนยันแล้ว ระบบจะส่งลิงก์ไลน์ส่วนตัวอาจารย์เด้งแจ้งเตือนที่นี่ทันทีค่ะ`,
+      body: `แพ็กเกจ: ${record.packageTitle}\nวันนัด: ${thaiBookingDateLabel} · เวลา ${record.preferredSlot}\nสถานะ: รออาจารย์ตรวจสอบและยืนยันคิว\n\nสามารถกดปุ่มสีเขียวด้านล่างเพื่อทักไลน์ติดต่ออาจารย์ (@jitdermtae) แจ้งรหัสจอง ${record.bookingRef} ได้ทันทีเลยค่ะ และเมื่ออาจารย์กดยืนยันคิวแล้ว ระบบจะส่งลิงก์ไลน์ส่วนตัวอาจารย์เด้งแจ้งเตือนที่นี่อีกครั้งนะคะ`,
       refCode: record.bookingRef,
-      senderName: 'ระบบแจ้งเตือน จิตเดิมแท้',
+      senderName: 'อาจารย์วนีย์ณัท เจริญพันธ์ · จิตเดิมแท้',
+      highlight: true,
+      actionUrl: 'https://lin.ee/5DMZK1r',
+      actionLabel: 'ทักไลน์ติดต่ออาจารย์ (@jitdermtae) ทันที',
+      copyText: postBookingCopySummary,
       navTarget: 'private-reading',
       navLabel: 'ดูรายละเอียดคิวของฉัน',
       readByMemberIds: [],
