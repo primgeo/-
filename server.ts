@@ -567,7 +567,7 @@ interface ServerStoreData {
   test0642644446ResetTag?: string;
 }
 
-const TEST_0642644446_RESET_TAG = 'reset-0642644446-2026-12-27-v1';
+const TEST_0642644446_RESET_TAG = 'reset-0642644446-2026-12-27-v2';
 
 function resetTeacherTestAccountBookings(store: ServerStoreData): {
   removedBookings: number;

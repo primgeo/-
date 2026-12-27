@@ -2106,80 +2106,157 @@ export default function App() {
         onOpenBackofficeTab={openAdminBackofficeAt}
       />
 
-      {/* Prominent Paid Member Referral Code Showcase Bar (Basic 99 / VIP Monthly 999 / VIP Yearly 6,999) */}
-      {hasPaidPerks && !isVipPaused && member?.referralCode && (
-        <div className="border-b-2 border-[#E6C15A] bg-gradient-to-r from-[#20124F] via-[#3B1B7D] to-[#124B5C] px-4 py-2.5 text-white shadow-xs sm:px-6">
-          <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#FFE89E]/50 bg-white/12 text-[#FFE89E]">
-                <Crown className="h-4 w-4" />
-              </span>
-              <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-                <span className="text-xs font-semibold text-[#E8DEFF] sm:text-sm">
-                  รหัสแนะนำส่วนตัวของคุณ ({membershipDisplayLabel} · ค่าแนะนำ 10%):
+      {/* Prominent Member Code & Blinking Red Message Box Bar (Phone, Tablet & Desktop — Teacher & All Members) */}
+      {member && (() => {
+        const isTeacherBox = isTeacherAccountMember || teacherPendingAlerts.isTeacher;
+        const boxAlertCount = isTeacherBox
+          ? teacherPendingAlerts.totalPendingCount > 0
+            ? teacherPendingAlerts.totalPendingCount
+            : inboxUnreadCount
+          : inboxUnreadCount;
+        const hasNewBoxAlert = boxAlertCount > 0;
+        const handleOpenBox = () => {
+          if (isTeacherBox) {
+            if (!memberTokenRef.current) {
+              openAuthModal('กรุณายืนยันรหัส PIN ของอาจารย์เพื่อเชื่อมกล่องแจ้งเตือนสดบนเครื่องนี้ค่ะ');
+              return;
+            }
+            setIsTeacherInboxOpen(true);
+            void fetchTeacherPendingAlerts();
+            void fetchMemberInbox();
+            return;
+          }
+          setIsInboxOpen(true);
+          if (memberTokenRef.current) {
+            void fetchMemberInbox();
+          }
+        };
+        const displayCode = member.referralCode || member.contactChannel || member.memberId;
+
+        return (
+          <div className="border-b-2 border-[#E6C15A] bg-gradient-to-r from-[#20124F] via-[#3B1B7D] to-[#124B5C] px-3.5 py-2.5 text-white shadow-xs sm:px-6">
+            <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2.5">
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#FFE89E]/50 bg-white/12 text-[#FFE89E]">
+                  <Crown className="h-4 w-4" />
                 </span>
-                <span className="rounded-lg border border-[#FFE89E]/65 bg-white/15 px-3 py-0.5 font-display text-lg font-extrabold tracking-[0.16em] text-[#FFE89E] tabular-nums sm:text-xl">
-                  {member.referralCode}
-                </span>
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2.5 sm:gap-y-1.5">
+                  <span className="text-xs font-semibold text-[#E8DEFF] sm:text-sm">
+                    {hasPaidPerks && !isVipPaused && member.referralCode
+                      ? `รหัสแนะนำส่วนตัวของคุณ (${membershipDisplayLabel} · ค่าแนะนำ 10%):`
+                      : `รหัสสมาชิกของคุณ (${membershipDisplayLabel}):`}
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex h-10 items-center rounded-xl border border-[#FFE89E]/65 bg-white/15 px-3 font-display text-lg font-extrabold tracking-[0.16em] text-[#FFE89E] tabular-nums sm:text-xl">
+                      {displayCode}
+                    </span>
+
+                    {/* Red Blinking Notification Message Box Positioned Directly Behind Member Code (Mobile, Tablet & Desktop) */}
+                    <button
+                      type="button"
+                      onClick={handleOpenBox}
+                      aria-label={
+                        hasNewBoxAlert
+                          ? `กล่องข้อความแจ้งเตือน: มีข้อความใหม่ ${boxAlertCount} รายการ`
+                          : 'เปิดกล่องข้อความแจ้งเตือน'
+                      }
+                      className={`inline-flex min-h-[40px] items-center gap-2 rounded-xl border-2 px-3 py-1.5 text-xs sm:text-sm font-extrabold transition-transform active:scale-[0.98] cursor-pointer shadow-md ${
+                        hasNewBoxAlert
+                          ? 'animate-teacher-red-blink border-[#FDE047] bg-[#DC2626] text-white'
+                          : 'border-[#FCA5A5] bg-[#B91C1C]/90 hover:bg-[#DC2626] text-white'
+                      }`}
+                    >
+                      <span className="relative flex h-5 w-5 shrink-0 items-center justify-center">
+                        <Bell
+                          className={`h-4 w-4 ${
+                            hasNewBoxAlert ? 'text-[#FEF08A] animate-bounce' : 'text-[#FECACA]'
+                          }`}
+                        />
+                        {hasNewBoxAlert && (
+                          <span className="absolute -top-1 -right-1 flex h-2.5 w-2.5">
+                            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white" />
+                            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#FEF08A]" />
+                          </span>
+                        )}
+                      </span>
+                      <span className="whitespace-nowrap">
+                        {isTeacherBox
+                          ? hasNewBoxAlert
+                            ? `ข้อความเข้าใหม่ (${boxAlertCount})`
+                            : 'กล่องข้อความอาจารย์'
+                          : hasNewBoxAlert
+                            ? `ข้อความแจ้งเตือน (${boxAlertCount})`
+                            : 'กล่องข้อความแจ้งเตือน'}
+                      </span>
+                      {hasNewBoxAlert && (
+                        <span className="inline-flex min-w-[22px] h-[22px] items-center justify-center rounded-full bg-[#FEF08A] px-1.5 text-[11px] font-extrabold text-[#991B1B] tabular-nums">
+                          {boxAlertCount > 99 ? '99+' : boxAlertCount}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  const ok = await copyTextReliably(member.referralCode!);
-                  if (ok) {
-                    setCopiedBannerType('code');
-                    showToast(`คัดลอกรหัสแนะนำ ${member.referralCode} เรียบร้อยแล้วค่ะ`);
-                    window.setTimeout(() => setCopiedBannerType(null), 2200);
-                  }
-                }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-xs font-bold text-[#241457] shadow-2xs transition-colors hover:bg-[#F5F0FF] whitespace-nowrap"
-              >
-                {copiedBannerType === 'code' ? (
-                  <Check className="h-3.5 w-3.5 text-[#1E6B3C]" />
-                ) : (
-                  <Copy className="h-3.5 w-3.5 text-[#5B21B6]" />
-                )}
-                <span>{copiedBannerType === 'code' ? 'คัดลอกรหัสแล้ว ✓' : 'คัดลอกรหัส'}</span>
-              </button>
+              {hasPaidPerks && !isVipPaused && member.referralCode && (
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyTextReliably(member.referralCode!);
+                      if (ok) {
+                        setCopiedBannerType('code');
+                        showToast(`คัดลอกรหัสแนะนำ ${member.referralCode} เรียบร้อยแล้วค่ะ`);
+                        window.setTimeout(() => setCopiedBannerType(null), 2200);
+                      }
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-white px-3 text-xs font-bold text-[#241457] shadow-2xs transition-colors hover:bg-[#F5F0FF] whitespace-nowrap"
+                  >
+                    {copiedBannerType === 'code' ? (
+                      <Check className="h-3.5 w-3.5 text-[#1E6B3C]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5 text-[#5B21B6]" />
+                    )}
+                    <span>{copiedBannerType === 'code' ? 'คัดลอกรหัสแล้ว ✓' : 'คัดลอกรหัส'}</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={async () => {
-                  const shareUrl = buildReferralShareUrl(member.referralCode!);
-                  const ok = await copyTextReliably(shareUrl);
-                  if (ok) {
-                    setCopiedBannerType('link');
-                    showToast(
-                      `คัดลอกลิงก์ชวนเพื่อนติดรหัส ${member.referralCode} แล้วค่ะ เมื่อเพื่อนเปิดลิงก์จะผูกติดรหัสอัตโนมัติ`,
-                    );
-                    window.setTimeout(() => setCopiedBannerType(null), 2200);
-                  }
-                }}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#F5C542] px-3 text-xs font-extrabold text-[#241442] shadow-2xs transition-colors hover:bg-[#EAB62B] whitespace-nowrap"
-              >
-                {copiedBannerType === 'link' ? (
-                  <Check className="h-3.5 w-3.5 text-[#1E6B3C]" />
-                ) : (
-                  <Link2 className="h-3.5 w-3.5" />
-                )}
-                <span>{copiedBannerType === 'link' ? 'คัดลอกลิงก์แล้ว ✓' : 'คัดลอกลิงก์ติดรหัส'}</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const shareUrl = buildReferralShareUrl(member.referralCode!);
+                      const ok = await copyTextReliably(shareUrl);
+                      if (ok) {
+                        setCopiedBannerType('link');
+                        showToast(
+                          `คัดลอกลิงก์ชวนเพื่อนติดรหัส ${member.referralCode} แล้วค่ะ เมื่อเพื่อนเปิดลิงก์จะผูกติดรหัสอัตโนมัติ`,
+                        );
+                        window.setTimeout(() => setCopiedBannerType(null), 2200);
+                      }
+                    }}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#F5C542] px-3 text-xs font-extrabold text-[#241442] shadow-2xs transition-colors hover:bg-[#EAB62B] whitespace-nowrap"
+                  >
+                    {copiedBannerType === 'link' ? (
+                      <Check className="h-3.5 w-3.5 text-[#1E6B3C]" />
+                    ) : (
+                      <Link2 className="h-3.5 w-3.5" />
+                    )}
+                    <span>{copiedBannerType === 'link' ? 'คัดลอกลิงก์แล้ว ✓' : 'คัดลอกลิงก์ติดรหัส'}</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={handleShareReferralLink}
-                className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/30 bg-white/12 px-3 text-xs font-bold text-white transition-colors hover:bg-white/22 whitespace-nowrap"
-              >
-                <Share2 className="h-3.5 w-3.5 text-[#FFE89E]" />
-                <span>แชร์ให้เพื่อน</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={handleShareReferralLink}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-white/30 bg-white/12 px-3 text-xs font-bold text-white transition-colors hover:bg-white/22 whitespace-nowrap"
+                  >
+                    <Share2 className="h-3.5 w-3.5 text-[#FFE89E]" />
+                    <span>แชร์ให้เพื่อน</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Locked Referral Link Welcome Indicator (only when guest arrived via a friend's share link) */}
       {!member && capturedRefCode && (
