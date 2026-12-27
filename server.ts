@@ -1479,8 +1479,8 @@ function normalizeEnvSecretValue(raw: string | undefined): string | null {
   return val.length > 0 ? val : null;
 }
 
-// Session signing secret (process.env.SESSION_SECRET -> HMAC of process.env.ADMIN_PASSCODE -> ephemeral cryptographic fallback)
-// Purely in-memory; deterministic across Cloud Run instances when ADMIN_PASSCODE is configured in Secrets.
+// Session signing secret (process.env.SESSION_SECRET -> HMAC of process.env.ADMIN_PASSCODE -> persisted server-side secret file)
+// Stable across server restarts so logged-in members on mobile/tablet are never unexpectedly signed out.
 const SESSION_SECRET = (() => {
   if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16) {
     return process.env.SESSION_SECRET.trim();
@@ -1492,7 +1492,20 @@ const SESSION_SECRET = (() => {
       .update(normalizedPass, 'utf8')
       .digest('hex');
   }
-  return crypto.randomBytes(32).toString('hex');
+  try {
+    const secretDir = path.resolve(process.cwd(), 'data');
+    const secretFile = path.join(secretDir, '.session-secret');
+    if (fs.existsSync(secretFile)) {
+      const existing = fs.readFileSync(secretFile, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    fs.mkdirSync(secretDir, { recursive: true });
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretFile, generated, { mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
 })();
 
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
@@ -1529,7 +1542,7 @@ function clearLoginAttempts(ip: string): void {
 const memberPinAttempts = new Map<string, { count: number; resetAt: number }>();
 const MAX_MEMBER_PIN_ATTEMPTS = 5;
 const MEMBER_PIN_WINDOW_MS = 15 * 60 * 1000;
-const MEMBER_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const MEMBER_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days (sliding auto-renewed on each app open)
 
 function getMemberPinRateKey(ip: string, memberId: string): string {
   return `${ip}:${memberId}`;

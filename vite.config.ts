@@ -26,8 +26,8 @@ export default defineConfig(() => {
           short_name: 'จิตเดิมแท้',
           description:
             'คำทำนายที่มากกว่าการทำนาย — เว็บแอปดูดวงแนวปรัชญาและจิตวิทยาพัฒนาตนเอง พร้อมวงล้อเลขศาสตร์ 0–99,00 ไพ่จิตเดิมแท้ 99 ใบ และเซียมซีจิตเดิมแท้',
-          theme_color: '#5846B4',
-          background_color: '#FAF8FF',
+          theme_color: '#2A1059',
+          background_color: '#1B0A3B',
           display: 'standalone',
           orientation: 'portrait',
           start_url: '/',

@@ -37,12 +37,14 @@
     font-family: var(--font-body);
     color: var(--prism-ink);
     background-color: var(--prism-canvas);
+    overscroll-behavior-y: none;
     -webkit-text-size-adjust: 100%;
   }
 
   body {
     font-size: 1rem;
     line-height: 1.7;
+    overscroll-behavior-y: none;
   }
 
   h1,

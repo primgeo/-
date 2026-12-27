@@ -449,14 +449,29 @@ export default function App() {
   const points = pointsState.points;
   const pointsHistory = pointsState.history;
 
-  const [member, setMember] = useState<MemberProfile | null>(null);
   const MEMBER_SESSION_TOKEN_KEY = 'jitdermtae_member_session_v1';
+  const MEMBER_PROFILE_CACHE_KEY = 'jitdermtae_member_cache_v1';
   const [memberToken, setMemberToken] = useState<string | null>(() => {
     try {
       return (
         localStorage.getItem(MEMBER_SESSION_TOKEN_KEY) ||
         sessionStorage.getItem(MEMBER_SESSION_TOKEN_KEY)
       );
+    } catch {
+      return null;
+    }
+  });
+  const [member, setMember] = useState<MemberProfile | null>(() => {
+    try {
+      const hasToken = Boolean(
+        localStorage.getItem(MEMBER_SESSION_TOKEN_KEY) ||
+          sessionStorage.getItem(MEMBER_SESSION_TOKEN_KEY),
+      );
+      if (!hasToken) return null;
+      const raw = localStorage.getItem(MEMBER_PROFILE_CACHE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as MemberProfile;
+      return parsed && typeof parsed.memberId === 'string' ? parsed : null;
     } catch {
       return null;
     }
@@ -680,7 +695,9 @@ export default function App() {
     }
   });
   const todayDateKey = getThailandDateKey();
-  const [membershipTierId, setMembershipTierId] = useState<MembershipTier['id']>('free');
+  const [membershipTierId, setMembershipTierId] = useState<MembershipTier['id']>(
+    () => member?.effectiveTierId ?? member?.tierId ?? 'free',
+  );
   const [dailyQuota, setDailyQuota] = useState<{
     spinsUsed: number;
     cardsUsed: number;
@@ -1045,6 +1062,11 @@ export default function App() {
         maskedName?: string;
       };
       if (data.requiresPin || data.requiresPinSetup) {
+        try {
+          localStorage.removeItem(MEMBER_PROFILE_CACHE_KEY);
+        } catch {
+          // Ignore
+        }
         setPendingPinPrompt({
           identifier: cleanId,
           stage: data.requiresPinSetup ? 'setup' : 'verify',
@@ -1066,6 +1088,11 @@ export default function App() {
           } catch {
             // Ignore
           }
+        }
+        try {
+          localStorage.setItem(MEMBER_PROFILE_CACHE_KEY, JSON.stringify(data.member));
+        } catch {
+          // Ignore
         }
         setPendingPinPrompt(null);
         setMember(data.member);
@@ -1657,6 +1684,11 @@ export default function App() {
     setPendingPinPrompt(null);
     setMember(nextMember);
     setMembershipTierId(nextMember.effectiveTierId ?? nextMember.tierId);
+    try {
+      localStorage.setItem(MEMBER_PROFILE_CACHE_KEY, JSON.stringify(nextMember));
+    } catch {
+      // Ignore
+    }
     syncServerMemberBonuses(nextMember);
     void fetchPublicAndMyReviews(nextMember.email || undefined);
     fetchPublicStats();
@@ -2708,6 +2740,7 @@ export default function App() {
               setMembershipTierId('free');
               try {
                 localStorage.removeItem(MEMBER_EMAIL_KEY);
+                localStorage.removeItem(MEMBER_PROFILE_CACHE_KEY);
                 localStorage.removeItem(MEMBER_SESSION_TOKEN_KEY);
                 sessionStorage.removeItem(MEMBER_SESSION_TOKEN_KEY);
               } catch {
