@@ -3539,8 +3539,14 @@ async function startServer() {
       };
     }
 
+    const isTeacherTestNoSlipBypass =
+      normalizedContactPhone === TEACHER_TEST_PHONE ||
+      (matchedMember &&
+        normalizeContactIdentifier(matchedMember.contactChannel) === TEACHER_TEST_PHONE) ||
+      matchedMember?.memberId === 'MEM-TEACHER-TEST-0642644446';
+
     // Require payment slip upload for all paid private bookings (finalPrice > 0 and not using VIP free quota)
-    if (!usedFreeQuota && finalPrice > 0 && !slipImageDataUrl) {
+    if (!usedFreeQuota && !isTeacherTestNoSlipBypass && finalPrice > 0 && !slipImageDataUrl) {
       res.status(400).json({
         error: `กรุณาแนบภาพสลิปโอนเงินตามรายการดูดวงที่เลือก (ยอด ฿${finalPrice.toLocaleString('th-TH')}) ก่อนกดยืนยันการจองคิวค่ะ`,
       });
@@ -3593,7 +3599,9 @@ async function startServer() {
       topic,
       paymentNote: usedFreeQuota
         ? paymentNote || 'ใช้สิทธิ์ดูดวงส่วนตัวฟรีสำหรับสมาชิก VIP'
-        : paymentNote || undefined,
+        : isTeacherTestNoSlipBypass && !slipImageDataUrl
+          ? paymentNote || 'ทดสอบการจองคิว (เบอร์ 0642644446 ไม่ต้องแนบสลิป)'
+          : paymentNote || undefined,
       slipImageDataUrl,
       originalPrice,
       vipDiscount,

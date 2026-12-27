@@ -496,7 +496,12 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
   const modalFinalPrice = effectiveUseFreeQuota
     ? 0
     : Math.max(0, modalAfterVip - modalPointsDiscount);
-  const requiresPaymentSlip = !effectiveUseFreeQuota && modalFinalPrice > 0;
+  const digitsOnly = (value?: string) => (value || '').replace(/\D/g, '');
+  const isTestNoSlipPhone =
+    digitsOnly(member?.contactChannel) === '0642644446' ||
+    digitsOnly(contactInfo) === '0642644446' ||
+    member?.memberId === 'MEM-TEACHER-TEST-0642644446';
+  const requiresPaymentSlip = !effectiveUseFreeQuota && !isTestNoSlipPhone && modalFinalPrice > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1327,7 +1332,14 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
                   </div>
                 </div>
 
-                {/* SCB Bank & PromptPay QR Payment Info + Mandatory Slip Upload (hidden when using VIP free quota or 0 baht) */}
+                {/* Temporary Test-Mode Notice strictly for 0642644446 */}
+                {isTestNoSlipPhone && !effectiveUseFreeQuota && modalFinalPrice > 0 && (
+                  <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+                    เปิดสิทธิ์ทดสอบเฉพาะเบอร์ <strong>0642644446</strong>: สามารถกดยืนยันจองคิวดูดวงได้ทันทีโดยไม่ต้องแนบสลิปโอนเงินค่ะ
+                  </div>
+                )}
+
+                {/* SCB Bank & PromptPay QR Payment Info + Mandatory Slip Upload (hidden when using VIP free quota, test bypass, or 0 baht) */}
                 {requiresPaymentSlip && (
                   <>
                     <PaymentInfoCard amount={modalFinalPrice} compact />
