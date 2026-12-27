@@ -564,6 +564,44 @@ interface ServerStoreData {
   reviews: StoredReview[];
   announcements: StoredAnnouncement[];
   memberMessages: StoredMemberMessage[];
+  test0642644446ResetTag?: string;
+}
+
+const TEST_0642644446_RESET_TAG = 'reset-0642644446-2026-12-27-v1';
+
+function resetTeacherTestAccountBookings(store: ServerStoreData): {
+  removedBookings: number;
+  removedMessages: number;
+} {
+  const testNorm = normalizeContactIdentifier(TEACHER_TEST_PHONE);
+  const removedRefs = new Set<string>();
+  const prevBookingsCount = store.bookings.length;
+  store.bookings = store.bookings.filter((bk) => {
+    const isTestBooking =
+      bk.memberId === 'MEM-TEACHER-TEST-0642644446' ||
+      normalizeContactIdentifier(bk.customerContact) === testNorm;
+    if (isTestBooking) {
+      if (bk.bookingRef) removedRefs.add(bk.bookingRef);
+      return false;
+    }
+    return true;
+  });
+  const prevMessagesCount = (store.memberMessages || []).length;
+  store.memberMessages = (store.memberMessages || []).filter((msg) => {
+    const isTestTarget =
+      msg.targetMemberId === 'MEM-TEACHER-TEST-0642644446' ||
+      normalizeContactIdentifier(msg.targetContact) === testNorm;
+    const isTestRef = Boolean(msg.refCode && removedRefs.has(msg.refCode));
+    const mentionsTestPhone =
+      msg.id.startsWith('MSG-T-BK-') &&
+      typeof msg.body === 'string' &&
+      msg.body.includes(TEACHER_TEST_PHONE);
+    return !(isTestTarget || isTestRef || mentionsTestPhone);
+  });
+  return {
+    removedBookings: prevBookingsCount - store.bookings.length,
+    removedMessages: prevMessagesCount - store.memberMessages.length,
+  };
 }
 
 const LEGACY_DEFAULT_BOOKING_SLOTS: string[] = [
@@ -1263,9 +1301,19 @@ function loadStore(): ServerStoreData {
         ? parsed.announcements
         : [...SEED_ANNOUNCEMENTS],
       memberMessages: Array.isArray(parsed.memberMessages) ? parsed.memberMessages : [],
+      test0642644446ResetTag:
+        typeof parsed.test0642644446ResetTag === 'string'
+          ? parsed.test0642644446ResetTag
+          : undefined,
     };
     const needsSeedAnnouncementsSave = !Array.isArray(parsed.announcements);
-    if (ensureTeacherYearlyMember(store) || needsSeedAnnouncementsSave) {
+    let needsTestResetSave = false;
+    if (store.test0642644446ResetTag !== TEST_0642644446_RESET_TAG) {
+      resetTeacherTestAccountBookings(store);
+      store.test0642644446ResetTag = TEST_0642644446_RESET_TAG;
+      needsTestResetSave = true;
+    }
+    if (ensureTeacherYearlyMember(store) || needsSeedAnnouncementsSave || needsTestResetSave) {
       fs.writeFileSync(STORE_FILE, JSON.stringify(store, null, 2), 'utf8');
     }
     return store;
@@ -3705,7 +3753,7 @@ async function startServer() {
         : `ยอดค่าครูสุทธิ: ฿${record.finalPrice.toLocaleString('th-TH')}`,
     ].join('\n');
 
-    store.memberMessages.unshift({
+    const createdMemberMessage: StoredMemberMessage = {
       id: `MSG-${crypto.randomInt(100000, 999999)}`,
       targetMemberId: record.memberId,
       targetEmail: record.memberEmail,
@@ -3724,7 +3772,8 @@ async function startServer() {
       navLabel: 'ดูรายละเอียดคิวของฉัน',
       readByMemberIds: [],
       createdAt: record.createdAt,
-    });
+    };
+    store.memberMessages.unshift(createdMemberMessage);
 
     // Notify Teacher's own account (0858363555) immediately with a red alert to review & approve
     const teacherAccBk = store.members.find(
@@ -3763,7 +3812,31 @@ async function startServer() {
       freePrivateReadingTotal: updatedFreeQuota?.total,
       freePrivateReadingUsed: updatedFreeQuota?.used,
       freePrivateReadingRemaining: updatedFreeQuota?.remaining,
+      createdMessage: {
+        id: createdMemberMessage.id,
+        category: createdMemberMessage.category,
+        title: createdMemberMessage.title,
+        body: createdMemberMessage.body,
+        refCode: createdMemberMessage.refCode,
+        senderName: createdMemberMessage.senderName,
+        isBroadcast: false,
+        highlight: true,
+        actionUrl: createdMemberMessage.actionUrl,
+        actionLabel: createdMemberMessage.actionLabel,
+        navTarget: createdMemberMessage.navTarget,
+        navLabel: createdMemberMessage.navLabel,
+        copyText: createdMemberMessage.copyText,
+        isRead: false,
+        createdAt: createdMemberMessage.createdAt,
+      },
     });
+  });
+
+  app.post('/api/admin/bookings/reset-test-account', requireAdmin, (_req, res) => {
+    const store = loadStore();
+    const result = resetTeacherTestAccountBookings(store);
+    saveStore(store);
+    res.json({ ok: true, ...result });
   });
 
   // --- Protected Teacher Back-Office Endpoints ---

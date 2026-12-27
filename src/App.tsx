@@ -690,7 +690,9 @@ export default function App() {
 
   const activePopupNotification = useMemo(() => {
     // Teacher (0858363555) uses her own distinct Crimson-Gold TeacherFloatingAlertPopup
-    if (teacherPendingAlerts.isTeacher || isInboxOpen || !memberToken) return null;
+    if (teacherPendingAlerts.isTeacher || isInboxOpen || (!memberToken && inboxMessages.length === 0)) {
+      return null;
+    }
     return (
       inboxMessages.find(
         (m) =>
@@ -1657,6 +1659,7 @@ export default function App() {
     pointsUsed: number,
     finalPrice: number,
     bookingRef: string,
+    createdMessage?: MemberInboxMessage,
   ) => {
     if (pointsUsed > 0) {
       const discountBaht = Math.floor(pointsUsed / 100);
@@ -1666,6 +1669,14 @@ export default function App() {
         'ใช้แต้มแลกส่วนลดดูดวงส่วนตัว',
         `ส่วนลด ฿${discountBaht.toLocaleString('th-TH')} · ${pkg.title} (${bookingRef})`,
       );
+    }
+    if (createdMessage) {
+      setDismissedPopupIds((prev) => prev.filter((id) => id !== createdMessage.id));
+      setInboxMessages((prev) => {
+        const next = [createdMessage, ...prev.filter((m) => m.id !== createdMessage.id)];
+        setInboxUnreadCount(next.filter((m) => !m.isRead).length);
+        return next;
+      });
     }
     showToast(
       `ยืนยันคำขอจอง “${pkg.title}” สำหรับคุณ${customerName} (฿${finalPrice.toLocaleString('th-TH')}) แล้ว`,
@@ -1935,7 +1946,7 @@ export default function App() {
 
         {/* Absolute Top-of-App Red Blinking Alert Bar for Members (Bookings & Urgent Messages from Teacher) */}
         {!teacherPendingAlerts.isTeacher &&
-          memberToken &&
+          (memberToken || member || inboxMessages.length > 0) &&
           inboxUnreadCount > 0 &&
           inboxMessages[0] &&
           (() => {
@@ -2925,7 +2936,7 @@ export default function App() {
       <MemberInboxModal
         isOpen={isInboxOpen}
         onClose={() => setIsInboxOpen(false)}
-        isLoggedIn={Boolean(memberToken)}
+        isLoggedIn={Boolean(memberToken || member || inboxMessages.length > 0)}
         memberName={member?.name ?? null}
         messages={inboxMessages}
         unreadCount={inboxUnreadCount}

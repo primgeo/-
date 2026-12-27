@@ -25,6 +25,7 @@ import {
   BookingAvailabilityDay,
   BookingAvailabilityResponse,
   ClientBookingStatusItem,
+  MemberInboxMessage,
   MemberProfile,
   MembershipTier,
   PrivatePackage,
@@ -44,6 +45,7 @@ interface PrivateBookingSectionProps {
     pointsUsed: number,
     finalPrice: number,
     bookingRef: string,
+    createdMessage?: MemberInboxMessage,
   ) => void;
   onOpenLegalTerms?: () => void;
 }
@@ -567,6 +569,7 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
         freePrivateReadingTotal?: number;
         freePrivateReadingUsed?: number;
         freePrivateReadingRemaining?: number;
+        createdMessage?: MemberInboxMessage;
         error?: string;
       };
       if (!res.ok || !data.bookingRef) {
@@ -588,7 +591,14 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
         freeUsed: data.freePrivateReadingUsed,
         freeRemaining: data.freePrivateReadingRemaining,
       });
-      onBookingConfirmed(selectedPkg, name.trim(), pointsUsed, finalPaid, data.bookingRef);
+      onBookingConfirmed(
+        selectedPkg,
+        name.trim(),
+        pointsUsed,
+        finalPaid,
+        data.bookingRef,
+        data.createdMessage,
+      );
       const memberIdentifier = member?.email || member?.contactChannel || member?.memberId;
       if (memberIdentifier && onRefreshMemberProfile) {
         void onRefreshMemberProfile(memberIdentifier);
@@ -1129,7 +1139,15 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
             </div>
 
             {confirmedInfo ? (
-              <div className="py-5 text-center space-y-4">
+              <div className="py-3 text-center space-y-4">
+                <div className="animate-teacher-red-blink rounded-2xl border-2 border-[#FDE047] bg-[#DC2626] px-4 py-3 text-white shadow-md">
+                  <p className="text-xs font-extrabold text-[#FEF08A]">
+                    แจ้งเตือนด่วน · บันทึกข้อความลงกล่องแจ้งเตือนด้านบนสุดของแอปแล้ว!
+                  </p>
+                  <p className="mt-0.5 text-sm sm:text-base font-extrabold text-white">
+                    ได้รับคำขอจองคิวดูดวงแล้ว ({confirmedInfo.ref})
+                  </p>
+                </div>
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D] ring-4 ring-[#BBF7D0]">
                   <Check className="h-7 w-7" />
                 </div>
