@@ -59,10 +59,22 @@ export default defineConfig(() => {
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          globPatterns: ['index.html', 'manifest.webmanifest', 'icon.svg', 'favicon.ico', 'pwa-192x192.png'],
+          globPatterns: ['manifest.webmanifest', 'icon.svg', 'favicon.ico', 'pwa-192x192.png'],
           globIgnores: ['**/assets/aistudio/**', '**/src/assets/**'],
+          navigateFallback: null,
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
+            {
+              urlPattern: ({request}) => request.mode === 'navigate',
+              handler: 'NetworkFirst',
+              options: {
+                cacheName: 'html-pages-network-first',
+                networkTimeoutSeconds: 4,
+                cacheableResponse: {
+                  statuses: [200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
               handler: 'CacheFirst',
