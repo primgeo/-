@@ -5871,7 +5871,11 @@ async function startServer() {
         },
       }),
     );
-    app.get('*', (_req, res) => {
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/assets/') || /\.(?:js|mjs|css|map|png|jpe?g|webp|svg|ico|woff2?|pdf)$/i.test(req.path)) {
+        res.status(404).type('text/plain').send('Asset not found');
+        return;
+      }
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.sendFile(distIndexPath);
     });

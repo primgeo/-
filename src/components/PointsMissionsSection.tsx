@@ -357,7 +357,7 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                     <li>• <strong>พลังมงคลวันนี้ &amp; ปฏิทิน 100 ปี</strong> และ <strong>คลังบทสวดมนต์เสริมดวง 10 หมวด</strong> ใช้งานฟรี <strong>7 วันหลังลงทะเบียน</strong> (ครบ 7 วันระบบแจ้งเตือนให้อัปเกรดสมาชิกพื้นฐาน โปรเปิดตัว 99 บ./เดือน นาน 3 เดือน ปกติ 299 บ./เดือน)</li>
                     <li>• เขย่าเซียมซีเลขศาสตร์ฟรี <strong>วันละ 3 ครั้ง (7 วัน)</strong></li>
                     <li>• เปิดไพ่จิตเดิมแท้ 1 ใบ <strong>ฟรีวันละ 1 ครั้ง (7 วัน)</strong> เลือกหมวดหลักได้ (คำถามเฉพาะเจาะจงสำหรับ VIP ขึ้นไป)</li>
-                    <li>• ทดลองวงแสงลมหายใจฟรี <strong>3 ครั้ง (ภายใน 7 วัน)</strong> จากนั้นอัปเกรด VIP 999 บ./เดือน (จากราคาปกติ 1,500 บ.)</li>
+                    <li>• ทดลองวงแสงลมหายใจฟรี <strong>3 ครั้ง (ภายใน 7 วัน)</strong> จากนั้นอัปเกรด VIP ราคาพิเศษ 999 บ./เดือน (จากราคาปกติ 3,500 บ.)</li>
                     <li>• <strong>อ่านฟรีไม่จำกัด! คลังดวงเจาะลึก 7 วันเกิด &amp; 12 ราศี ครบ 12 ด้าน</strong> (นิสัยลึกๆ การงาน การเงิน การลงทุน เนื้อคู่ แก้อุปสรรค ครอบครัว และบั้นปลายชีวิต)</li>
                     <li>• อ่านคลังความรู้ 2027 ฟรี (ตาราง 9 รูปแบบ + บทนำ + บทที่ 1) + ทำภารกิจสะสมแต้ม</li>
                   </ul>
@@ -388,18 +388,18 @@ export const PointsMissionsSection: React.FC<PointsMissionsSectionProps> = ({
                   </ul>
                 </div>
 
-                {/* 3. VIP รายเดือน 999 (จากราคาปกติ 1,500) */}
+                {/* 3. VIP รายเดือน 999 (จากราคาปกติ 3,500) */}
                 <div className="rounded-xl border-2 border-[#C4B5FD] bg-[#F5F3FF] p-4">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <h4 className="font-display text-base font-extrabold text-[#4C1D95]">
                       3. VIP รายเดือน
                     </h4>
                     <span className="font-display text-sm font-bold text-[#6D28D9] tabular-nums">
-                      999 บ./เดือน <span className="text-xs text-[#8B7BA8] line-through">1,500 บ.</span>
+                      999 บ./เดือน <span className="text-xs text-[#8B7BA8] line-through">3,500 บ.</span>
                     </span>
                   </div>
                   <p className="mt-1 text-xs font-bold text-[#6D28D9]">
-                    ราคาพิเศษ 999 บ./เดือน จากราคาปกติ 1,500 บ./เดือน
+                    ราคาพิเศษ 999 บ./เดือน จากราคาปกติ 3,500 บ./เดือน
                   </p>
                   <ul className="mt-3 space-y-1.5 text-sm leading-relaxed text-[#3B1D73]">
                     <li>• สมัครครั้งแรกรับทันที <strong>2,000 แต้ม</strong></li>

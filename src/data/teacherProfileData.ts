@@ -333,7 +333,7 @@ export const TEACHER_GALLERY_ITEMS: TeacherGalleryItem[] = [
     title: 'บรรยากาศคลาส “คอร์สการรักตัวเอง”',
     category: 'หลักสูตรพัฒนาตนเอง',
     caption: 'การอบรมเชิงปฏิบัติการที่ช่วยสร้างความเชื่อมั่น เห็นคุณค่าในตนเอง และเยียวยาใจอย่างใกล้ชิด',
-    imageUrl: '/assets/teacher-profile/self_love_workshop.jpg',
+    imageUrl: '/assets/aistudio/S__47497243_0_c10e8419.jpg',
   },
   {
     id: 'freefish-17',

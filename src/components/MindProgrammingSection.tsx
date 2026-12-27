@@ -1652,7 +1652,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                             : 'คุณใช้สิทธิ์สมาชิกฟรีทดลองครบ 3 ครั้งแล้วค่ะ'}
                         </p>
                         <p className="mt-1">
-                          อัปเกรดเป็น <strong className="text-[#8B1F9E]">VIP รายเดือน 999 บาท/เดือน (จากราคาปกติ 1,500 บาท)</strong> เพื่อปลดล็อกวงแสงลมหายใจครบทั้ง 99 ชุดข้อความ ฝึกหายใจรับพลังใจและฟังเสียงอ่านได้ทุกวันไม่จำกัด พร้อมสิทธิ์เปิดไพ่ไม่จำกัดค่ะ
+                          อัปเกรดเป็น <strong className="text-[#8B1F9E]">VIP รายเดือน ราคาพิเศษ 999 บาท/เดือน (จากราคาปกติ 3,500 บาท)</strong> เพื่อปลดล็อกวงแสงลมหายใจครบทั้ง 99 ชุดข้อความ ฝึกหายใจรับพลังใจและฟังเสียงอ่านได้ทุกวันไม่จำกัด พร้อมสิทธิ์เปิดไพ่ไม่จำกัดค่ะ
                         </p>
                       </div>
                     </div>
@@ -1662,7 +1662,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                       className="prism-gradient-btn mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition-transform hover:scale-[1.01] whitespace-nowrap"
                     >
                       <Crown className="h-4 w-4" />
-                      <span>อัปเกรดเป็น VIP รายเดือน 999 บ./เดือน (ปกติ 1,500 บ.)</span>
+                      <span>อัปเกรดเป็น VIP รายเดือน 999 บ./เดือน (ปกติ 3,500 บ.)</span>
                     </button>
                   </div>
                 ) : (
@@ -1860,7 +1860,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                         className="prism-gradient-btn inline-flex h-11 items-center gap-2 rounded-xl px-5 text-sm font-bold text-white shadow-sm transition-transform hover:scale-[1.01] whitespace-nowrap"
                       >
                         <Crown className="h-4 w-4" />
-                        <span>อัปเกรด VIP รายเดือน 999 บ./เดือน (ปกติ 1,500 บ.)</span>
+                        <span>อัปเกรด VIP รายเดือน 999 บ./เดือน (ปกติ 3,500 บ.)</span>
                       </button>
                     )}
                   </div>
@@ -1873,7 +1873,7 @@ export const MindProgrammingSection: React.FC<MindProgrammingSectionProps> = ({
                           : 'ครบสิทธิ์สมาชิกฟรีทดลอง 3 ครั้งแล้วค่ะ'}
                       </p>
                       <p className="mt-1 leading-relaxed">
-                        ต้องการใช้งานวงแสงลมหายใจครบทั้ง 99 ชุดข้อความและฟังเสียงอ่านนำต่อทุกวันไม่จำกัด แนะนำอัปเกรดเป็น <strong>VIP รายเดือน 999 บาท/เดือน (จากราคาปกติ 1,500 บาท)</strong> ได้เลยค่ะ
+                        ต้องการใช้งานวงแสงลมหายใจครบทั้ง 99 ชุดข้อความและฟังเสียงอ่านนำต่อทุกวันไม่จำกัด แนะนำอัปเกรดเป็น <strong>VIP รายเดือน ราคาพิเศษ 999 บาท/เดือน (จากราคาปกติ 3,500 บาท)</strong> ได้เลยค่ะ
                       </p>
                     </div>
                   )}

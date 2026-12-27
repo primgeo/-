@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, Suspense, lazy, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Bell, Check, Copy, Crown, Link2, Lock, Share2 } from 'lucide-react';
 import type { AdminTab } from './components/AdminBackofficeModal';
 import { AmbientTwinkleStars } from './components/AmbientTwinkleStars';
@@ -15,6 +15,7 @@ import {
   resolveSectionTarget,
   ZoneSubNavHeader,
 } from './components/AppZoneHub';
+import { CoachingCoursesSection } from './components/CoachingCoursesSection';
 import { ContactFooter } from './components/ContactFooter';
 import { HeroPhilosophy } from './components/HeroPhilosophy';
 import { LiveUsageStatsStrip, PublicSiteStats } from './components/LiveUsageStatsStrip';
@@ -25,6 +26,7 @@ import { OfflineIndicator } from './components/PWAInstallButton';
 import type { ReadingSharePayload } from './components/ShareReadingResultModal';
 import { SmartGuideOverlay } from './components/SmartGuideOverlay';
 import { SupportChatWidget } from './components/SupportChatWidget';
+import { TeacherProfileSection } from './components/TeacherProfileSection';
 import {
   EMPTY_TEACHER_PENDING_ALERTS,
   TeacherBackofficeTargetTab,
@@ -49,9 +51,6 @@ const AuspiciousChantsSection = lazy(() =>
 );
 const CartDrawer = lazy(() =>
   import('./components/CartDrawer').then((m) => ({ default: m.CartDrawer })),
-);
-const CoachingCoursesSection = lazy(() =>
-  import('./components/CoachingCoursesSection').then((m) => ({ default: m.CoachingCoursesSection })),
 );
 const DailyAuspiciousPopupModal = lazy(() =>
   import('./components/DailyAuspiciousPopupModal').then((m) => ({
@@ -110,12 +109,61 @@ const SiteEditorModal = lazy(() =>
 const SoulAssessmentSection = lazy(() =>
   import('./components/SoulAssessmentSection').then((m) => ({ default: m.SoulAssessmentSection })),
 );
-const TeacherProfileSection = lazy(() =>
-  import('./components/TeacherProfileSection').then((m) => ({ default: m.TeacherProfileSection })),
-);
 const ThreeCardSection = lazy(() =>
   import('./components/ThreeCardSection').then((m) => ({ default: m.ThreeCardSection })),
 );
+
+class ZoneErrorBoundary extends Component<
+  { resetKey: string; onGoHome: () => void; children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidUpdate(prevProps: { resetKey: string }): void {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render(): ReactNode {
+    if (this.state.hasError) {
+      return (
+        <div className="mx-auto my-12 max-w-lg rounded-2xl border border-[#DDD6F5] bg-white p-6 text-center shadow-sm">
+          <h3 className="font-display text-lg font-bold text-[#241457]">
+            กำลังโหลดข้อมูลส่วนนี้ใหม่อีกครั้งค่ะ
+          </h3>
+          <p className="mt-2 text-sm text-[#574E82]">
+            หากหน้าเว็บมีการอัปเดตเวอร์ชันใหม่ แตะปุ่มด้านล่างเพื่อโหลดเนื้อหาล่าสุดได้ทันทีค่ะ
+          </p>
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="prism-gradient-btn inline-flex h-10 items-center justify-center rounded-xl px-5 text-sm font-bold text-white"
+            >
+              โหลดหน้าล่าสุด
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                this.setState({ hasError: false });
+                this.props.onGoHome();
+              }}
+              className="inline-flex h-10 items-center justify-center rounded-xl border border-[#D4C7F4] bg-[#FAF8FF] px-4 text-sm font-semibold text-[#3B1578]"
+            >
+              กลับหน้าหลัก
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 import {
   buildReferralShareUrl,
   copyTextReliably,
@@ -2109,6 +2157,10 @@ export default function App() {
               onSelectSubTab={(subId) => scrollToSection(subId)}
             />
 
+            <ZoneErrorBoundary
+              resetKey={`${activeZone}:${activeSubTab}`}
+              onGoHome={() => scrollToSection('home')}
+            >
             <Suspense
               fallback={
                 <div className="py-16 text-center text-sm font-semibold text-[#5846B4]">
@@ -2425,6 +2477,7 @@ export default function App() {
               />
             )}
             </Suspense>
+            </ZoneErrorBoundary>
             {/* Bottom Return-to-4-Zones Strip so users can switch zones without scrolling back up */}
             <div className="border-t border-[#D8CFF2] bg-gradient-to-r from-[#F6F0FF] via-[#F2F6FF] to-[#EEF9FA] py-6">
               <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 sm:px-6">

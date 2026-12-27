@@ -5,9 +5,11 @@ import {
   ChevronRight,
   ExternalLink,
   FileText,
+  PlayCircle,
   X,
   ZoomIn,
 } from 'lucide-react';
+import { COACHING_RESULT_VIDEOS } from '../data/coachingCoursesData';
 import {
   JITDERMTAE_DECK_SUITS,
   TEACHER_COACHING_COURSES,
@@ -28,10 +30,11 @@ interface TeacherProfileSectionProps {
   onNavigateToSection: (sectionId: string) => void;
 }
 
-type ProfileTabId = 'courses' | 'organizations' | 'volunteer' | 'gallery';
+type ProfileTabId = 'courses' | 'videos' | 'organizations' | 'volunteer' | 'gallery';
 
 const PROFILE_TABS: Array<{ id: ProfileTabId; label: string }> = [
   { id: 'courses', label: 'หลักสูตรพยากรณ์ & โค้ชชิ่ง' },
+  { id: 'videos', label: 'วิดีโอรีวิวผลลัพธ์จริง' },
   { id: 'organizations', label: 'วิทยากรองค์กร & กีฬาทีมชาติ' },
   { id: 'volunteer', label: 'จิตอาสา “เติมฝันกับฟ้าใส”' },
   { id: 'gallery', label: 'คลังภาพผลงานจริง' },
@@ -515,6 +518,72 @@ export const TeacherProfileSection: React.FC<TeacherProfileSectionProps> = ({
                     </div>
                   ))}
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* Tab Panel: Video Reviews (3 Real YouTube Result Links) */}
+          {activeTab === 'videos' && (
+            <div className="mt-6 space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#DFDAF4] bg-[#FAF9FE] px-5 py-4">
+                <div>
+                  <p className="text-xs font-bold text-[#7A1FA2]">
+                    วิดีโอผลลัพธ์จริงจากผู้เรียนและองค์กร
+                  </p>
+                  <p className="mt-0.5 text-sm font-semibold text-[#1F1947]">
+                    ชมคลิปผลลัพธ์คอร์สรักตัวเอง หลักสูตร Power of Love (7–21 วัน) และการอบรมกลุ่มบริษัท
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigateToSection('coaching-courses')}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-xl bg-[#5846B4] px-4 text-xs font-bold text-white transition-colors hover:bg-[#463699] whitespace-nowrap"
+                >
+                  <span>ดูรายละเอียดทุกหลักสูตร &amp; รีวิว 3 Day</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-3">
+                {COACHING_RESULT_VIDEOS.map((video) => (
+                  <article
+                    key={video.id}
+                    className="flex flex-col overflow-hidden rounded-2xl border border-[#DDD8F2] bg-white"
+                  >
+                    <div className="aspect-video w-full bg-[#16122E]">
+                      <iframe
+                        src={video.embedUrl}
+                        title={video.title}
+                        className="h-full w-full"
+                        loading="lazy"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allowFullScreen
+                      />
+                    </div>
+                    <div className="flex flex-1 flex-col justify-between p-5">
+                      <div>
+                        <p className="text-xs font-bold text-[#248999]">{video.courseTag}</p>
+                        <h4 className="mt-1 font-display text-base font-bold text-[#1F1947]">
+                          {video.title}
+                        </h4>
+                        <p className="mt-1.5 text-xs leading-relaxed text-[#52497A]">
+                          {video.description}
+                        </p>
+                      </div>
+                      <a
+                        href={video.watchUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#CFC9EC] bg-[#FAF8FE] px-3.5 text-xs font-bold text-[#3B1578] transition-colors hover:border-[#5846B4] hover:bg-[#F1ECFD]"
+                      >
+                        <PlayCircle className="h-4 w-4 text-[#C62828]" />
+                        <span>{video.ctaLabel}</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  </article>
+                ))}
               </div>
             </div>
           )}

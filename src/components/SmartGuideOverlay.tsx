@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
+  Award,
   BookOpen,
   CalendarHeart,
   ChevronLeft,
@@ -765,6 +766,15 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
       });
     }
 
+    items.push({
+      id: 'about-teacher',
+      label: 'ประวัติอาจารย์ & รีวิว',
+      group: 'quick',
+      gradientClass: 'from-[#7A1FA2] to-[#B8329F]',
+      ringClass: 'ring-[#F5D0FE]',
+      icon: <Award className="h-4 w-4 shrink-0" />,
+    });
+
     return items;
   }, [visibleSections]);
 
@@ -1189,7 +1199,8 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
               {zoneRailItems.map((item) => {
                 const isActive =
                   item.zoneMatch === activeZone &&
-                  !(item.zoneMatch === 'divination' && activeSection === 'private-reading');
+                  !(item.zoneMatch === 'divination' && activeSection === 'private-reading') &&
+                  !(item.zoneMatch === 'coaching' && activeSection === 'about-teacher');
                 return (
                   <button
                     key={item.id}
@@ -1216,9 +1227,9 @@ export const SmartGuideOverlay: React.FC<SmartGuideOverlayProps> = ({
               })}
             </div>
 
-            {/* 1-Tap Quick Highlight: ดูดวงส่วนตัว 1:1 */}
+            {/* 1-Tap Quick Highlights: ดูดวงส่วนตัว 1:1 & ประวัติอาจารย์ & วิดีโอรีวิว */}
             {quickRailItems.length > 0 && (
-              <div className="mt-2 border-t border-[#E3DCF6] pt-2">
+              <div className="mt-2 flex flex-col gap-1.5 border-t border-[#E3DCF6] pt-2">
                 {quickRailItems.map((item) => {
                   const isActive = activeSection === item.id;
                   return (

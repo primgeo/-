@@ -34,6 +34,22 @@ if (isPreviewDevHost) {
   registerSW({immediate: true});
 }
 
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault();
+    try {
+      const guardKey = 'jitdermtae_chunk_reload_at';
+      const last = Number(sessionStorage.getItem(guardKey) || '0');
+      if (!last || Date.now() - last > 15_000) {
+        sessionStorage.setItem(guardKey, String(Date.now()));
+        window.location.reload();
+      }
+    } catch {
+      window.location.reload();
+    }
+  });
+}
+
 class RootErrorBoundary extends Component<
   {children: ReactNode},
   {hasError: boolean}
