@@ -176,7 +176,7 @@ export const TeacherStickyRedAlertBar: React.FC<TeacherStickyRedAlertBarProps> =
     <div
       role="alert"
       aria-live="assertive"
-      className="sticky top-[88px] sm:top-[102px] z-[35] animate-teacher-red-blink border-y-2 border-[#FDE047] bg-[#DC2626] px-3 py-2.5 text-white shadow-lg sm:px-6"
+      className="animate-teacher-red-blink border-y-2 border-[#FDE047] bg-[#DC2626] px-3 py-2.5 text-white shadow-lg sm:px-6"
     >
       <div className="mx-auto flex max-w-[1280px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <button

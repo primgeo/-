@@ -31,7 +31,41 @@ if (isPreviewDevHost) {
       .catch(() => undefined);
   }
 } else {
-  registerSW({immediate: true});
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh() {
+      void updateSW(true);
+    },
+    onRegisteredSW(_swUrl, registration) {
+      if (registration) {
+        window.setInterval(() => {
+          void registration.update();
+        }, 60_000);
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            void registration.update();
+          }
+        });
+      }
+    },
+  });
+
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    let reloadingForSw = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloadingForSw) return;
+      try {
+        const key = 'jitdermtae_sw_reload_at';
+        const last = Number(sessionStorage.getItem(key) || '0');
+        if (last && Date.now() - last < 15_000) return;
+        sessionStorage.setItem(key, String(Date.now()));
+      } catch {
+        // Ignore storage errors
+      }
+      reloadingForSw = true;
+      window.location.reload();
+    });
+  }
 }
 
 if (typeof window !== 'undefined') {
