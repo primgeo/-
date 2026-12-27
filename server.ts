@@ -1479,11 +1479,14 @@ function normalizeEnvSecretValue(raw: string | undefined): string | null {
   return val.length > 0 ? val : null;
 }
 
-// Session signing secret (process.env.SESSION_SECRET -> HMAC of process.env.ADMIN_PASSCODE -> persisted server-side secret file)
-// Stable across server restarts so logged-in members on mobile/tablet are never unexpectedly signed out.
+// Session signing secret derived strictly from server-side process.env secrets
+// (SESSION_SECRET -> HMAC of ADMIN_PASSCODE -> HMAC of GEMINI_API_KEY -> in-memory random fallback).
+// Deterministic across Cloud Run container restarts & horizontal scale-out so logged-in members
+// pulling to refresh on mobile/tablet are never unexpectedly signed out.
 const SESSION_SECRET = (() => {
-  if (process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16) {
-    return process.env.SESSION_SECRET.trim();
+  const explicitSecret = normalizeEnvSecretValue(process.env.SESSION_SECRET);
+  if (explicitSecret && explicitSecret.length >= 16) {
+    return explicitSecret;
   }
   const normalizedPass = normalizeEnvSecretValue(process.env.ADMIN_PASSCODE);
   if (normalizedPass) {
@@ -1492,20 +1495,14 @@ const SESSION_SECRET = (() => {
       .update(normalizedPass, 'utf8')
       .digest('hex');
   }
-  try {
-    const secretDir = path.resolve(process.cwd(), 'data');
-    const secretFile = path.join(secretDir, '.session-secret');
-    if (fs.existsSync(secretFile)) {
-      const existing = fs.readFileSync(secretFile, 'utf8').trim();
-      if (existing.length >= 32) return existing;
-    }
-    fs.mkdirSync(secretDir, { recursive: true });
-    const generated = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(secretFile, generated, { mode: 0o600 });
-    return generated;
-  } catch {
-    return crypto.randomBytes(32).toString('hex');
+  const normalizedGeminiKey = normalizeEnvSecretValue(process.env.GEMINI_API_KEY);
+  if (normalizedGeminiKey) {
+    return crypto
+      .createHmac('sha256', 'jitdermtae-member-session-key-v2')
+      .update(normalizedGeminiKey, 'utf8')
+      .digest('hex');
   }
+  return crypto.randomBytes(32).toString('hex');
 })();
 
 const TOKEN_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
@@ -3412,10 +3409,77 @@ async function startServer() {
     });
   });
 
-  // --- Public Config & Live Private Booking Availability ---
+  // --- Public Config, Combined Startup Bootstrap & Live Private Booking Availability ---
   app.get('/api/public-config', (_req, res) => {
     const store = loadStore();
     res.json({ publicAppUrl: store.publicAppUrl || 'https://jitdermtae.com' });
+  });
+
+  app.get('/api/bootstrap', (req, res) => {
+    const clientToken = cleanText(req.query.clientToken, 80);
+    const email = normalizeEmail(req.query.email);
+    const recordVisit = req.query.recordVisit === '1';
+    const store = loadStore();
+
+    if (recordVisit) {
+      const stats = normalizeSiteStats(store.siteStats);
+      stats.totalVisits += 1;
+      stats.updatedAt = new Date().toISOString();
+      store.siteStats = stats;
+      saveStore(store);
+    }
+
+    const publicReviews = store.reviews
+      .filter((r) => r.status === 'approved')
+      .map((r) => ({
+        id: r.id,
+        authorName: r.authorName,
+        roleOrContext: r.roleOrContext,
+        rating: r.rating,
+        comment: r.comment,
+        dateLabel: r.dateLabel,
+        readingType: r.readingType,
+        status: r.status,
+        createdAt: r.createdAt,
+        approvedAt: r.approvedAt,
+      }));
+
+    const myReviews =
+      clientToken || email
+        ? store.reviews
+            .filter(
+              (r) =>
+                (clientToken && r.clientToken === clientToken) ||
+                (email && r.memberEmail && r.memberEmail.toLowerCase() === email),
+            )
+            .map((r) => ({
+              id: r.id,
+              authorName: r.authorName,
+              readingType: r.readingType,
+              status: r.status,
+              pointsRewarded: r.pointsRewarded,
+              rewardPoints: r.rewardPoints,
+              dateLabel: r.dateLabel,
+              comment: r.comment,
+              rating: r.rating,
+              roleOrContext: r.roleOrContext,
+            }))
+        : [];
+
+    const publishedAnnouncements = [...(store.announcements || [])]
+      .filter((item) => item.published)
+      .sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return b.updatedAt.localeCompare(a.updatedAt);
+      });
+
+    res.json({
+      publicAppUrl: store.publicAppUrl || 'https://jitdermtae.com',
+      stats: buildPublicStatsPayload(store),
+      announcements: publishedAnnouncements,
+      reviews: publicReviews,
+      myReviews,
+    });
   });
 
   app.get('/api/booking-availability', (req, res) => {
@@ -4768,6 +4832,8 @@ async function startServer() {
           (m) => m.category === 'booking' && m.refCode === bk.bookingRef,
         );
         if (!alreadyHasAny) {
+          const formattedDate = formatThaiBookingDateServer(bk.preferredDate);
+          const pendingSummary = `จองคิวดูดวงส่วนตัว (${bk.bookingRef})\nแพ็กเกจ: ${bk.packageTitle}\nวันนัด: ${formattedDate} · เวลา ${bk.preferredSlot}\nชื่อผู้จอง: ${bk.customerName || member.name}`;
           store.memberMessages.unshift({
             id: `MSG-BKP-${bk.bookingRef}`,
             targetMemberId: bk.memberId || member.memberId,
@@ -4776,11 +4842,15 @@ async function startServer() {
             targetMemberName: bk.customerName || member.name,
             category: 'booking',
             title: `ได้รับคำขอจองคิวดูดวงแล้ว (${bk.bookingRef})`,
-            body: `แพ็กเกจ: ${bk.packageTitle}\nวันนัด: ${formatThaiBookingDateServer(bk.preferredDate)} · เวลา ${bk.preferredSlot}\nสถานะ: รออาจารย์ตรวจสอบและยืนยันคิว เมื่ออาจารย์กดยืนยันแล้ว ระบบจะส่งลิงก์ไลน์ส่วนตัวอาจารย์เด้งแจ้งเตือนที่นี่ทันทีค่ะ`,
+            body: `แพ็กเกจ: ${bk.packageTitle}\nวันนัด: ${formattedDate} · เวลา ${bk.preferredSlot}\nสถานะ: รออาจารย์ตรวจสอบและยืนยันคิว เมื่ออาจารย์กดยืนยันแล้ว ระบบจะส่งลิงก์ไลน์ส่วนตัวอาจารย์เด้งแจ้งเตือนที่นี่ทันทีค่ะ\n\nหากต้องการสอบถามหรือแจ้งข้อมูลเพิ่มเติม สามารถกดปุ่มด้านล่างเพื่อทักไลน์ติดต่ออาจารย์ (@jitdermtae) ได้เลยนะคะ`,
             refCode: bk.bookingRef,
             senderName: 'ระบบแจ้งเตือน จิตเดิมแท้',
+            highlight: true,
+            actionUrl: 'https://lin.ee/5DMZK1r',
+            actionLabel: 'ทักไลน์ติดต่ออาจารย์ (@jitdermtae) ทันที',
             navTarget: 'private-reading',
             navLabel: 'ดูรายละเอียดคิวของฉัน',
+            copyText: pendingSummary,
             readByMemberIds: [],
             createdAt: bk.createdAt || new Date().toISOString(),
           });
@@ -5903,6 +5973,13 @@ async function startServer() {
         setHeaders: (res, filePath) => {
           if (filePath.endsWith('index.html') || filePath.endsWith('sw.js')) {
             res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+          } else if (
+            filePath.includes(`${path.sep}assets${path.sep}`) &&
+            !filePath.includes(`${path.sep}assets${path.sep}aistudio${path.sep}`)
+          ) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (/\.(?:png|jpe?g|webp|svg|ico|woff2?|css|js)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=86400');
           }
         },
       }),

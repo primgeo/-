@@ -367,18 +367,18 @@ export const Navbar: React.FC<NavbarProps> = ({
               title="กล่องข้อความ & แจ้งเตือน (คิวดูดวง · คำสั่งซื้อ · ข้อความจากอาจารย์)"
               className={`relative inline-flex h-9 items-center gap-1 rounded-xl border-2 px-2 text-xs font-extrabold transition-all whitespace-nowrap shrink-0 sm:gap-1.5 sm:px-3 sm:text-sm cursor-pointer ${
                 inboxUnreadCount > 0
-                  ? 'border-[#059669] bg-[#ECFDF5] text-[#065F46] shadow-xs hover:bg-[#D1FAE5]'
+                  ? 'animate-teacher-red-blink border-[#FDE047] bg-[#DC2626] text-white shadow-sm'
                   : 'border-[#D8D3F0] bg-[#F7F5FD] text-[#2A225A] hover:border-[#5846B4] hover:bg-[#EFEBFD]'
               }`}
             >
               <Bell
                 className={`h-4 w-4 shrink-0 ${
-                  inboxUnreadCount > 0 ? 'text-[#059669] animate-bounce' : 'text-[#5846B4]'
+                  inboxUnreadCount > 0 ? 'text-[#FEF08A] animate-bounce' : 'text-[#5846B4]'
                 }`}
               />
               <span className={inboxUnreadCount > 0 ? 'inline' : 'hidden md:inline'}>ข้อความ</span>
               {inboxUnreadCount > 0 && (
-                <span className="inline-flex min-w-[19px] h-[19px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-extrabold text-white tabular-nums animate-pulse">
+                <span className="inline-flex min-w-[20px] h-[20px] items-center justify-center rounded-full bg-[#FEF08A] px-1 text-[11px] font-extrabold text-[#991B1B] tabular-nums">
                   {inboxUnreadCount > 9 ? '9+' : inboxUnreadCount}
                 </span>
               )}

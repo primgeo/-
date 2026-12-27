@@ -165,11 +165,13 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
     void fetchAvailability(viewYearMonth);
   }, [viewYearMonth, refreshTrigger, fetchAvailability]);
 
-  // Keep live schedule synced every 45 seconds so changes from teacher's phone appear automatically
+  // Keep live schedule synced periodically while tab is visible
   useEffect(() => {
     const id = window.setInterval(() => {
-      void fetchAvailability(viewYearMonth);
-    }, 45_000);
+      if (document.visibilityState === 'visible') {
+        void fetchAvailability(viewYearMonth);
+      }
+    }, 90_000);
     return () => window.clearInterval(id);
   }, [viewYearMonth, fetchAvailability]);
 
@@ -210,8 +212,10 @@ export const PrivateBookingSection: React.FC<PrivateBookingSectionProps> = ({
     void fetchMyBookings();
     if (!memberToken) return;
     const id = window.setInterval(() => {
-      void fetchMyBookings();
-    }, 20_000);
+      if (document.visibilityState === 'visible') {
+        void fetchMyBookings();
+      }
+    }, 60_000);
     return () => window.clearInterval(id);
   }, [memberToken, refreshTrigger, fetchMyBookings]);
 

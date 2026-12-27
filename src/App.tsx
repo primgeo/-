@@ -477,6 +477,9 @@ export default function App() {
     }
   });
   const memberTokenRef = useRef<string | null>(memberToken);
+  useEffect(() => {
+    memberTokenRef.current = memberToken;
+  }, [memberToken]);
 
   // Member Inbox & Auto-Popup Notifications (Confirmed bookings, order approvals, admin messages)
   const [inboxMessages, setInboxMessages] = useState<MemberInboxMessage[]>([]);
@@ -611,6 +614,13 @@ export default function App() {
     }
   }, []);
 
+  const isTeacherAccountMember = Boolean(
+    member &&
+      (member.memberId === 'MEM-TEACHER-0858363555' ||
+        member.contactChannel.replace(/\D/g, '') === '0858363555'),
+  );
+  const lastInboxVisibilitySyncRef = useRef<number>(0);
+
   useEffect(() => {
     if (!memberToken) {
       setInboxMessages([]);
@@ -619,16 +629,29 @@ export default function App() {
       return;
     }
     void fetchMemberInbox();
-    void fetchTeacherPendingAlerts();
+    if (isTeacherAccountMember) {
+      void fetchTeacherPendingAlerts();
+    } else {
+      setTeacherPendingAlerts(EMPTY_TEACHER_PENDING_ALERTS);
+    }
+    const isPreviewHost =
+      typeof window !== 'undefined' && window.location.hostname.startsWith('ais-dev-');
+    const pollIntervalMs = isPreviewHost ? 90_000 : 45_000;
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         void fetchMemberInbox();
-        void fetchTeacherPendingAlerts();
+        if (isTeacherAccountMember) {
+          void fetchTeacherPendingAlerts();
+        }
       }
-    }, 15_000);
+    }, pollIntervalMs);
     const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        void fetchMemberInbox();
+      if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (now - lastInboxVisibilitySyncRef.current < 20_000) return;
+      lastInboxVisibilitySyncRef.current = now;
+      void fetchMemberInbox();
+      if (isTeacherAccountMember) {
         void fetchTeacherPendingAlerts();
       }
     };
@@ -637,7 +660,7 @@ export default function App() {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [memberToken, fetchMemberInbox, fetchTeacherPendingAlerts]);
+  }, [memberToken, isTeacherAccountMember, fetchMemberInbox, fetchTeacherPendingAlerts]);
 
   const handleInboxNavigate = useCallback(
     (target: string) => {
@@ -670,7 +693,13 @@ export default function App() {
     if (teacherPendingAlerts.isTeacher || isInboxOpen || !memberToken) return null;
     return (
       inboxMessages.find(
-        (m) => !m.isRead && (m.highlight || Boolean(m.actionUrl)) && !dismissedPopupIds.includes(m.id),
+        (m) =>
+          !m.isRead &&
+          (m.category === 'booking' ||
+            m.category === 'general' ||
+            m.highlight ||
+            Boolean(m.actionUrl)) &&
+          !dismissedPopupIds.includes(m.id),
       ) ?? null
     );
   }, [teacherPendingAlerts.isTeacher, inboxMessages, dismissedPopupIds, isInboxOpen, memberToken]);
@@ -1145,7 +1174,7 @@ export default function App() {
     }
   };
 
-  // Restore saved member profile, record 1 honest visit per session, and load public stats & reviews on startup
+  // Restore saved member profile and load public bootstrap data (stats, reviews, announcements, config) in 1 request
   useEffect(() => {
     let savedIdentifier: string | null = null;
     try {
@@ -1156,28 +1185,57 @@ export default function App() {
     } catch {
       // Ignore storage access errors
     }
-    void fetchPublicAndMyReviews(savedIdentifier ?? undefined);
-    fetchAnnouncements();
 
+    let shouldRecordVisit = false;
     try {
       const alreadyCounted = sessionStorage.getItem(VISIT_COUNTED_SESSION_KEY);
       if (!alreadyCounted) {
         sessionStorage.setItem(VISIT_COUNTED_SESSION_KEY, '1');
-        trackPublicStatEvent('visit');
-      } else {
-        fetchPublicStats();
+        shouldRecordVisit = true;
       }
     } catch {
-      fetchPublicStats();
+      // Ignore storage errors
     }
 
-    fetch('/api/public-config')
+    const params = new URLSearchParams();
+    if (clientToken) params.set('clientToken', clientToken);
+    if (savedIdentifier && savedIdentifier.includes('@')) {
+      params.set('email', savedIdentifier.toLowerCase());
+    }
+    if (shouldRecordVisit) {
+      params.set('recordVisit', '1');
+    }
+
+    fetch(`/api/bootstrap?${params.toString()}`)
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { publicAppUrl?: string } | null) => {
-        if (data?.publicAppUrl) {
-          setConfiguredPublicAppUrl(data.publicAppUrl);
-        }
-      })
+      .then(
+        (
+          data: {
+            publicAppUrl?: string;
+            stats?: PublicSiteStats;
+            announcements?: TeacherAnnouncement[];
+            reviews?: ReviewItem[];
+            myReviews?: ReviewItem[];
+          } | null,
+        ) => {
+          if (!data) return;
+          if (data.publicAppUrl) {
+            setConfiguredPublicAppUrl(data.publicAppUrl);
+          }
+          if (data.stats && typeof data.stats.totalVisits === 'number') {
+            setPublicStats(data.stats);
+          }
+          if (Array.isArray(data.announcements)) {
+            setAnnouncements(data.announcements);
+          }
+          if (Array.isArray(data.reviews)) {
+            setReviews(data.reviews);
+          }
+          if (Array.isArray(data.myReviews)) {
+            setMyReviews(data.myReviews);
+          }
+        },
+      )
       .catch(() => undefined);
 
     // Morning auspicious popup is triggered cleanly once the 1.2s brand splash finishes
@@ -1206,21 +1264,34 @@ export default function App() {
     };
   }, [isSplashDone]);
 
-  // Poll member profile & refresh immediately on window focus so newly approved 99 THB / VIP memberships unlock seamlessly
+  // Poll member profile & refresh with a 30s focus cooldown so switching windows never spams API requests
+  const memberIdKeyForPoll = getMemberIdentifier(member);
+  const memberEmailForPoll = member?.email || undefined;
+  const lastFocusSyncRef = useRef<number>(0);
+
   useEffect(() => {
-    const memberIdKey = getMemberIdentifier(member);
-    const pollMs = memberIdKey && membershipTierId === 'free' ? 30_000 : 120_000;
+    const isPreviewHost =
+      typeof window !== 'undefined' && window.location.hostname.startsWith('ais-dev-');
+    const pollMs = isPreviewHost
+      ? 180_000
+      : memberIdKeyForPoll && membershipTierId === 'free'
+        ? 60_000
+        : 180_000;
     const intervalId = window.setInterval(() => {
-      if (memberIdKey) {
-        void refreshMemberProfile(memberIdKey);
+      if (document.visibilityState !== 'visible') return;
+      if (memberIdKeyForPoll) {
+        void refreshMemberProfile(memberIdKeyForPoll);
       }
-      void fetchPublicAndMyReviews(member?.email || undefined);
+      void fetchPublicAndMyReviews(memberEmailForPoll);
       fetchPublicStats();
     }, pollMs);
 
     const handleFocus = () => {
-      if (memberIdKey) {
-        void refreshMemberProfile(memberIdKey);
+      const now = Date.now();
+      if (now - lastFocusSyncRef.current < 30_000) return;
+      lastFocusSyncRef.current = now;
+      if (memberIdKeyForPoll) {
+        void refreshMemberProfile(memberIdKeyForPoll);
       }
       fetchPublicStats();
     };
@@ -1230,7 +1301,7 @@ export default function App() {
       window.clearInterval(intervalId);
       window.removeEventListener('focus', handleFocus);
     };
-  }, [member, membershipTierId]);
+  }, [memberIdKeyForPoll, memberEmailForPoll, membershipTierId]);
 
   // Load persisted custom images from IndexedDB & external DB if configured
   useEffect(() => {
@@ -1600,6 +1671,9 @@ export default function App() {
       `ยืนยันคำขอจอง “${pkg.title}” สำหรับคุณ${customerName} (฿${finalPrice.toLocaleString('th-TH')}) แล้ว`,
     );
     void fetchMemberInbox();
+    window.setTimeout(() => {
+      void fetchMemberInbox();
+    }, 800);
   };
 
   const handleSelectMembership = (tier: MembershipTier) => {
@@ -1847,6 +1921,91 @@ export default function App() {
     <div className="relative min-h-screen bg-[#F5F3FC] text-[#1F1947]">
       <AmbientTwinkleStars />
       <div className="sticky top-0 z-40">
+        {/* Absolute Top-of-App Red Blinking Alert Bar for Teacher (0858363555) */}
+        <TeacherStickyRedAlertBar
+          alerts={teacherPendingAlerts}
+          unreadMessageCount={inboxUnreadCount}
+          onOpenTeacherInbox={() => {
+            setIsTeacherInboxOpen(true);
+            void fetchTeacherPendingAlerts();
+            void fetchMemberInbox();
+          }}
+          onOpenBackofficeTab={openAdminBackofficeAt}
+        />
+
+        {/* Absolute Top-of-App Red Blinking Alert Bar for Members (Bookings & Urgent Messages from Teacher) */}
+        {!teacherPendingAlerts.isTeacher &&
+          memberToken &&
+          inboxUnreadCount > 0 &&
+          inboxMessages[0] &&
+          (() => {
+            const latestUnread = inboxMessages.find((m) => !m.isRead) ?? inboxMessages[0];
+            const latestLineUrl =
+              latestUnread.actionUrl &&
+              /^https?:\/\//i.test(latestUnread.actionUrl) &&
+              (latestUnread.actionUrl.includes('line.me') ||
+                latestUnread.actionUrl.includes('lin.ee'))
+                ? latestUnread.actionUrl
+                : null;
+            return (
+              <div
+                role="alert"
+                aria-live="assertive"
+                className="animate-teacher-red-blink border-b-2 border-[#FDE047] bg-[#DC2626] px-3 py-2.5 text-white shadow-lg sm:px-6"
+              >
+                <div className="mx-auto flex max-w-[1280px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsInboxOpen(true);
+                      void fetchMemberInbox();
+                    }}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+                  >
+                    <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDE047] text-[#991B1B] shadow-xs">
+                      <Bell className="h-4 w-4 animate-bounce" />
+                      <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white" />
+                        <span className="relative inline-flex h-3 w-3 rounded-full bg-[#FEF08A] border border-[#991B1B]" />
+                      </span>
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-extrabold text-[#FEF08A]">
+                        แจ้งเตือนด่วน! คุณมีข้อความใหม่ {inboxUnreadCount} ข้อความ · แตะเช็กสถานะคิว/ข้อความจากอาจารย์
+                      </p>
+                      <p className="truncate text-xs sm:text-sm font-extrabold text-white">
+                        {latestUnread.title}
+                      </p>
+                    </div>
+                  </button>
+                  <div className="flex items-center gap-2">
+                    {latestLineUrl && (
+                      <a
+                        href={latestLineUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex min-h-[38px] flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl border border-white/40 bg-[#06C755] hover:bg-[#05B14B] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs"
+                      >
+                        <MessageCircle className="h-4 w-4 shrink-0" />
+                        <span>ทักไลน์อาจารย์</span>
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsInboxOpen(true);
+                        void fetchMemberInbox();
+                      }}
+                      className="inline-flex min-h-[38px] flex-1 sm:flex-initial items-center justify-center shrink-0 rounded-xl bg-[#FDE047] hover:bg-[#FACC15] px-3.5 py-1.5 text-xs font-extrabold text-[#7F1D1D] shadow-xs cursor-pointer"
+                    >
+                      เปิดอ่านทันที
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
         <Navbar
           siteConfig={siteConfig}
           logoUrl={siteImages.logo}
@@ -1918,87 +2077,6 @@ export default function App() {
             }
           }}
         />
-
-        {/* Sticky Full-Width Red Blinking Alert Bar for Teacher (Flush under Navbar on Mobile & Desktop) */}
-        <TeacherStickyRedAlertBar
-          alerts={teacherPendingAlerts}
-          unreadMessageCount={inboxUnreadCount}
-          onOpenTeacherInbox={() => {
-            setIsTeacherInboxOpen(true);
-            void fetchTeacherPendingAlerts();
-            void fetchMemberInbox();
-          }}
-          onOpenBackofficeTab={openAdminBackofficeAt}
-        />
-
-        {/* Always-Visible Sticky Unread Notification Alert Strip (Regular Members Only — Flush under Navbar) */}
-        {!teacherPendingAlerts.isTeacher &&
-          memberToken &&
-          inboxUnreadCount > 0 &&
-          inboxMessages[0] &&
-          (() => {
-            const latestUnread = inboxMessages.find((m) => !m.isRead) ?? inboxMessages[0];
-            const latestLineUrl =
-              latestUnread.actionUrl &&
-              /^https?:\/\//i.test(latestUnread.actionUrl) &&
-              (latestUnread.actionUrl.includes('line.me') ||
-                latestUnread.actionUrl.includes('lin.ee'))
-                ? latestUnread.actionUrl
-                : null;
-            return (
-              <div className="border-b-2 border-[#34D399] bg-gradient-to-r from-[#065F46] via-[#0F766E] to-[#0E7490] px-3 py-2.5 text-white shadow-md sm:px-6">
-                <div className="mx-auto flex max-w-[1280px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsInboxOpen(true);
-                      void fetchMemberInbox();
-                    }}
-                    className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
-                  >
-                    <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FDE047] text-[#1F1947] shadow-xs">
-                      <Bell className="h-4 w-4 animate-bounce" />
-                      <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                        <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444]" />
-                        <span className="relative inline-flex h-3 w-3 rounded-full bg-[#DC2626] border border-white" />
-                      </span>
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-extrabold text-[#FEF08A]">
-                        ข้อความใหม่ถึงคุณ ({inboxUnreadCount} ข้อความยังไม่อ่าน) · แตะเพื่อเปิดอ่าน
-                      </p>
-                      <p className="truncate text-xs sm:text-sm font-bold text-white">
-                        {latestUnread.title}
-                      </p>
-                    </div>
-                  </button>
-                  <div className="flex items-center gap-2">
-                    {latestLineUrl && (
-                      <a
-                        href={latestLineUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex min-h-[38px] flex-1 sm:flex-initial items-center justify-center gap-1.5 rounded-xl bg-[#06C755] hover:bg-[#05B14B] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs"
-                      >
-                        <MessageCircle className="h-4 w-4 shrink-0" />
-                        <span>ทักไลน์อาจารย์</span>
-                      </a>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsInboxOpen(true);
-                        void fetchMemberInbox();
-                      }}
-                      className="inline-flex min-h-[38px] flex-1 sm:flex-initial items-center justify-center shrink-0 rounded-xl bg-[#FDE047] hover:bg-[#FACC15] px-3.5 py-1.5 text-xs font-extrabold text-[#1F1947] shadow-xs cursor-pointer"
-                    >
-                      เปิดอ่านทันที
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
       </div>
 
       {/* Teacher-Only Executive Inbox & Pending Approvals Box (Strictly for 0858363555 — Hidden for all other members) */}

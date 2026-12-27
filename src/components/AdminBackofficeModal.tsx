@@ -329,8 +329,10 @@ export const AdminBackofficeModal: React.FC<AdminBackofficeModalProps> = ({
       }
     };
     const intervalId = window.setInterval(() => {
-      void poll();
-    }, 30_000);
+      if (document.visibilityState === 'visible') {
+        void poll();
+      }
+    }, 60_000);
     return () => window.clearInterval(intervalId);
   }, [isOpen, adminToken, loadBackofficeData]);
 

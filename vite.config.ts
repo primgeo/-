@@ -59,7 +59,7 @@ export default defineConfig(() => {
           clientsClaim: true,
           cleanupOutdatedCaches: true,
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globPatterns: ['index.html', 'manifest.webmanifest', 'icon.svg', 'favicon.ico', 'pwa-192x192.png'],
           globIgnores: ['**/assets/aistudio/**', '**/src/assets/**'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
@@ -117,6 +117,18 @@ export default defineConfig(() => {
         },
       },
     ],
+    build: {
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              return 'vendor';
+            }
+            return undefined;
+          },
+        },
+      },
+    },
     resolve: {
       alias: {
         '@': path.resolve(import.meta.dirname, '.'),

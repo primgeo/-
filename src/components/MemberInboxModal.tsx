@@ -138,20 +138,20 @@ export const MemberInboxPopupBanner: React.FC<MemberInboxPopupBannerProps> = ({
       aria-label={`แจ้งเตือนใหม่: ${message.title}`}
       className="fixed inset-0 z-[65] flex items-center justify-center bg-[#120926]/70 p-3.5 sm:p-6 backdrop-blur-xs"
     >
-      <div className="w-full max-w-lg overflow-hidden rounded-3xl border-2 border-[#059669] bg-white shadow-2xl animate-welcome-expand">
-        {/* High-Contrast Emerald-Indigo Header */}
-        <div className="flex items-center justify-between gap-2.5 bg-gradient-to-r from-[#065F46] via-[#0F766E] to-[#4C1D95] px-4 py-3.5 sm:px-5 text-white">
+      <div className="w-full max-w-lg overflow-hidden rounded-3xl border-2 border-[#DC2626] bg-white shadow-2xl animate-welcome-expand">
+        {/* High-Visibility Red Blinking Urgent Header */}
+        <div className="animate-teacher-red-blink flex items-center justify-between gap-2.5 bg-[#DC2626] px-4 py-3.5 sm:px-5 text-white border-b-2 border-[#FDE047]">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FDE047] text-[#1F1947] shadow-xs">
+            <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FDE047] text-[#991B1B] shadow-xs">
               <Bell className="h-5 w-5 animate-bounce" />
               <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#EF4444]" />
-                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#DC2626] border border-white" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white" />
+                <span className="relative inline-flex h-3 w-3 rounded-full bg-[#FEF08A] border border-[#991B1B]" />
               </span>
             </span>
             <div className="min-w-0">
-              <p className="text-[11px] font-bold text-[#FEF08A]">
-                ข้อความแจ้งเตือนสำคัญถึงคุณ
+              <p className="text-[11px] font-extrabold text-[#FEF08A]">
+                แจ้งเตือนด่วนถึงคุณ · จิตเดิมแท้
               </p>
               <p className="truncate text-sm sm:text-base font-extrabold text-white">
                 {meta.label}
@@ -197,7 +197,6 @@ export const MemberInboxPopupBanner: React.FC<MemberInboxPopupBannerProps> = ({
                 href={safeExternalUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => onMarkRead(message.id)}
                 className={`flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm sm:text-base font-extrabold text-white shadow-md transition-transform active:scale-[0.99] ${
                   isLineLink
                     ? 'bg-[#06C755] hover:bg-[#05B14B]'
@@ -258,13 +257,10 @@ export const MemberInboxPopupBanner: React.FC<MemberInboxPopupBannerProps> = ({
 
             <button
               type="button"
-              onClick={() => {
-                onMarkRead(message.id);
-                onDismiss(message.id);
-              }}
+              onClick={() => onDismiss(message.id)}
               className="w-full py-2 text-center text-xs sm:text-sm font-semibold text-[#645382] hover:text-[#1F1947] cursor-pointer"
             >
-              รับทราบแล้ว · ปิดหน้าต่างนี้
+              ปิดหน้าต่างนี้ (ยังคงแถบแดงด้านบนไว้ให้เปิดอ่านได้ตลอด)
             </button>
           </div>
         </div>
